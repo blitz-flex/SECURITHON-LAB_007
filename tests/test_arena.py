@@ -234,3 +234,25 @@ def test_live_real_threat_verification(client, normal_user):
     assert response_good.status_code == status.HTTP_200_OK
     assert response_good.json()["success"] is True
 
+
+def test_locked_challenge_access_denied_for_normal_user(client, normal_user):
+    # APPSEC_SAST_002 is level 2; APPSEC_SAST_001 is level 1
+    # Without solving APPSEC_SAST_001, APPSEC_SAST_002 is locked for normal users.
+    response = client.post(
+        "/api/v1/arena/open",
+        json={"challenge_id": "APPSEC_SAST_002"},
+        headers=normal_user["headers"]
+    )
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert "locked" in response.json()["detail"].lower()
+
+
+def test_level_1_challenge_unlocked_by_default(client, normal_user):
+    # APPSEC_SAST_001 is level 1 (unlocked by default)
+    response = client.post(
+        "/api/v1/arena/open",
+        json={"challenge_id": "APPSEC_SAST_001"},
+        headers=normal_user["headers"]
+    )
+    assert response.status_code == status.HTTP_200_OK
+

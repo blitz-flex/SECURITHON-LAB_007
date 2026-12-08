@@ -45,3 +45,16 @@ SECURITHON-LAB_007/
 │   └── templates/       # Modular Jinja2 layout files and glassmorphic components
 └── docker_files/        # Blueprints and Dockerfiles for target sandboxes
 ```
+
+## Quick Start
+
+The project uses Python 3.14. To run it locally:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run.py
+```
+
+Open http://127.0.0.1:8000. To run with Docker, use `docker compose up --build`.

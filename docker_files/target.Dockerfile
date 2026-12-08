@@ -3,7 +3,7 @@
 # This container simulates a real vulnerable web server.
 # It is intentionally vulnerable for educational purposes.
 # ============================================================
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl wget netcat-openbsd nmap iputils-ping \

@@ -30,18 +30,16 @@ def test_mfa_setup_flow(client, normal_user):
     response = client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
-    assert "secret" in data
-    assert "otpauth_url" in data
-    assert "current_code" not in data
-    assert normal_user["username"] in data["otpauth_url"]
+    assert data["status"] == "otp_sent"
+    assert "Verification code sent to" in data["message"]
 
-def test_mfa_verify_and_enable(client, normal_user):
-    # Step 1: Init setup to get secret
-    setup_response = client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
-    secret = setup_response.json()["secret"]
+def test_mfa_verify_and_enable(client, normal_user, db):
+    # Step 1: Init setup
+    client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
+    db_user = user_crud.get_by_username(db, username=normal_user["username"])
     
-    # Step 2: Get code
-    code = security.get_current_totp_code(secret)
+    # Step 2: Get current OTP code
+    code = security.get_current_totp_code(db_user.mfa_secret)
     
     # Step 3: Verify and enable
     verify_payload = {"code": code}
@@ -56,6 +54,7 @@ def test_mfa_verify_and_enable(client, normal_user):
     # Step 4: Verify it's actually enabled in profile
     me_response = client.get("/api/v1/users/me", headers=normal_user["headers"])
     assert me_response.json()["is_mfa_enabled"] is True
+
 
 def test_lab_progress_sync_does_not_trust_client_solved_ids(client, normal_user, db):
     sync = client.post(
