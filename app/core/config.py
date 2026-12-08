@@ -51,7 +51,7 @@ class Settings:
     DEV_MODE: bool = os.getenv("DEV_MODE", "false").lower() in ("true", "1", "yes")
     COOKIE_SECURE: bool = _env_bool("COOKIE_SECURE", not DEV_MODE)
     ARENA_VERIFIER_BACKEND: str = os.getenv("ARENA_VERIFIER_BACKEND", "docker").lower()
-    ARENA_VERIFIER_IMAGE: str = os.getenv("ARENA_VERIFIER_IMAGE", "python:3.12-alpine")
+    ARENA_VERIFIER_IMAGE: str = os.getenv("ARENA_VERIFIER_IMAGE", "python:3.14-alpine")
 
     # ── AI Assistant ───────────────────────────────────────────
     GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")
@@ -62,4 +62,3 @@ class Settings:
     APPSEC_INTEL_CACHE_TTL_HOURS: int = int(os.getenv("APPSEC_INTEL_CACHE_TTL_HOURS", "12"))
 
 settings = Settings()
-

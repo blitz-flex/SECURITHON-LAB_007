@@ -28,7 +28,9 @@ class User(Base):
     otp_expires_at = Column(DateTime, nullable=True) # OTP expiry
     last_active = Column(DateTime, default=datetime.utcnow)
     last_ip = Column(String, nullable=True)
+    user_agent = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")
     challenge_attempts = relationship("ChallengeAttempt", back_populates="user", cascade="all, delete-orphan")
@@ -58,6 +60,12 @@ class ChallengeAttempt(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     challenge_id = Column(String, nullable=False, index=True)
     last_successful_code = Column(Text, nullable=True)
+    # ── Telemetry fields ────────────────────────────────────────────────────────
+    is_success = Column(Boolean(), nullable=True, default=False)      # Ever passed validation
+    clean_code_score = Column(Integer, nullable=True)                  # Static patch quality 0–100
+    time_to_solve_seconds = Column(Integer, nullable=True)            # Wall-clock seconds first-open → pass
+    attempts_count = Column(Integer, nullable=False, default=0)        # Total validation retries (incl. failures)
+    # ────────────────────────────────────────────────────────────────────────────
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

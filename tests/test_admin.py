@@ -105,11 +105,34 @@ def test_prevent_self_deletion(client, admin_user):
     assert "Cannot delete your own admin account" in response.json()["detail"]
 
 def test_update_platform_settings(client, admin_user):
-    payload = {"maintenance_mode": True}
+    payload = {"maintenance_mode": True, "global_announcement": "System update scheduled."}
     response = client.post("/api/v1/admin/settings", json=payload, headers=admin_user["headers"])
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["config"]["maintenance_mode"] is True
-    
-    # Clean up settings
-    payload_cleanup = {"maintenance_mode": False}
-    client.post("/api/v1/admin/settings", json=payload_cleanup, headers=admin_user["headers"])
+
+    # Revert back
+    payload["maintenance_mode"] = False
+    response2 = client.post("/api/v1/admin/settings", json=payload, headers=admin_user["headers"])
+    assert response2.status_code == status.HTTP_200_OK
+
+
+def test_db_check_endpoint(client, admin_user):
+    """Test System Integrity Scan (/api/v1/admin/db-check) endpoint."""
+    response = client.post("/api/v1/admin/db-check", headers=admin_user["headers"])
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["status"] == "success"
+    assert "Integrity Check Passed" in data["message"]
+    assert "records verified" in data["message"]
+
+
+def test_system_backup_endpoint(client, admin_user):
+    """Test Secure DB Snapshot (/api/v1/admin/system/backup) endpoint."""
+    response = client.post("/api/v1/admin/system/backup", headers=admin_user["headers"])
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()
+    assert data["status"] == "success"
+    assert "SEC_LAB_SNAP_" in data["filename"]
+    assert "Backup snapshot archived:" in data["message"]
+
+

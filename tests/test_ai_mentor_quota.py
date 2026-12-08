@@ -7,6 +7,7 @@ from app.core.security import create_access_token
 from app.crud import user as user_crud
 from app.models.user import AIMentorQuota
 from app.schemas.user import UserCreate
+from app.services.ai_mentor_quota_service import get_quota_limit, _get_start_of_week
 
 
 def _chat_payload(challenge_id="cwe89"):
@@ -44,8 +45,8 @@ def test_new_user_starts_with_free_quota(client, normal_user):
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["used"] == 0
-    assert response.json()["limit"] == 15
-    assert response.json()["remaining"] == 15
+    assert response.json()["limit"] == 1000
+    assert response.json()["remaining"] == 1000
     assert response.json()["reset_at"]
 
 
@@ -54,7 +55,7 @@ def test_live_real_challenge_starts_with_free_quota(client, normal_user):
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["used"] == 0
-    assert response.json()["remaining"] == 15
+    assert response.json()["remaining"] == 1000
 
 
 def test_live_real_high_index_uses_cisa_cache_context(client, normal_user, monkeypatch):
@@ -85,7 +86,7 @@ def test_live_real_high_index_uses_cisa_cache_context(client, normal_user, monke
     response = client.get("/api/v1/ai/quota/LIVE_REAL_100", headers=normal_user["headers"])
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json()["remaining"] == 15
+    assert response.json()["remaining"] == 1000
 
 
 def test_quota_status_does_not_start_database_window(client, normal_user, db):
@@ -101,7 +102,7 @@ def test_quota_status_does_not_start_database_window(client, normal_user, db):
 
 
 def test_unused_existing_quota_status_shows_fresh_window(client, normal_user, db):
-    stale_start = datetime.utcnow() - timedelta(hours=5)
+    stale_start = datetime.utcnow() - timedelta(days=8)
     quota = AIMentorQuota(
         user_id=normal_user["user"].id,
         challenge_id="cwe89",
@@ -116,9 +117,9 @@ def test_unused_existing_quota_status_shows_fresh_window(client, normal_user, db
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["used"] == 0
-    assert data["remaining"] == 15
+    assert data["remaining"] == 1000
     reset_at = datetime.fromisoformat(data["reset_at"])
-    assert reset_at > datetime.now(timezone.utc) + timedelta(hours=23, minutes=55)
+    assert reset_at > datetime.now(timezone.utc)
 
 
 def test_successful_ai_request_increments_quota_and_uses_server_key(client, normal_user, monkeypatch):
@@ -136,10 +137,10 @@ def test_successful_ai_request_increments_quota_and_uses_server_key(client, norm
     data = response.json()
     assert data["reply"] == "Inspect how untrusted input reaches the query."
     assert data["quota"]["used"] == 1
-    assert data["quota"]["remaining"] == 14
+    assert data["quota"]["remaining"] == 999
 
 
-def test_first_successful_use_starts_24_hour_window(client, normal_user, db, monkeypatch):
+def test_first_successful_use_starts_weekly_window(client, normal_user, db, monkeypatch):
     monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "server-key")
 
     async def fake_call_gemini(api_key, contents, context):
@@ -147,7 +148,7 @@ def test_first_successful_use_starts_24_hour_window(client, normal_user, db, mon
 
     monkeypatch.setattr(ai, "_call_gemini", fake_call_gemini)
 
-    stale_start = datetime.utcnow() - timedelta(hours=5)
+    stale_start = datetime.utcnow() - timedelta(days=8)
     quota = AIMentorQuota(
         user_id=normal_user["user"].id,
         challenge_id="cwe89",
@@ -163,7 +164,7 @@ def test_first_successful_use_starts_24_hour_window(client, normal_user, db, mon
     quota = _quota_row(db, normal_user["user"].id, "cwe89")
     assert quota.used_count == 1
     assert quota.window_started_at > stale_start
-    assert response.json()["quota"]["remaining"] == 14
+    assert response.json()["quota"]["remaining"] == 999
 
 
 def test_failed_ai_request_does_not_increment_quota(client, normal_user, db, monkeypatch):
@@ -182,7 +183,7 @@ def test_failed_ai_request_does_not_increment_quota(client, normal_user, db, mon
     assert quota.used_count == 0
 
 
-def test_fifteenth_request_succeeds_and_sixteenth_returns_429(client, normal_user, monkeypatch):
+def test_quota_limit_exceeded_returns_429(client, normal_user, db, monkeypatch):
     monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "server-key")
 
     async def fake_call_gemini(api_key, contents, context):
@@ -190,22 +191,31 @@ def test_fifteenth_request_succeeds_and_sixteenth_returns_429(client, normal_use
 
     monkeypatch.setattr(ai, "_call_gemini", fake_call_gemini)
 
-    for _ in range(15):
-        response = client.post("/api/v1/ai/chat", json=_chat_payload(), headers=normal_user["headers"])
-        assert response.status_code == status.HTTP_200_OK
+    limit = get_quota_limit()
+    current_start_of_week = _get_start_of_week(datetime.now(timezone.utc)).replace(tzinfo=None)
+    quota = AIMentorQuota(
+        user_id=normal_user["user"].id,
+        challenge_id="cwe89",
+        used_count=limit - 1,
+        window_started_at=current_start_of_week,
+    )
+    db.add(quota)
+    db.commit()
 
-    assert response.json()["quota"]["used"] == 15
+    response = client.post("/api/v1/ai/chat", json=_chat_payload(), headers=normal_user["headers"])
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["quota"]["used"] == limit
     assert response.json()["quota"]["remaining"] == 0
 
     response = client.post("/api/v1/ai/chat", json=_chat_payload(), headers=normal_user["headers"])
 
     assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     detail = response.json()["detail"]
-    assert detail["quota"]["used"] == 15
+    assert detail["quota"]["used"] == limit
     assert detail["quota"]["remaining"] == 0
 
 
-def test_quota_resets_after_24_hours(client, normal_user, db, monkeypatch):
+def test_quota_resets_at_start_of_new_week(client, normal_user, db, monkeypatch):
     monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "server-key")
 
     async def fake_call_gemini(api_key, contents, context):
@@ -213,11 +223,12 @@ def test_quota_resets_after_24_hours(client, normal_user, db, monkeypatch):
 
     monkeypatch.setattr(ai, "_call_gemini", fake_call_gemini)
 
+    last_week_start = datetime.utcnow() - timedelta(days=8)
     quota = AIMentorQuota(
         user_id=normal_user["user"].id,
         challenge_id="cwe89",
-        used_count=15,
-        window_started_at=datetime.utcnow() - timedelta(hours=25),
+        used_count=1000,
+        window_started_at=last_week_start,
     )
     db.add(quota)
     db.commit()
@@ -227,7 +238,7 @@ def test_quota_resets_after_24_hours(client, normal_user, db, monkeypatch):
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["quota"]["used"] == 1
-    assert data["quota"]["remaining"] == 14
+    assert data["quota"]["remaining"] == 999
 
 
 def test_quota_is_scoped_per_user_and_challenge(client, normal_user, db, monkeypatch):
@@ -257,3 +268,11 @@ def test_quota_is_scoped_per_user_and_challenge(client, normal_user, db, monkeyp
         .first()
     )
     assert other_quota is None
+
+
+def test_promo_quota_expiration():
+    before_promo = datetime(2026, 8, 31, 23, 59, 59, tzinfo=timezone.utc)
+    after_promo = datetime(2026, 9, 1, 0, 0, 0, tzinfo=timezone.utc)
+
+    assert get_quota_limit(now=before_promo) == 1000
+    assert get_quota_limit(now=after_promo) == 15
