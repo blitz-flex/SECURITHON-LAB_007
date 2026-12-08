@@ -33,7 +33,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _CURRICULUM_PATH = os.path.join(os.path.dirname(__file__), "curriculum.json")
-_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"
+_GEMINI_MODELS = [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+]
 
 _SYSTEM_PROMPT = (
     "You are a Socratic Cybersecurity Mentor in the Securithon Lab Arena.\n"
@@ -267,15 +270,19 @@ async def _call_gemini(api_key: str, contents: list[dict], context: dict, mode: 
         "generationConfig": {"temperature": 0.3, "maxOutputTokens": 1024},
     }
     async with httpx.AsyncClient(timeout=30.0) as client:
-        resp = await client.post(f"{_GEMINI_URL}?key={api_key}", json=payload)
-        if resp.status_code != 200:
-            logger.error("Gemini API error %d: %s", resp.status_code, resp.text[:200])
-            raise RuntimeError(f"AI service returned status {resp.status_code}")
-        data = resp.json()
-        try:
-            return data["candidates"][0]["content"]["parts"][0]["text"]
-        except (KeyError, IndexError):
-            raise RuntimeError("AI service returned an empty response")
+        last_status = 500
+        for model in _GEMINI_MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            resp = await client.post(url, json=payload)
+            if resp.status_code == 200:
+                data = resp.json()
+                try:
+                    return data["candidates"][0]["content"]["parts"][0]["text"]
+                except (KeyError, IndexError):
+                    raise RuntimeError("AI service returned an empty response")
+            last_status = resp.status_code
+            logger.warning("Gemini model %s error %d: %s", model, resp.status_code, resp.text[:200])
+        raise RuntimeError(f"AI service returned status {last_status}")
 
 
 # ── Route ───────────────────────────────────────────────────────────────────────
