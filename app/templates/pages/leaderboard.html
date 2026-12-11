@@ -3,56 +3,61 @@
 {% block title %}Securithon Lab | Global Leaderboard{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_static('css/pages/leaderboard.css') }}?v=3">
+<link rel="stylesheet" href="{{ url_static('css/pages/leaderboard.css') }}?v=5">
 {% endblock %}
 
 {% block content %}
-<div class="noise-bg"></div>
-
 <main id="leaderboard-page">
     <div class="lb-container">
         <header class="lb-header">
             <div class="lb-heading">
-                <h1 class="t-header">Global <span class="text-gradient">Leaderboard</span></h1>
-                <p class="lb-subtitle t-mono">
-                    <span class="pulse-dot"></span>
-                    Ranked by XP <span class="lb-dot-sep">·</span>
-                    <span id="lb-total-players">—</span> operators <span class="lb-dot-sep">·</span>
-                    Top <span id="lb-top-count">100</span>
-                </p>
+                <h1>Global <span>Leaderboard</span></h1>
+                <p>Ranked by XP earned in the labs.</p>
             </div>
-            <button class="lb-refresh" id="lb-refresh" title="Refresh ranking">
-                <i class="fas fa-rotate"></i>
-                <span>Refresh</span>
-            </button>
+            <dl class="lb-stats">
+                <div class="lb-stat-personal">
+                    <dt><i class="fas fa-crosshairs" aria-hidden="true"></i> Your rank</dt>
+                    <dd id="lb-your-rank">—</dd>
+                </div>
+                <div>
+                    <dt><i class="fas fa-users" aria-hidden="true"></i> Ranked players</dt>
+                    <dd id="lb-total-players">—</dd>
+                </div>
+            </dl>
         </header>
 
-        <section class="lb-panel glass-panel">
-            <div class="lb-table" role="table" aria-label="Global leaderboard">
-                <div class="lb-row lb-row-head" role="row">
-                    <span class="lb-col-rank" role="columnheader">#</span>
-                    <span class="lb-col-player" role="columnheader">PLAYER</span>
-                    <span class="lb-col-num" role="columnheader" title="Percentage of curriculum hardened">SECURITY</span>
-                    <span class="lb-col-num" role="columnheader" title="Derived from XP earned per solved lab">EFFICIENCY</span>
-                    <span class="lb-col-num" role="columnheader" title="Derived completion quality score">CLEAN CODE</span>
-                    <span class="lb-col-num lb-col-total" role="columnheader" title="Total experience points">TOTAL</span>
-                    <span class="lb-col-delta" role="columnheader" title="Rank movement">Δ</span>
-                </div>
+        <section class="lb-podium-section" id="lb-podium-section" aria-labelledby="lb-podium-title" hidden>
+            <h2 id="lb-podium-title">Top players</h2>
+            <ol class="lb-podium" id="lb-podium" role="list"></ol>
+        </section>
 
-                <div id="lb-body" class="lb-body">
-                    <div class="lb-empty" id="lb-loading">
-                        <span class="lb-spinner"></span> Loading ranking…
-                    </div>
-                </div>
+        <section class="lb-panel" aria-labelledby="lb-table-title">
+            <div class="lb-panel-header">
+                <h2 id="lb-table-title">Rankings by XP</h2>
+                <button class="lb-control lb-refresh" id="lb-refresh" type="button">
+                    <i class="fas fa-rotate" aria-hidden="true"></i> Refresh
+                </button>
             </div>
-
-            <div id="lb-pagination" class="lb-pagination"></div>
-            <div id="lb-me-sticky" class="lb-me-sticky" hidden></div>
+            <p class="lb-status" id="lb-status" role="status">Loading ranking…</p>
+            <div class="lb-table" role="table" aria-label="Global leaderboard">
+                <div class="lb-row lb-row-head" role="row" id="lb-table-head" hidden>
+                    <span class="lb-col-rank" role="columnheader" aria-label="Rank">#</span>
+                    <span class="lb-col-player" role="columnheader">Player</span>
+                    <span class="lb-col-num lb-col-security" role="columnheader" title="Percentage of curriculum solved">Security</span>
+                    <span class="lb-col-num lb-col-efficiency" role="columnheader" title="Average measured efficiency">Efficiency</span>
+                    <span class="lb-col-num lb-col-quality" role="columnheader" title="Average measured clean code score">Clean code</span>
+                    <span class="lb-col-num lb-col-total" role="columnheader">XP</span>
+                    <span class="lb-col-num lb-col-delta" role="columnheader" title="Rank movement">Change</span>
+                </div>
+                <div id="lb-body" role="rowgroup"></div>
+                <div id="lb-me-sticky" class="lb-me-sticky" role="rowgroup" hidden></div>
+            </div>
+            <nav id="lb-pagination" class="lb-pagination" aria-label="Leaderboard pages" hidden></nav>
         </section>
     </div>
 </main>
 {% endblock %}
 
 {% block extra_scripts %}
-<script type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=3"></script>
+<script type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=5"></script>
 {% endblock %}

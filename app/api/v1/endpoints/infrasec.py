@@ -754,6 +754,10 @@ def _generate_cve_tailored_header(cve_id: str, file_name: str) -> list[str]:
         ""
     ]
 
+def _live_challenge_id(level: int) -> str:
+    return f"LIVE_REAL_{level}"
+
+
 def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
     """Map a CISA KEV CVE entry to a lab challenge dict."""
     cve_id = cve.get("cveID", "CVE-UNKNOWN")
@@ -793,7 +797,7 @@ def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
         "level": challenge_id,
         "difficulty": diff_str,
         "category": f"{year or 'Unknown'} / {track_group}",
-        "id": f"LIVE_REAL_{challenge_id}",
+        "id": _live_challenge_id(challenge_id),
         "title": display_title,
         "display_title": display_title,
         "target_label": target_label,

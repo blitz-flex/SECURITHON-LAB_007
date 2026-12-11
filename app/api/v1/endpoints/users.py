@@ -3,10 +3,11 @@ Users Router
 Uses CRUDUser repository — no direct db.query() calls here.
 MFA request/response schemas are defined locally (small, endpoint-specific models).
 """
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
+from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
@@ -64,33 +65,21 @@ def read_tactical_stats(
 @router.get("/leaderboard", response_model=dict)
 def read_leaderboard(
     limit: int = 100,
+    offset: Annotated[int, Query(ge=0, le=2_147_483_647)] = 0,
+    include_leaders: bool = False,
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Global leaderboard ranked by real XP, with the caller's own row attached."""
     limit = max(1, min(limit, 200))
-    players = crud.user.get_leaderboard(db)
+    viewer_id = current_user.id
+    players, total_players = crud.user.get_leaderboard(
+        db, viewer_id=viewer_id, limit=limit, offset=offset, include_leaders=include_leaders
+    )
     lab_ids = leaderboard_lab_ids()
     total_labs = len(lab_ids)
 
-    def _rank_delta(user: User, rank: int) -> int | None:
-        previous_rank = user.leaderboard_previous_rank
-        current_rank = user.leaderboard_current_rank
-        if current_rank is None or previous_rank is None:
-            return None
-        return previous_rank - current_rank
-
-    for rank, user in enumerate(players, start=1):
-        if user.leaderboard_current_rank is None:
-            user.leaderboard_current_rank = rank
-            user.leaderboard_previous_rank = rank
-        elif user.leaderboard_current_rank != rank:
-            user.leaderboard_previous_rank = user.leaderboard_current_rank
-            user.leaderboard_current_rank = rank
-        db.add(user)
-    db.commit()
-
-    def _row(rank: int, user: User) -> dict:
+    def _row(user: Row) -> dict:
         solved = solved_valid_count(user, lab_ids)
         points = int(user.points or 0)
         security = round((solved / total_labs) * 100) if total_labs else 0
@@ -107,7 +96,7 @@ def read_leaderboard(
             else None
         )
         return {
-            "rank": rank,
+            "rank": user.rank,
             "username": user.username,
             "full_name": user.full_name or user.username,
             "points": points,
@@ -117,19 +106,22 @@ def read_leaderboard(
             "efficiency": efficiency,
             "clean_code": clean_code,
             "total": points,
-            "delta": _rank_delta(user, rank),
-            "is_me": user.id == current_user.id,
+            "delta": user.delta,
+            "is_me": user.id == viewer_id,
         }
 
-    rows = [_row(idx + 1, user) for idx, user in enumerate(players)]
+    rows = [_row(user) for user in players]
     me = next((row for row in rows if row["is_me"]), None)
 
-    return {
-        "total_players": len(rows),
+    result = {
+        "total_players": total_players,
         "labs_total": total_labs,
-        "top": rows[:limit],
+        "top": [row for row in rows if offset < row["rank"] <= offset + limit],
         "me": me,
     }
+    if include_leaders:
+        result["leaders"] = [row for row in rows if row["rank"] <= 3]
+    return result
 
 
 @router.post("/me/lab-progress/sync", response_model=dict)

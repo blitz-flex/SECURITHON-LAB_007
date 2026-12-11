@@ -3,10 +3,13 @@ CRUD / Repository Layer — User
 All database interactions for the User model live here.
 Endpoints must NOT call db.query(User) directly — use this module instead.
 """
+from collections.abc import Sequence
 from typing import Optional
 import json
 import secrets
 
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -105,16 +108,61 @@ class CRUDUser:
 
     # ── Leaderboard ──────────────────────────────────────────────────────────
 
-    def get_leaderboard(self, db: Session) -> list[User]:
-        """Return active, non-admin players ranked by XP (then id for stable order)."""
-        return (
-            db.query(User)
-            .filter(User.is_active == True)  # noqa: E712
-            .filter(User.is_superuser == False)  # noqa: E712
-            .filter(User.username != "admin")
-            .order_by(User.points.desc(), User.id.asc())
-            .all()
+    def get_leaderboard(
+        self, db: Session, *, viewer_id: int, limit: int, offset: int, include_leaders: bool = False
+    ) -> tuple[Sequence[Row], int]:
+        """Return the requested ranks, the viewer's row, and the player count."""
+        eligible = (User.is_active.is_(True), User.is_superuser.is_(False), User.username != "admin")
+        ranked = (
+            select(
+                User.id,
+                func.row_number().over(order_by=(User.points.desc(), User.id.asc())).label("rank"),
+                func.count().over().label("total_players"),
+            )
+            .where(*eligible)
+            .subquery()
         )
+
+        # Advance rank history only for players whose rank changed.
+        db.execute(
+            update(User)
+            .where(
+                User.id == ranked.c.id,
+                or_(User.leaderboard_current_rank.is_(None), User.leaderboard_current_rank != ranked.c.rank),
+            )
+            .values(
+                leaderboard_previous_rank=func.coalesce(User.leaderboard_current_rank, ranked.c.rank),
+                leaderboard_current_rank=ranked.c.rank,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        requested = or_(ranked.c.rank.between(offset + 1, offset + limit), User.id == viewer_id)
+        if include_leaders:
+            requested = or_(requested, ranked.c.rank <= 3)
+        rows = db.execute(
+            select(
+                ranked.c.rank,
+                ranked.c.total_players,
+                User.id,
+                User.username,
+                User.full_name,
+                User.points,
+                User.solved_labs,
+                User.leaderboard_efficiency_total,
+                User.leaderboard_efficiency_count,
+                User.leaderboard_clean_code_total,
+                User.leaderboard_clean_code_count,
+                (User.leaderboard_previous_rank - User.leaderboard_current_rank).label("delta"),
+            )
+            .join_from(ranked, User, User.id == ranked.c.id)
+            .where(requested)
+            .order_by(ranked.c.rank)
+        ).all()
+        total = rows[0].total_players if rows else db.execute(
+            select(func.count()).select_from(User).where(*eligible)
+        ).scalar_one()
+        db.commit()
+        return rows, total
 
     def record_leaderboard_metrics(
         self,

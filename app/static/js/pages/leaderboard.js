@@ -3,7 +3,10 @@
    Renders a real, XP-ranked leaderboard from the backend.
    ═══════════════════════════════════════════════════════════ */
 
-const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // mirror "updated every 5 minutes"
+const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const PAGE_SIZE = 10;
+const MAX_RANKS = 100;
+const numberFormat = new Intl.NumberFormat();
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -15,10 +18,8 @@ function escapeHtml(value) {
 }
 
 function rankCell(rank) {
-    if (rank === 1) return '<span class="lb-medal lb-gold"><i class="fas fa-trophy"></i></span>';
-    if (rank === 2) return '<span class="lb-medal lb-silver"><i class="fas fa-medal"></i></span>';
-    if (rank === 3) return '<span class="lb-medal lb-bronze"><i class="fas fa-medal"></i></span>';
-    return `<span class="lb-rank-num">${rank}</span>`;
+    const medal = ['lb-gold', 'lb-silver', 'lb-bronze'][rank - 1];
+    return `<span class="lb-rank-num ${medal || ''}">${Number(rank)}</span>`;
 }
 
 function securityClass(pct) {
@@ -42,214 +43,211 @@ function metricMarkup(value) {
     if (value === null || value === undefined) {
         return '<span class="lb-metric lb-metric-empty">−</span>';
     }
-    return `<span class="lb-metric">${Number(value).toLocaleString()}</span>`;
+    return `<span class="lb-metric">${numberFormat.format(value)}</span>`;
+}
+
+function avatarMarkup(name) {
+    const initials = Array.from(name).slice(0, 2).join('').toUpperCase();
+    return `<span class="lb-avatar" aria-hidden="true">${escapeHtml(initials)}</span>`;
 }
 
 function rowMarkup(entry, { sticky = false } = {}) {
     const classes = ['lb-row'];
     if (entry.is_me) classes.push('lb-row-me');
-    if (entry.rank <= 3) classes.push('lb-row-top');
-    if (sticky) classes.push('lb-row-sticky');
 
-    const name = escapeHtml(entry.full_name || entry.username);
+    const name = entry.full_name || entry.username;
     const handle = escapeHtml(entry.username);
     const meTag = entry.is_me ? '<span class="lb-you">YOU</span>' : '';
-    const initials = (name || handle).substring(0, 2).toUpperCase();
-
     return `
-        <div class="${classes.join(' ')}" role="row">
+        <div class="${classes.join(' ')}" role="row"${sticky ? ' aria-label="Your ranking"' : ''}>
             <span class="lb-col-rank" role="cell">${rankCell(entry.rank)}</span>
             <span class="lb-col-player" role="cell">
-                <span class="lb-avatar">${escapeHtml(initials)}</span>
+                ${avatarMarkup(name)}
                 <span class="lb-player-id">
-                    <span class="lb-player-name">${name} ${meTag}</span>
+                    <span class="lb-player-line"><span class="lb-player-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span> ${meTag}</span>
                     <span class="lb-player-handle">@${handle}</span>
                 </span>
             </span>
-            <span class="lb-col-num" role="cell">
-                <span class="lb-sec ${securityClass(entry.security)}">${entry.security}%</span>
+            <span class="lb-col-num lb-col-security" role="cell">
+                <span class="lb-metric-label">Security</span>
+                <span class="lb-sec ${securityClass(entry.security)}">${Number(entry.security)}%</span>
             </span>
-            <span class="lb-col-num" role="cell">
+            <span class="lb-col-num lb-col-efficiency" role="cell">
+                <span class="lb-metric-label">Efficiency</span>
                 ${metricMarkup(entry.efficiency)}
             </span>
-            <span class="lb-col-num" role="cell">
+            <span class="lb-col-num lb-col-quality" role="cell">
+                <span class="lb-metric-label">Clean code</span>
                 ${metricMarkup(entry.clean_code)}
             </span>
             <span class="lb-col-num lb-col-total" role="cell">
-                <span class="lb-xp">${(entry.total ?? entry.points).toLocaleString()}</span>
+                <span class="lb-metric-label">XP</span>
+                <span class="lb-xp">${numberFormat.format(entry.total ?? entry.points)}</span>
             </span>
-            <span class="lb-col-delta" role="cell">
+            <span class="lb-col-num lb-col-delta" role="cell">
+                <span class="lb-metric-label">Change</span>
                 ${deltaMarkup(entry.delta)}
             </span>
         </div>
     `;
 }
 
+const body = document.getElementById('lb-body');
+const tableHead = document.getElementById('lb-table-head');
+const pinned = document.getElementById('lb-me-sticky');
+const pagination = document.getElementById('lb-pagination');
+const status = document.getElementById('lb-status');
+const refresh = document.getElementById('lb-refresh');
+const totalPlayers = document.getElementById('lb-total-players');
+const yourRank = document.getElementById('lb-your-rank');
+const podiumSection = document.getElementById('lb-podium-section');
+const podium = document.getElementById('lb-podium');
+
 let currentPage = 1;
-const itemsPerPage = 10;
-let allLeaderboardData = null;
+let activeRequest;
+let lastUpdated = 0;
 
-function renderPagination(totalItems) {
-    const totalPages = Math.ceil(totalItems / itemsPerPage);
-    const paginationEl = document.getElementById('lb-pagination');
-    if (!paginationEl) return;
-
-    if (totalPages <= 1) {
-        paginationEl.innerHTML = '';
-        return;
-    }
-
-    let html = `
-        <button class="lb-page-btn" id="lb-btn-prev" ${currentPage === 1 ? 'disabled' : ''} title="Previous Page">
-            <i class="fas fa-chevron-left"></i>
-        </button>
-    `;
-
-    for (let i = 1; i <= totalPages; i++) {
-        if (i === 1 || i === totalPages || Math.abs(i - currentPage) <= 1) {
-            html += `
-                <button class="lb-page-num ${i === currentPage ? 'is-active' : ''}" data-page="${i}">
-                    ${i}
-                </button>
-            `;
-        } else if (i === 2 && currentPage > 3) {
-            html += '<span class="lb-page-dots">...</span>';
-        } else if (i === totalPages - 1 && currentPage < totalPages - 2) {
-            html += '<span class="lb-page-dots">...</span>';
+function renderPagination(totalPages) {
+    const restoreFocus = pagination.contains(document.activeElement);
+    const pages = [];
+    for (let page = 1; page <= totalPages; page++) {
+        if (page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1) {
+            if (pages.length && page - pages.at(-1) > 1) pages.push(null);
+            pages.push(page);
         }
     }
 
-    html += `
-        <button class="lb-page-btn" id="lb-btn-next" ${currentPage === totalPages ? 'disabled' : ''} title="Next Page">
-            <i class="fas fa-chevron-right"></i>
+    pagination.hidden = totalPages <= 1;
+    pagination.innerHTML = pagination.hidden ? '' : `
+        <button class="lb-control lb-page-btn" type="button" data-page="${currentPage - 1}" aria-label="Previous page"${currentPage === 1 ? ' disabled' : ''}>
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </button>
+        ${pages.map(page => page === null
+            ? '<span class="lb-page-dots" aria-hidden="true">…</span>'
+            : `<button class="lb-control lb-page-btn" type="button" data-page="${page}"${page === currentPage ? ' aria-current="page"' : ''}>${page}</button>`
+        ).join('')}
+        <button class="lb-control lb-page-btn" type="button" data-page="${currentPage + 1}" aria-label="Next page"${currentPage === totalPages ? ' disabled' : ''}>
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
         </button>
     `;
-
-    paginationEl.innerHTML = html;
-
-    // Event Listeners for Prev/Next and Page numbers
-    const prevBtn = document.getElementById('lb-btn-prev');
-    if (prevBtn) {
-        prevBtn.addEventListener('click', () => {
-            if (currentPage > 1) {
-                currentPage--;
-                renderPage();
-            }
-        });
+    if (restoreFocus) {
+        (pagination.querySelector('[aria-current="page"]') || refresh).focus({ preventScroll: true });
     }
-
-    const nextBtn = document.getElementById('lb-btn-next');
-    if (nextBtn) {
-        nextBtn.addEventListener('click', () => {
-            if (currentPage < totalPages) {
-                currentPage++;
-                renderPage();
-            }
-        });
-    }
-
-    paginationEl.querySelectorAll('.lb-page-num').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-            const page = parseInt(e.currentTarget.getAttribute('data-page'), 10);
-            if (page && page !== currentPage) {
-                currentPage = page;
-                renderPage();
-            }
-        });
-    });
 }
 
-function renderPage() {
-    const body = document.getElementById('lb-body');
-    const sticky = document.getElementById('lb-me-sticky');
-    const totalEl = document.getElementById('lb-total-players');
-    const topCountEl = document.getElementById('lb-top-count');
-    if (!body || !allLeaderboardData) return;
-
-    const top = Array.isArray(allLeaderboardData.top) ? allLeaderboardData.top : [];
-    if (totalEl) totalEl.innerText = (allLeaderboardData.total_players ?? top.length).toLocaleString();
-    if (topCountEl) topCountEl.innerText = String(top.length);
-
-    if (top.length === 0) {
-        body.innerHTML = '<div class="lb-empty">No ranked operators yet. Solve a lab to claim your spot.</div>';
-        if (sticky) sticky.hidden = true;
-        const paginationEl = document.getElementById('lb-pagination');
-        if (paginationEl) paginationEl.innerHTML = '';
-        return;
-    }
-
-    // Slice top for the current page
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    const paginatedTop = top.slice(startIndex, endIndex);
-
-    body.innerHTML = paginatedTop.map((entry) => rowMarkup(entry)).join('');
-
-    // Pinned row checks: show me only if not visible in top AND not in the current paginated page
-    const me = allLeaderboardData.me;
-    const meInCurrentPage = me && paginatedTop.some((entry) => entry.is_me);
-    if (sticky) {
-        if (me && !meInCurrentPage) {
-            sticky.innerHTML = rowMarkup(me, { sticky: true });
-            sticky.hidden = false;
-        } else {
-            sticky.hidden = true;
-            sticky.innerHTML = '';
-        }
-    }
-
-    renderPagination(top.length);
+function renderPodium(leaders) {
+    const places = ['1st place', '2nd place', '3rd place'];
+    podiumSection.hidden = leaders.length === 0;
+    podium.dataset.count = String(leaders.length);
+    podium.innerHTML = leaders.map(entry => {
+        const rank = Number(entry.rank);
+        const name = entry.full_name || entry.username;
+        return `
+            <li class="lb-podium-card" data-rank="${rank}">
+                <div class="lb-podium-place">
+                    <i class="fas ${rank === 1 ? 'fa-trophy' : 'fa-medal'}" aria-hidden="true"></i>
+                    <span>${places[rank - 1]}</span>
+                </div>
+                <div class="lb-podium-player">
+                    ${avatarMarkup(name)}
+                    <div class="lb-player-id">
+                        <h3 title="${escapeHtml(name)}">${escapeHtml(name)}</h3>
+                        <span class="lb-player-handle">@${escapeHtml(entry.username)}</span>
+                    </div>
+                </div>
+                <div class="lb-podium-score">
+                    <strong>${numberFormat.format(entry.total ?? entry.points)}</strong>
+                    <span>XP</span>
+                </div>
+            </li>
+        `;
+    }).join('');
 }
 
-function render(data) {
-    allLeaderboardData = data;
-    const top = Array.isArray(data.top) ? data.top : [];
-    const totalPages = Math.ceil(top.length / itemsPerPage);
-    if (currentPage > totalPages) {
-        currentPage = Math.max(1, totalPages);
-    }
-    renderPage();
+function renderPage(data, totalPages) {
+    const { top, me, total_players: total } = data;
+    renderPodium(currentPage === 1 ? top.slice(0, 3) : data.leaders ?? []);
+    const showPinned = me && !top.some(entry => entry.is_me);
+    totalPlayers.textContent = numberFormat.format(total);
+    yourRank.textContent = me ? `#${numberFormat.format(me.rank)}` : '—';
+    body.innerHTML = top.map(entry => rowMarkup(entry)).join('');
+    pinned.innerHTML = showPinned ? rowMarkup(me, { sticky: true }) : '';
+    pinned.hidden = !showPinned;
+    tableHead.hidden = top.length === 0 && !showPinned;
+    status.hidden = !tableHead.hidden;
+    status.classList.remove('lb-error');
+    status.textContent = status.hidden ? '' : 'No ranked players yet.';
+    renderPagination(totalPages);
 }
 
-async function loadLeaderboard() {
+async function loadLeaderboard(page = currentPage) {
     const token = localStorage.getItem('token');
     if (!token) {
-        window.location.href = '/login';
+        window.location.assign('/login');
         return;
     }
 
-    const body = document.getElementById('lb-body');
+    activeRequest?.abort();
+    const request = new AbortController();
+    activeRequest = request;
+    refresh.disabled = true;
+    refresh.classList.add('is-spinning');
+    body.setAttribute('aria-busy', 'true');
+
     try {
-        const res = await fetch('/api/v1/users/leaderboard?limit=100', {
+        const params = new URLSearchParams({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
+        if (page > 1) params.set('include_leaders', 'true');
+        const res = await fetch(`/api/v1/users/leaderboard?${params}`, {
             headers: { Authorization: `Bearer ${token}` },
             cache: 'no-store',
+            signal: request.signal,
         });
+        if (request.signal.aborted) return;
         if (res.status === 401) {
-            window.location.href = '/login';
+            window.location.assign('/login');
             return;
         }
         if (!res.ok) throw new Error('Leaderboard request failed');
+
         const data = await res.json();
-        render(data);
-    } catch (err) {
-        console.error('Leaderboard load failed:', err);
-        if (body) {
-            body.innerHTML = '<div class="lb-empty lb-error"><i class="fas fa-triangle-exclamation"></i> Could not load the leaderboard. Try again.</div>';
+        if (request.signal.aborted) return;
+        const totalPages = Math.max(1, Math.ceil(Math.min(data.total_players, MAX_RANKS) / PAGE_SIZE));
+        if (page > totalPages) {
+            await loadLeaderboard(totalPages);
+            return;
+        }
+        currentPage = page;
+        lastUpdated = Date.now();
+        renderPage(data, totalPages);
+    } catch (error) {
+        if (request.signal.aborted) return;
+        console.error('Leaderboard load failed:', error);
+        status.classList.add('lb-error');
+        status.hidden = false;
+        status.textContent = 'Could not load the rankings. Select Refresh to try again.';
+    } finally {
+        if (activeRequest === request) {
+            activeRequest = undefined;
+            refresh.disabled = false;
+            refresh.classList.remove('is-spinning');
+            body.removeAttribute('aria-busy');
         }
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    const refreshBtn = document.getElementById('lb-refresh');
-    if (refreshBtn) {
-        refreshBtn.addEventListener('click', () => {
-            refreshBtn.classList.add('is-spinning');
-            loadLeaderboard().finally(() => {
-                setTimeout(() => refreshBtn.classList.remove('is-spinning'), 600);
-            });
-        });
+function refreshIfVisible() {
+    if (!document.hidden && !activeRequest && Date.now() - lastUpdated >= REFRESH_INTERVAL_MS) {
+        loadLeaderboard();
     }
+}
 
-    loadLeaderboard();
-    setInterval(loadLeaderboard, REFRESH_INTERVAL_MS);
+pagination.addEventListener('click', event => {
+    const button = event.target.closest('button[data-page]');
+    if (button && Number(button.dataset.page) !== currentPage) {
+        loadLeaderboard(Number(button.dataset.page));
+    }
 });
+refresh.addEventListener('click', () => loadLeaderboard());
+document.addEventListener('visibilitychange', refreshIfVisible);
+setInterval(refreshIfVisible, REFRESH_INTERVAL_MS);
+loadLeaderboard();

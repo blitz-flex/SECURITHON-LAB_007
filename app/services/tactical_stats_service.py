@@ -52,7 +52,7 @@ _CATEGORY_PILLAR: dict[str, str] = {
 _PILLARS = ("exploitation", "defense", "analysis", "cloud_security")
 
 
-def _load_enabled_labs() -> list[dict[str, Any]]:
+def _load_enabled_local_labs() -> list[dict[str, Any]]:
     labs = []
     for path in _CURRICULUM_PATHS:
         try:
@@ -62,7 +62,11 @@ def _load_enabled_labs() -> list[dict[str, Any]]:
                     labs.extend([lab for lab in data if isinstance(lab, dict) and not lab.get("disabled")])
         except (OSError, json.JSONDecodeError):
             continue
+    return labs
 
+
+def _load_enabled_labs() -> list[dict[str, Any]]:
+    labs = _load_enabled_local_labs()
     # Include live CISA KEV threats if available
     try:
         from app.api.v1.endpoints.infrasec import _cisa_kev_cache, _build_live_challenge
@@ -94,8 +98,15 @@ def merge_solved_labs(existing: str | None, extra_ids: list[str]) -> list[str]:
 
 
 def leaderboard_lab_ids() -> set[str]:
-    """Return the set of currently-enabled curriculum lab ids (loaded once)."""
-    return {str(lab.get("id")) for lab in _load_enabled_labs() if lab.get("id")}
+    """Get enabled lab IDs without constructing the live challenge content."""
+    from app.api.v1.endpoints.infrasec import _cisa_kev_cache, _live_challenge_id
+
+    lab_ids = {str(lab["id"]) for lab in _load_enabled_local_labs() if lab.get("id")}
+    lab_ids.update(
+        _live_challenge_id(level)
+        for level, _ in enumerate(_cisa_kev_cache.get("items") or (), start=100)
+    )
+    return lab_ids
 
 
 def solved_valid_count(user: Any, lab_ids: set[str]) -> int:
