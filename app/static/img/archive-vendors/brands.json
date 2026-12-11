@@ -1,0 +1,479 @@
+{
+  "acronis": {
+    "file": "acronis.webp",
+    "source": "https://www.acronis.com/public/favicon/favicon-180x180.png",
+    "wordmark": false
+  },
+  "adobe": {
+    "file": "adobe.webp",
+    "source": "https://www.adobe.com/favicon.ico",
+    "wordmark": false
+  },
+  "ahsay": {
+    "file": "ahsay.webp",
+    "source": "https://www.ahsay.com/sites/default/files/favicon.ico",
+    "wordmark": true
+  },
+  "apache": {
+    "file": "apache.webp",
+    "source": "https://www.apache.org/favicons/apple-touch-icon-57x57.png",
+    "wordmark": false
+  },
+  "apple": {
+    "file": "apple.webp",
+    "source": "https://www.apple.com/favicon.ico",
+    "wordmark": false
+  },
+  "aquasecurity": {
+    "file": "aquasecurity.webp",
+    "source": "https://www.aquasec.com/favicon.ico",
+    "wordmark": false
+  },
+  "arista": {
+    "file": "arista.webp",
+    "source": "https://www.arista.com/favicon.ico",
+    "wordmark": false
+  },
+  "atlassian": {
+    "file": "atlassian.webp",
+    "source": "https://www.atlassian.com/favicon.ico",
+    "wordmark": false
+  },
+  "balbooa": {
+    "file": "balbooa.webp",
+    "source": "https://www.balbooa.com/images/logo.svg",
+    "wordmark": true
+  },
+  "barracuda networks": {
+    "file": "barracuda-networks.webp",
+    "source": "https://www.barracuda.com/favicon.ico",
+    "wordmark": false
+  },
+  "berriai": {
+    "file": "berriai.webp",
+    "source": "https://github.com/BerriAI.png?size=144",
+    "wordmark": false
+  },
+  "beyondtrust": {
+    "file": "beyondtrust.webp",
+    "source": "https://www.beyondtrust.com/favicon.ico",
+    "wordmark": false
+  },
+  "broadcom": {
+    "file": "broadcom.webp",
+    "source": "https://www.broadcom.com/favicon.png",
+    "wordmark": false
+  },
+  "check point": {
+    "file": "check-point.webp",
+    "source": "https://www.checkpoint.com/wp-content/themes/checkpoint-theme-v2/images/checkpoint-logo.svg",
+    "wordmark": true
+  },
+  "cisco": {
+    "file": "cisco.webp",
+    "source": "https://github.com/cisco.png?size=144",
+    "wordmark": true
+  },
+  "citrix": {
+    "file": "citrix.webp",
+    "source": "https://www.citrix.com/icons/fav/favicon-32x32.png",
+    "wordmark": false
+  },
+  "collabora": {
+    "file": "collabora.webp",
+    "source": "https://www.collabora.com/assets/images/core/Collabora_Logo.svg",
+    "wordmark": true
+  },
+  "commvault": {
+    "file": "commvault.webp",
+    "source": "https://www.commvault.com/wp-content/uploads/2025/05/favicon-150x150.png",
+    "wordmark": false
+  },
+  "connectwise": {
+    "file": "connectwise.webp",
+    "source": "https://www.connectwise.com/globalassets/media/logos/company-logos/header/connectwise-logomark-primary-mobile.svg",
+    "wordmark": false
+  },
+  "craft cms": {
+    "file": "craft-cms.webp",
+    "source": "https://craftcms.com/dist/images/siteicons/apple-touch-icon.png",
+    "wordmark": false
+  },
+  "daemon": {
+    "file": "daemon.webp",
+    "source": "https://www.daemon-tools.cc/static/ebaaeaee/favicon.ico",
+    "wordmark": false
+  },
+  "dell": {
+    "file": "dell.webp",
+    "source": "https://github.com/dell.png?size=144",
+    "wordmark": true
+  },
+  "drupal": {
+    "file": "drupal.webp",
+    "source": "https://new.drupal.org/core/misc/favicon.ico",
+    "wordmark": false
+  },
+  "eg secure solutions": {
+    "file": "eg-secure-solutions.webp",
+    "source": "https://www.eg-secure.co.jp/wp-content/uploads/hubfs/corporate/images/common/main-logo.svg",
+    "wordmark": true
+  },
+  "f5": {
+    "file": "f5.webp",
+    "source": "https://github.com/F5Networks.png?size=144",
+    "wordmark": true
+  },
+  "fortinet": {
+    "file": "fortinet.webp",
+    "source": "https://www.fortinet.com/content/dam/fortinet/images/general/fortinet-logo.svg",
+    "wordmark": true
+  },
+  "gitea": {
+    "file": "gitea.webp",
+    "source": "https://about.gitea.com/gitea.svg",
+    "wordmark": false
+  },
+  "gitlab": {
+    "file": "gitlab.webp",
+    "source": "https://about.gitlab.com/images/ico/favicon.ico",
+    "wordmark": false
+  },
+  "gladinet": {
+    "file": "gladinet.webp",
+    "source": "https://cdn.centrestack.com/amp/gladinet-logo-288x96.png",
+    "wordmark": true
+  },
+  "gnu": {
+    "credit": "Aurélio A. Heckert, CC BY-SA 2.0. Converted to WebP.",
+    "file": "gnu.webp",
+    "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/2/22/Heckert_GNU_white.svg",
+    "wordmark": false
+  },
+  "google": {
+    "file": "google.webp",
+    "source": "https://www.gstatic.com/marketing-cms/assets/images/f5/d3/a7f9db7045429cb6dc6be56bdcbe/google-logo-about.svg",
+    "wordmark": true
+  },
+  "gpustack": {
+    "file": "gpustack.webp",
+    "source": "https://gpustack.ai/gpustack-logo.svg",
+    "wordmark": true
+  },
+  "hewlett packard enterprise (hpe)": {
+    "file": "hewlett-packard-enterprise-hpe.webp",
+    "source": "https://github.com/HewlettPackard.png?size=144",
+    "wordmark": true
+  },
+  "ibm": {
+    "file": "ibm.webp",
+    "source": "https://assets.ibm.com/is/image/ibm/ibm-logo-2x1?ts=1796832520096&dpr=off",
+    "wordmark": true
+  },
+  "icagenda": {
+    "file": "icagenda.webp",
+    "source": "https://www.icagenda.com/images/logo_icagenda.webp",
+    "wordmark": true
+  },
+  "ivanti": {
+    "file": "ivanti.webp",
+    "source": "https://static.ivanti.com/sites/marketing/media/images/icons/ivanti-favicon-32.png",
+    "wordmark": false
+  },
+  "jetbrains": {
+    "file": "jetbrains.webp",
+    "source": "https://resources.jetbrains.com/storage/products/company/brand/logos/jetbrains.svg",
+    "wordmark": true
+  },
+  "jfrog": {
+    "file": "jfrog.webp",
+    "source": "https://speedmedia2.jfrog.com/08612fe1-9391-4cf3-ac1a-6dd49c36b276/jfrog.com/wp-content/uploads/2024/08/jfrog-logo-2022.svg",
+    "wordmark": true
+  },
+  "joomlack": {
+    "file": "joomlack.webp",
+    "source": "https://www.joomlack.fr/templates/joomlack4/images/logo_joomlack_orange_sans_texte.png",
+    "wordmark": true
+  },
+  "joomshaper": {
+    "file": "joomshaper.webp",
+    "source": "https://www.joomshaper.com/templates/modern/images/favicon.ico",
+    "wordmark": false
+  },
+  "kestra": {
+    "file": "kestra.webp",
+    "source": "https://kestra.io/_astro/kestra-logo-mark-on-dark.DqIyDJCo.svg",
+    "wordmark": false
+  },
+  "langflow": {
+    "file": "langflow.webp",
+    "source": "https://www.langflow.org/favicon.ico",
+    "wordmark": false
+  },
+  "linux": {
+    "file": "linux.webp",
+    "source": "https://www.kernel.org/theme/images/logos/favicon.png",
+    "wordmark": false
+  },
+  "litespeed": {
+    "file": "litespeed.webp",
+    "source": "https://www.litespeedtech.com/images/logos/litespeed/LiteSpeed_Logo.svg",
+    "wordmark": true
+  },
+  "marimo": {
+    "file": "marimo.webp",
+    "source": "https://marimo.io/logotype-wide.svg?dpl=560eed97b5eb4c9cb05d0b31107ac315",
+    "wordmark": true
+  },
+  "meta platforms": {
+    "file": "meta-platforms.webp",
+    "source": "https://static.xx.fbcdn.net/rsrc.php/yf/r/-7pQO6hUGK_.svg",
+    "wordmark": false
+  },
+  "metabase": {
+    "file": "metabase.webp",
+    "source": "https://www.metabase.com/images/favicon.svg",
+    "wordmark": false
+  },
+  "microsoft": {
+    "file": "microsoft.webp",
+    "source": "https://uhf.microsoft.com/images/microsoft/RE1Mu3b.png",
+    "wordmark": true
+  },
+  "mikrotik": {
+    "file": "mikrotik.webp",
+    "source": "https://mikrotik.com/web-app-manifest-192x192.png",
+    "wordmark": false
+  },
+  "mirasvit": {
+    "file": "mirasvit.webp",
+    "source": "https://mirasvit.com/static/version1796894711/frontend/Mirasvit/hyva2024/en_US/images/logo.svg",
+    "wordmark": true
+  },
+  "mitel": {
+    "file": "mitel.webp",
+    "source": "https://d21buns5ku92am.cloudfront.net/70340/logo/retina-1794919805.png",
+    "wordmark": true
+  },
+  "mlflow": {
+    "file": "mlflow.webp",
+    "source": "https://mlflow.org/img/mlflow-favicon.ico",
+    "wordmark": false
+  },
+  "n-able": {
+    "file": "n-able.webp",
+    "source": "https://github.com/N-able.png?size=144",
+    "wordmark": true
+  },
+  "nx": {
+    "file": "nx.webp",
+    "source": "https://framerusercontent.com/images/h4IPJnOJqvbJ8DenTRAbUdGOTFI.png",
+    "wordmark": true
+  },
+  "openbsd": {
+    "file": "openbsd.webp",
+    "source": "https://www.openbsd.org/favicon.ico",
+    "wordmark": false
+  },
+  "openwave messaging limited": {
+    "file": "openwave-messaging-limited.webp",
+    "source": "https://www.luminegroup.com/wp-content/uploads/2025/02/Openwave-logo-Set-02-ai-1.webp",
+    "wordmark": true
+  },
+  "optimizely": {
+    "file": "optimizely.webp",
+    "source": "https://www.optimizely.com/favicon.ico?favicon.2cjrt323uxi-2.ico",
+    "wordmark": false
+  },
+  "oracle": {
+    "file": "oracle.webp",
+    "source": "https://www.oracle.com/favicon.ico",
+    "wordmark": false
+  },
+  "osgeo": {
+    "file": "osgeo.webp",
+    "source": "https://www.osgeo.org/wp-content/themes/roots/assets/img/logo-osgeo.svg",
+    "wordmark": true
+  },
+  "palo alto networks": {
+    "file": "palo-alto-networks.webp",
+    "source": "https://www.paloaltonetworks.com/etc/clientlibs/clean/imgs/pan-logo-dark.svg",
+    "wordmark": true
+  },
+  "papercut": {
+    "file": "papercut.webp",
+    "source": "https://storage.googleapis.com/cdn1.papercut.com/web/img/icon/favicon-192.png",
+    "wordmark": false
+  },
+  "perforce": {
+    "file": "perforce.webp",
+    "source": "https://www.perforce.com/themes/custom/p4base/assets/images/logo.svg",
+    "wordmark": true
+  },
+  "php group": {
+    "file": "php-group.webp",
+    "source": "https://www.php.net/favicon.svg?v=2",
+    "wordmark": false
+  },
+  "ping identity": {
+    "file": "ping-identity.webp",
+    "source": "https://www.pingidentity.com/content/dam/picr/nav/Logo-Ping-Brand-Horizontal-Color.svg",
+    "wordmark": true
+  },
+  "plex": {
+    "file": "plex.webp",
+    "source": "https://watch.plex.tv/icons/favicon.ico",
+    "wordmark": false
+  },
+  "progress": {
+    "file": "progress.webp",
+    "source": "https://www.progress.com/favicon.ico?v=2",
+    "wordmark": false
+  },
+  "project monai": {
+    "file": "project-monai.webp",
+    "source": "https://raw.githubusercontent.com/Project-MONAI/monai-react/master/assets/img/MONAI-logo_color_full.png",
+    "wordmark": true
+  },
+  "ptc": {
+    "file": "ptc.webp",
+    "source": "https://ptc-p-001.sitecorecontenthub.cloud/api/public/content/8e362ecf0aa34cb396fe78f43d25c2e9?v=5e0f1d7b",
+    "wordmark": false
+  },
+  "qualcomm": {
+    "file": "qualcomm.webp",
+    "source": "https://www.qualcomm.com/etc.clientlibs/qcomm-martech/clientlibs/clientlib-react/resources/favicon/qualcomm/favicon.ico",
+    "wordmark": false
+  },
+  "sangoma": {
+    "file": "sangoma.webp",
+    "source": "https://sangoma.com/wp-content/uploads/cropped-144x144-1-32x32.png",
+    "wordmark": false
+  },
+  "sap": {
+    "file": "sap.webp",
+    "source": "https://github.com/SAP.png?size=144",
+    "wordmark": true
+  },
+  "siemens": {
+    "file": "siemens.webp",
+    "source": "https://www.siemens.com/_static/favicon.svg",
+    "wordmark": false
+  },
+  "signalwire": {
+    "file": "signalwire.webp",
+    "source": "https://framerusercontent.com/images/aRLaWIxFv9g8y4LBrWbDrDMhues.png",
+    "wordmark": false
+  },
+  "simplehelp": {
+    "file": "simplehelp.webp",
+    "source": "https://simple-help.com/images/favicon.png",
+    "wordmark": false
+  },
+  "smartertools": {
+    "file": "smartertools.webp",
+    "source": "https://www.smartertools.com/img/views/global/logo_smartertools-r.svg",
+    "wordmark": true
+  },
+  "solarwinds": {
+    "file": "solarwinds.webp",
+    "source": "https://p1.aprimocdn.net/solarwinds/94ce9bf7-6584-478a-bca6-b23400fa3359/SW_Logo_Web_Orange_XS_downloadPNG.png?auto=webp&format=webply&width=328&height=57&disable=upscale&quality=50",
+    "wordmark": true
+  },
+  "soliton systems k.k": {
+    "file": "soliton-systems-k-k.webp",
+    "source": "https://www.soliton.co.jp/assets/img/logo.svg",
+    "wordmark": true
+  },
+  "sonicwall": {
+    "file": "sonicwall.webp",
+    "source": "https://www.sonicwall.com/favicon.ico",
+    "wordmark": false
+  },
+  "splunk": {
+    "file": "splunk.webp",
+    "source": "https://www.splunk.com/content/dam/splunk2/images/icons/favicons/favicon.ico",
+    "wordmark": true
+  },
+  "synacor": {
+    "file": "synacor.webp",
+    "source": "https://synacor.com/images/synacor-logo-whitebg.svg",
+    "wordmark": true
+  },
+  "tanstack": {
+    "file": "tanstack.webp",
+    "source": "https://tanstack.com/apple-touch-icon.png",
+    "wordmark": false
+  },
+  "tj-actions": {
+    "file": "tj-actions.webp",
+    "source": "https://github.com/tj-actions.png?size=144",
+    "wordmark": false
+  },
+  "trend micro": {
+    "file": "trend-micro.webp",
+    "source": "https://www.trendmicro.com/content/dam/trendmicro/favicon.ico",
+    "wordmark": false
+  },
+  "trueconf": {
+    "file": "trueconf.webp",
+    "source": "https://trueconf.com/images/1-tc-web-logos/src/company/only-text/text_lat_color_brand.svg",
+    "wordmark": true
+  },
+  "typo3": {
+    "file": "typo3.webp",
+    "source": "https://typo3.org/_assets/d1e01514e4c4a5b3147940fa2ec50682/Images/Logo.svg?1796990055",
+    "wordmark": true
+  },
+  "ubiquiti": {
+    "file": "ubiquiti.webp",
+    "source": "https://ui.com/uicom/favicon.ico",
+    "wordmark": false
+  },
+  "unrealircd": {
+    "file": "unrealircd.webp",
+    "source": "https://www.unrealircd.org/favicon.ico",
+    "wordmark": false
+  },
+  "vanderbilt university": {
+    "file": "vanderbilt-university.webp",
+    "source": "https://www.vanderbilt.edu/favicon.ico",
+    "wordmark": false
+  },
+  "vates": {
+    "file": "vates.webp",
+    "source": "https://github.com/vatesfr.png?size=144",
+    "wordmark": false
+  },
+  "webpros": {
+    "file": "webpros.webp",
+    "source": "https://www.webpros.com/wp-content/uploads/2026/02/webpros-logo.svg",
+    "wordmark": true
+  },
+  "widget factory": {
+    "file": "widget-factory.webp",
+    "source": "https://github.com/widgetfactory.png?size=144",
+    "wordmark": false
+  },
+  "wordpress": {
+    "file": "wordpress.webp",
+    "source": "https://s.w.org/images/wmark.png",
+    "wordmark": false
+  },
+  "wso2": {
+    "file": "wso2.webp",
+    "source": "https://github.com/wso2.png?size=144",
+    "wordmark": false
+  },
+  "zammad gmbh": {
+    "file": "zammad-gmbh.webp",
+    "source": "https://zammad.com/media/site/1ef14402d2-1698589017/favicon-32x32.svg",
+    "wordmark": false
+  },
+  "zyxel": {
+    "file": "zyxel.webp",
+    "source": "https://www.zyxel.com/themes/custom/zyxel/logo-2.png",
+    "wordmark": true
+  }
+}
