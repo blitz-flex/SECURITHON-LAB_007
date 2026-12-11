@@ -9,6 +9,7 @@ import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -18,6 +19,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _CURRICULUM_PATH = os.path.join(os.path.dirname(__file__), "curriculum.json")
+_ARCHIVE_BRANDS_PATH = Path(__file__).resolve().parents[3] / "static/img/archive-vendors/brands.json"
+_ARCHIVE_VENDOR_LOGOS = json.loads(_ARCHIVE_BRANDS_PATH.read_text(encoding="utf-8"))
 _CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 _CISA_CACHE_TTL_SECONDS = int(os.getenv("CISA_CACHE_TTL_SECONDS", str(60 * 60)))
 _CISA_KEV_REFRESH_MODE = os.getenv("CISA_KEV_REFRESH_MODE", "weekly").strip().lower()
@@ -529,9 +532,12 @@ def _build_display_title(
     attack_theme: str,
     threat_group: str,
 ) -> str:
-    if vendor_product and attack_theme:
-        return f"{vendor_product}: {attack_theme}"
-    return attack_theme or vendor_product or threat_group or "Security Patch Task"
+    title_parts = [
+        part.strip()
+        for part in (cve_id, vendor_product, attack_theme or threat_group)
+        if part and part.strip()
+    ]
+    return " · ".join(title_parts) or "Security Patch Task"
 
 
 def _build_target_label(vendor_product: str, attack_theme: str) -> str:
@@ -787,7 +793,7 @@ def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
         "level": challenge_id,
         "difficulty": diff_str,
         "category": f"{year or 'Unknown'} / {track_group}",
-        "id": f"LIVE_REAL_{cve_id}",
+        "id": f"LIVE_REAL_{challenge_id}",
         "title": display_title,
         "display_title": display_title,
         "target_label": target_label,
@@ -972,6 +978,38 @@ async def get_live_feed_status() -> dict[str, Any]:
         "live_2026_count": live_2026,
         "revision": revision,
     }
+
+
+@router.get("/archive-feed")
+async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
+    """Serve verified CISA KEV records for the Incident Archive UI."""
+    items = await get_cached_cisa_kev(background_tasks)
+    status = await get_live_feed_status()
+    records = []
+    for item in items:
+        cve_id = str(item.get("cveID", ""))
+        if not cve_id:
+            continue
+        vendor = item.get("vendorProject") or "—"
+        brand = _ARCHIVE_VENDOR_LOGOS.get(vendor.strip().casefold())
+        records.append({
+            "cve": cve_id,
+            "title": item.get("vulnerabilityName") or cve_id,
+            "description": item.get("shortDescription") or "No description provided by CISA.",
+            "vendor": vendor,
+            "logo": {
+                "src": f"/static/img/archive-vendors/{brand['file']}",
+                "wordmark": brand["wordmark"],
+            } if brand else None,
+            "product": item.get("product") or "—",
+            "date_added": item.get("dateAdded"),
+            "due_date": item.get("dueDate"),
+            "ransomware": item.get("knownRansomwareCampaignUse") or "Unknown",
+            # A stable, CVE-specific record page; CISA catalog search URLs can
+            # be rejected by its edge layer for some visitors.
+            "source": f"https://nvd.nist.gov/vuln/detail/{cve_id}",
+        })
+    return {"records": records, "fetched_at": status["fetched_at_wall"], "count": len(records), "source": "CISA KEV"}
 
 
 @router.get("/level/{level_id}", response_model=dict)
