@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.models.user import AIMentorQuota
 
-DEFAULT_AI_MENTOR_QUOTA_LIMIT = 15
+DEFAULT_AI_MENTOR_QUOTA_LIMIT = 30
 PROMO_AI_MENTOR_QUOTA_LIMIT = 1000
-PROMO_QUOTA_EXPIRATION = datetime(2026, 9, 1, 0, 0, 0, tzinfo=timezone.utc)
+PROMO_QUOTA_EXPIRATION = datetime(2027, 1, 1, tzinfo=timezone(timedelta(hours=4)))  # Tbilisi
 AI_MENTOR_QUOTA_WINDOW = timedelta(days=7)
 
 
@@ -36,9 +36,6 @@ def get_quota_limit(now: datetime | None = None) -> int:
     if now < PROMO_QUOTA_EXPIRATION:
         return PROMO_AI_MENTOR_QUOTA_LIMIT
     return DEFAULT_AI_MENTOR_QUOTA_LIMIT
-
-
-AI_MENTOR_QUOTA_LIMIT = get_quota_limit()
 
 
 def _for_db(value: datetime) -> datetime:

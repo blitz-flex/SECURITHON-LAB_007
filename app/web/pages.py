@@ -11,10 +11,11 @@ from fastapi.templating import Jinja2Templates
 from app.api import deps
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.services.ai_mentor_quota_service import get_quota_limit
 
 
 def _render(templates: Jinja2Templates, template: str, request: Request, **ctx) -> HTMLResponse:
-    return templates.TemplateResponse(request, template, {"version": settings.VERSION, **ctx})
+    return templates.TemplateResponse(request, template, {"version": settings.VERSION, "mentor_limit": get_quota_limit(), **ctx})
 
 
 def _request_bearer_token(request: Request) -> str | None:

@@ -176,7 +176,7 @@
 #ai-assistant-window .mentor-header,
 #ai-assistant-window .chat-controls {
     position: relative;
-    z-index: 101;
+    z-index: 110;
 }
 
 #ai-assistant-window .mentor-header {
@@ -895,6 +895,7 @@
 }
 
 #ai-assistant-window .quota-ring-wrap {
+    padding: 0;
     position: relative;
     width: 30px;
     height: 30px;
@@ -961,10 +962,10 @@
 
 #ai-assistant-window .quota-popover {
     position: absolute;
-    top: calc(100% + 10px);
-    right: -6px;
-    left: auto;
-    width: 250px;
+    top: calc(100% + 4px);
+    right: 8px;
+    width: min(284px, 100% - 16px);
+    box-sizing: border-box;
     padding: 0;
     overflow: hidden;
     background: rgba(13, 17, 23, 0.94);
@@ -1051,12 +1052,12 @@
 
 #ai-assistant-window .popover-metrics {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 8px;
 }
 
 #ai-assistant-window .metric-card {
-    padding: 10px 12px;
+    padding: 8px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 8px;
@@ -1123,6 +1124,9 @@
 #ai-assistant-window #popover-percent {
     color: var(--mentor-green);
 }
+
+#ai-assistant-window .quota-state-warn #popover-percent { color: var(--mentor-amber); }
+#ai-assistant-window .quota-state-error #popover-percent { color: var(--error, #f85149); }
 
 #ai-assistant-window .popover-progress-container {
     height: 6px;
@@ -1350,6 +1354,16 @@
         margin-bottom: 90px !important; /* Fallback for older browsers */
         margin-bottom: calc(85px + env(safe-area-inset-bottom, 12px)) !important;
     }
+}
+
+@media (max-width: 1024px) and (max-height: 480px) {
+    #ai-assistant-window #ai-chat-input-form { margin-bottom: 0 !important; padding-block: 4px; }
+    #ai-assistant-window .mentor-messages { padding-block: 6px; }
+    #ai-assistant-window .mentor-quota-banner { padding-block: 4px; margin-bottom: 4px; }
+    #ai-assistant-window .quota-popover { top: 4px; }
+    #ai-assistant-window .popover-header { padding: 4px 10px; }
+    #ai-assistant-window .popover-body { padding: 6px 10px; gap: 5px; }
+    #ai-assistant-window .metric-card { padding: 4px 8px; }
 }
 
 /* Small Mobile Screens */

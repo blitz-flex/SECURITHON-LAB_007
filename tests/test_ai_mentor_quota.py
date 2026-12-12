@@ -271,8 +271,20 @@ def test_quota_is_scoped_per_user_and_challenge(client, normal_user, db, monkeyp
 
 
 def test_promo_quota_expiration():
-    before_promo = datetime(2026, 8, 31, 23, 59, 59, tzinfo=timezone.utc)
-    after_promo = datetime(2026, 9, 1, 0, 0, 0, tzinfo=timezone.utc)
+    before_expiry = datetime(2026, 12, 31, 19, 59, 59, tzinfo=timezone.utc)
+    expiry = datetime(2026, 12, 31, 20, tzinfo=timezone.utc)
 
-    assert get_quota_limit(now=before_promo) == 1000
-    assert get_quota_limit(now=after_promo) == 15
+    assert get_quota_limit(now=before_expiry) == 1000
+    assert get_quota_limit(now=expiry) == 30
+
+
+def test_mentor_quota_matches_arena_at_expiry(client, normal_user, monkeypatch):
+    from app.services import ai_mentor_quota_service as quotas
+
+    expiry = datetime(2026, 12, 31, 20, tzinfo=timezone.utc)
+    for instant, limit in [(expiry - timedelta(seconds=1), 1000), (expiry, 30)]:
+        monkeypatch.setattr(quotas, "_utcnow", lambda: instant)
+        response = client.get("/api/v1/ai/quota/cwe89", headers=normal_user["headers"])
+        assert response.json()["limit"] == limit
+        for page in ("/appsec", "/arena"):
+            assert f'data-quota-limit="{limit}"' in client.get(page).text

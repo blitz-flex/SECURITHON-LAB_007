@@ -1,5 +1,6 @@
     <div
         id="ai-assistant-window"
+        data-quota-limit="{{ mentor_limit }}"
         class="hidden mentor-panel"
         role="dialog"
         aria-modal="false"
@@ -14,40 +15,42 @@
                 </div>
             </div>
             <div class="mentor-header-actions">
-                <div id="ai-quota-ring-wrap" class="quota-ring-wrap" title="Questions quota — click for details" role="button" tabindex="0" aria-label="Quota status">
+                <button type="button" id="ai-quota-ring-wrap" class="quota-ring-wrap" title="Questions quota — click for details" aria-controls="ai-quota-popover" aria-expanded="false" aria-label="Quota status">
                     <svg class="quota-ring-svg" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
                         <circle class="quota-ring-bg" cx="16" cy="16" r="12"/>
                         <circle id="ai-quota-ring-arc" class="quota-ring-arc" cx="16" cy="16" r="12"/>
                     </svg>
-                    <i class="fas fa-bolt quota-ring-icon" id="ai-quota-ring-icon" aria-hidden="true"></i>
+                    <svg class="quota-ring-icon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <path d="M9.5 1 2 9h5l-.5 6L14 7H9z"/>
+                    </svg>
+                </button>
 
-                    <div id="ai-quota-popover" class="quota-popover hidden" role="dialog" aria-label="Quota status">
-                        <div class="popover-header">
-                            <span class="popover-title">
-                                <i class="fas fa-gauge-high" aria-hidden="true"></i>
-                                Quota
-                            </span>
-                            <button id="ai-quota-popover-close" class="popover-close-btn" type="button" aria-label="Close quota">&times;</button>
-                        </div>
-                        <div class="popover-body">
-                            <div class="popover-metrics">
-                                <div class="popover-row metric-card">
-                                    <span class="label">Used</span>
-                                    <span id="popover-used" class="value">0 / 15</span>
-                                </div>
-                                <div class="popover-row metric-card">
-                                    <span class="label">Status</span>
-                                    <span id="popover-left" class="value status-ok">15 left</span>
-                                </div>
+                <div id="ai-quota-popover" class="quota-popover hidden" role="dialog" aria-label="Quota status">
+                    <div class="popover-header">
+                        <span class="popover-title">
+                            <i class="fas fa-gauge-high" aria-hidden="true"></i>
+                            Weekly quota
+                        </span>
+                        <button id="ai-quota-popover-close" class="popover-close-btn" type="button" aria-label="Close quota">&times;</button>
+                    </div>
+                    <div class="popover-body">
+                        <div class="popover-metrics">
+                            <div class="popover-row metric-card">
+                                <span class="label">Used</span>
+                                <span id="popover-used" class="value">0 / {{ mentor_limit }}</span>
                             </div>
-                            <div class="popover-progress-block">
-                                <div class="popover-progress-meta">
-                                    <span id="popover-reset">Resets in 24h</span>
-                                    <span id="popover-percent">0%</span>
-                                </div>
-                                <div class="popover-progress-container">
-                                    <div id="popover-progress-bar" class="popover-progress-bar"></div>
-                                </div>
+                            <div class="popover-row metric-card">
+                                <span class="label">Remaining</span>
+                                <span id="popover-left" class="value status-ok">{{ mentor_limit }}</span>
+                            </div>
+                        </div>
+                        <div class="popover-progress-block">
+                            <div class="popover-progress-meta">
+                                <span id="popover-reset">Resets on Monday</span>
+                                <span id="popover-percent">0%</span>
+                            </div>
+                            <div class="popover-progress-container">
+                                <div id="popover-progress-bar" class="popover-progress-bar"></div>
                             </div>
                         </div>
                     </div>

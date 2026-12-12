@@ -1049,7 +1049,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // ─── Quota & Popover Helpers ─────────────────────────────
-        const DEFAULT_QUOTA_LIMIT = (new Date() < new Date('2026-09-01T00:00:00Z')) ? 1000 : 15;
+        const DEFAULT_QUOTA_LIMIT = Number(chatWindow.dataset.quotaLimit);
         const quotaStateByChallenge = {};
 
         function defaultQuota() {
@@ -1156,18 +1156,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (popoverUsed) popoverUsed.textContent = `${count} / ${effLimit}`;
             if (popoverReset) popoverReset.textContent = getQuotaResetLabel(quota);
             if (popoverLeft) {
-                if (overQuota) {
-                    popoverLeft.textContent = "Quota Exceeded";
-                    popoverLeft.className = "value status-error";
-                } else if (remaining <= 3) {
-                    popoverLeft.textContent = `${remaining} Remaining (Running out soon)`;
-                    popoverLeft.className = "value status-warn";
-                } else {
-                    popoverLeft.textContent = `${remaining} Remaining`;
-                    popoverLeft.className = "value status-ok";
-                }
+                popoverLeft.textContent = remaining;
+                popoverLeft.className = 'value ' + (overQuota ? 'status-error' : remaining <= 3 ? 'status-warn' : 'status-ok');
             }
-            if (popoverPercent) popoverPercent.textContent = `${Math.round(pct)}%`;
+            if (popoverPercent) popoverPercent.textContent = `${Number(pct.toFixed(1))}%`;
             if (quotaPopover) {
                 quotaPopover.classList.toggle('quota-state-error', overQuota);
                 quotaPopover.classList.toggle('quota-state-warn', !overQuota && remaining <= 3);
@@ -1450,33 +1442,28 @@ document.addEventListener('DOMContentLoaded', async () => {
         const quotaPopover = document.getElementById('ai-quota-popover');
         const popoverClose = document.getElementById('ai-quota-popover-close');
 
-        // Toggle popover on ring wrap click (ignoring inner click on popover itself)
-        if (quotaRingWrap && quotaPopover) {
-            quotaRingWrap.addEventListener('click', (e) => {
-                if (e.target.closest('#ai-quota-popover')) return; // ignore clicks inside popover
-                quotaPopover.classList.toggle('hidden');
-                e.stopPropagation();
-            });
+        function showQuota(open) {
+            quotaPopover.classList.toggle('hidden', !open);
+            quotaRingWrap.setAttribute('aria-expanded', String(open));
         }
 
-        // Popover close button
-        if (popoverClose && quotaPopover) {
-            popoverClose.addEventListener('click', (e) => {
-                quotaPopover.classList.add('hidden');
-                e.stopPropagation();
-            });
-        }
-
-        // Close popover when clicking anywhere else in the document
-        document.addEventListener('click', (e) => {
-            if (quotaPopover && !quotaPopover.classList.contains('hidden')) {
-                if (!e.target.closest('#ai-quota-ring-wrap')) {
-                    quotaPopover.classList.add('hidden');
-                }
+        quotaRingWrap.addEventListener('click', () => showQuota(quotaPopover.classList.contains('hidden')));
+        popoverClose.addEventListener('click', () => {
+            showQuota(false);
+            quotaRingWrap.focus();
+        });
+        document.addEventListener('click', (event) => {
+            if (!quotaPopover.classList.contains('hidden') && !event.target.closest('#ai-quota-ring-wrap, #ai-quota-popover')) showQuota(false);
+        });
+        chatWindow.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !quotaPopover.classList.contains('hidden')) {
+                event.stopPropagation();
+                popoverClose.click();
             }
         });
 
         function setMentorOpen(isOpen) {
+            if (!isOpen) showQuota(false);
             if (chatWindow) {
                 chatWindow.classList.toggle('hidden', !isOpen);
             }
