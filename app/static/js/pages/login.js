@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
 
             if (response.ok) {
+                localStorage.clear();
                 localStorage.setItem('token', data.access_token);
 
                 const userRes = await fetch('/api/v1/users/me', {
@@ -56,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 if (userRes.ok) {
                     const userData = await userRes.json();
-                    const isAdmin = userData.username === 'admin' || !!userData.is_superuser;
+                    const isAdmin = !!userData.is_superuser;
                     localStorage.setItem('username', userData.username);
                     localStorage.setItem('full_name', userData.full_name || userData.username);
                     localStorage.setItem('user_xp', String(userData.points || 0));
@@ -236,7 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (res.ok) {
-                showResetMsg('📩 OTP verification code sent to Email.', 'success');
+                showResetMsg(data.message, 'success');
                 if (resetStep1) resetStep1.hidden = true;
                 if (resetStep2) resetStep2.hidden = false;
             } else {

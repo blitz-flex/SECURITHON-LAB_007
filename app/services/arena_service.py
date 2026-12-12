@@ -16,10 +16,6 @@ DIFFICULTY_REWARDS: dict[str, int] = {
     "critical": 300,
 }
 
-# Credited for each genuine solve so the leaderboard keeps one sample per solve.
-NEUTRAL_EFFICIENCY_SCORE = 60
-
-
 class ArenaService:
     @staticmethod
     def score_clean_code(code: str) -> int:
@@ -30,7 +26,6 @@ class ArenaService:
             "eval(",
             "exec(",
             "os.system",
-            "subprocess",
             "shell=true",
             "pickle.loads",
             "yaml.load",

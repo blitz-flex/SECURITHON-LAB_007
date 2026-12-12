@@ -69,7 +69,7 @@ function rowMarkup(entry, { sticky = false } = {}) {
                 </span>
             </span>
             <span class="lb-col-num lb-col-security" role="cell">
-                <span class="lb-metric-label">Security</span>
+                <span class="lb-metric-label">Completion</span>
                 <span class="lb-sec ${securityClass(entry.security)}">${Number(entry.security)}%</span>
             </span>
             <span class="lb-col-num lb-col-efficiency" role="cell">

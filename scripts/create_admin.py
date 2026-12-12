@@ -1,47 +1,28 @@
-import sys
-import os
-from sqlalchemy import text
+"""Run python -m scripts.create_admin to provision a new administrator."""
+from getpass import getpass
 
-# Append parent directory to sys.path to import app modules correctly
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from app.db.session import SessionLocal, engine
-from app.models.user import User
 from app.core.security import get_password_hash
+from app.db.session import Base, SessionLocal, engine
+from app.db.migrations import run_db_migrations
+from app.models.user import User
+from app.schemas.user import UserCreate
+
 
 def init_admin():
-    db = SessionLocal()
-    try:
-        # Check if is_superuser column exists by querying it. If it fails, add it.
-        try:
-            db.execute(text("SELECT is_superuser FROM users LIMIT 1"))
-        except Exception:
-            db.rollback()
-            # SQLite add column
-            print("Adding is_superuser column to users table...")
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE users ADD COLUMN is_superuser BOOLEAN DEFAULT 0"))
-        
-        admin_user = db.query(User).filter(User.username == "admin").first()
-        if not admin_user:
-            admin_user = User(
-                username="admin",
-                email="admin@securationlab.com",
-                full_name="System Administrator",
-                hashed_password=get_password_hash("admin"),
-                is_active=True,
-                is_superuser=True
-            )
-            db.add(admin_user)
-            db.commit()
-            print("Admin user created: admin / admin")
-        else:
-            admin_user.is_superuser = True
-            db.commit()
-            print("Admin user updated to have superuser privileges.")
-            
-    finally:
-        db.close()
+    Base.metadata.create_all(engine)
+    run_db_migrations(engine)
+    with SessionLocal() as db:
+        if db.query(User).filter_by(username="admin").first():
+            raise SystemExit("Account exists. Review its identity and role before making changes.")
+        email = input("Administrator email: ").strip()
+        password = getpass("New password (12 characters minimum): ")
+        if len(password) < 12 or password != getpass("Confirm password: "):
+            raise SystemExit("Passwords must match and contain at least 12 characters.")
+        account = UserCreate(username="admin", email=email, password=password)
+        db.add(User(username=account.username, email=account.email, is_superuser=True,
+                    hashed_password=get_password_hash(password)))
+        db.commit()
+
 
 if __name__ == "__main__":
     init_admin()

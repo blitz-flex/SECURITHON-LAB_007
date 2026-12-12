@@ -199,12 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const sources = stats.metric_sources || {};
         const sourceTitles = {
-            solved_web_security_labs: 'Real metric: solved Web Security / exploitation labs.',
-            solved_identity_defense_labs: 'Real metric: solved identity and defense labs.',
-            solved_identity_defense_labs_mfa_bonus: 'Real metric: defense labs + MFA hardening bonus (+15).',
-            measured_solve_efficiency: 'Real metric: average measured solve efficiency from successful submissions.',
-            overall_lab_progress: 'Fallback metric: overall lab progress until solve-efficiency samples exist.',
-            solved_cloud_iac_labs: 'Real metric: solved cloud, IaC, and Kubernetes labs.',
+            completed_labs_by_skill: 'Completed labs as a share of active labs in this skill.',
             measured_static_patch_quality: 'Real metric: average static clean-code score from successful submissions.',
             not_enough_data: 'No measured clean-code submissions yet.',
         };
@@ -220,38 +215,30 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    let loadingStats = false;
     async function loadTacticalStatus() {
         const token = localStorage.getItem('token');
-        if (!token) return;
-
-        const headers = {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-        };
-
+        if (!token || loadingStats || document.hidden) return;
+        loadingStats = true;
         try {
-            const localSolved = JSON.parse(localStorage.getItem('solved_challenges') || '[]');
-            if (Array.isArray(localSolved) && localSolved.length > 0) {
-                await fetch('/api/v1/users/me/lab-progress/sync', {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({ solved_ids: localSolved }),
-                });
-            }
-
-            const res = await fetch('/api/v1/users/me/tactical-stats', { headers });
+            const res = await fetch('/api/v1/users/me/tactical-stats', {
+                headers: { Authorization: 'Bearer ' + token },
+            });
             if (!res.ok) return;
             const stats = await res.json();
+            if (token !== localStorage.getItem('token')) return;
+            if (window.currentUser && window.currentUser.points !== stats.points) {
+                window.updateUI({ ...window.currentUser, points: stats.points });
+            }
             renderTacticalStatus(stats);
         } catch (e) {
             console.error('Tactical status load failed:', e);
+        } finally {
+            loadingStats = false;
         }
     }
 
-    document.addEventListener('userLoaded', () => {
-        syncUser();
-        loadTacticalStatus();
-    });
+    document.addEventListener('userLoaded', syncUser);
     syncUser();
     loadTacticalStatus();
 

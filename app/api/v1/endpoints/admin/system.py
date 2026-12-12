@@ -76,7 +76,7 @@ def system_backup(
     """Generate a secure, timestamped backup snapshot of the database."""
     import os
     import shutil
-    from datetime import datetime
+    from datetime import UTC, datetime
     from app.db.session import SQLALCHEMY_DATABASE_URL
 
     try:
@@ -90,7 +90,7 @@ def system_backup(
 
 
 
-        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         backup_filename = f"SEC_LAB_SNAP_{timestamp}.db"
         backup_filepath = os.path.join(backups_dir, backup_filename)
 

@@ -30,7 +30,7 @@ async def test_cisa_cache_reuses_fresh_data(monkeypatch):
     async def fake_fetch():
         nonlocal calls
         calls += 1
-        return [{"cveID": "CVE-TEST-1", "vulnerabilityName": "Test", "shortDescription": "rce"}]
+        return [{"cveID": "CVE-2026-0001", "vulnerabilityName": "Test", "shortDescription": "rce"}]
 
     monkeypatch.setattr(infrasec, "_fetch_cisa_kev", fake_fetch)
 
@@ -267,8 +267,7 @@ def test_live_real_metadata_range_covers_2020_to_2026():
     ]
 
     live_real_ids = [challenge["id"] for challenge in challenges]
-    assert live_real_ids[0] == "LIVE_REAL_100"
-    assert live_real_ids[-1] == f"LIVE_REAL_{99 + len(challenges)}"
+    assert live_real_ids == [f"LIVE_REAL_{lab['cve_id']}" for lab in challenges]
     assert {challenge["year"] for challenge in challenges} == {2025, 2026}
     assert max(challenge["year_rank"] for challenge in challenges if challenge["year"] != 2026) == 20
     assert all(challenge["track_group"] in infrasec._TRACK_GROUPS for challenge in challenges)
@@ -346,3 +345,40 @@ def test_display_title_fallback_without_vendor_product():
     assert challenge["target_label"] == "Configuration Hardening"
     assert challenge["target_vendor"] is None
     assert challenge["target_product"] is None
+
+@pytest.mark.asyncio
+async def test_archive_is_independent_of_training_selection(monkeypatch):
+    async def catalog():
+        return [{"cveID": "CVE-2025-9999", "dateAdded": "2025-06-01", "vulnerabilityName": "SQL injection"}]
+
+    monkeypatch.setattr(infrasec, "_fetch_cisa_kev", catalog)
+    labs = await infrasec._build_infrasec_curriculum(refresh=True)
+    assert len([lab for lab in labs if lab.get("is_live")]) == 20
+    archive = await infrasec.get_archive_feed(BackgroundTasks())
+    assert archive["count"] == 1
+    assert archive["records"][0]["source"].endswith("CVE-2025-9999")
+
+
+def test_live_identity_survives_reordering(client, normal_user, live_sql):
+    from app.api.v1.endpoints.ai import _load_challenge_context
+    from app.services.challenge_metadata_service import find_lab
+
+    headers = normal_user["headers"]
+    lab = find_lab(live_sql)
+    assert _load_challenge_context(live_sql)["task"] == lab["task"]
+    code = 'cursor.execute("SELECT id FROM users WHERE id = ?", (uid,))'
+    payload = {"challenge_id": live_sql, "code": code}
+    result = client.post("/api/v1/arena/verify", headers=headers, json=payload)
+    assert result.json()["reward"] == 50
+    previous = infrasec._cisa_kev_cache["items"]
+    infrasec._cisa_kev_cache["items"] = [{"cveID": "CVE-2026-9902", "dateAdded": "2026-01-20"}] + previous
+    assert find_lab(live_sql)["level"] != lab["level"]
+    result = client.post("/api/v1/arena/verify", headers=headers, json=payload)
+    assert result.json()["reward"] == 0
+    assert client.post("/api/v1/arena/open", headers=headers, json=payload).json()["last_successful_code"] == code
+    stats = client.get("/api/v1/users/me/tactical-stats", headers=headers).json()
+    me = client.get("/api/v1/users/leaderboard", headers=headers).json()["me"]
+    assert me["labs_solved"] == stats["labs_solved"] == 1
+    assert me["labs_total"] == stats["labs_total"] == 26
+    assert stats["skills"]["exploitation"] > 0
+    assert stats["skills"]["analysis"] == stats["skills"]["defense"] == stats["skills"]["cloud_security"] == 0

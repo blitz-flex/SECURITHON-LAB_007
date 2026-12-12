@@ -68,8 +68,8 @@
             
             const user = await response.json();
             
-            // Check if user is admin (username === 'admin' OR is_superuser === true)
-            if (user.username !== 'admin' && !user.is_superuser) {
+            // Check if user is admin
+            if (!user.is_superuser) {
                 alert('ACCESS DENIED: Admin privileges required.');
                 window.location.href = '/dashboard';
                 return;
@@ -235,13 +235,6 @@
     </div>
 </div>
 
-
-<div class="modal-overlay" id="labModal">
-    <div class="modal-content">
-        <div class="modal-header"><h2>Lab Editor</h2><button class="close-modal" onclick="closeModal('labModal')">&times;</button></div>
-        <div class="modal-body"><form id="labEditForm"><input type="hidden" id="edit-lab-id"><div class="form-group"><label>Title</label><input type="text" id="edit-lab-title"></div><div class="form-group"><label>Category</label><input type="text" id="edit-lab-category"></div><div class="form-group"><label>CVSS</label><input type="number" step="0.1" id="edit-lab-cvss"></div><button type="submit" class="btn btn-primary" style="width: 100%;">SAVE_LAB</button></form></div>
-    </div>
-</div>
 
 <!-- System Task & Progress Modal -->
 <div class="modal-overlay" id="systemProcessModal">

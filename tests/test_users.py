@@ -1,6 +1,5 @@
 import pytest
 from fastapi import status
-from app.core import security
 from app.crud import user as user_crud
 from app.schemas.user import UserCreate
 
@@ -26,20 +25,28 @@ def test_update_profile_success(client, normal_user):
     data = response.json()
     assert data["full_name"] == "New Full Name"
 
-def test_mfa_setup_flow(client, normal_user):
+@pytest.fixture
+def outbox(monkeypatch):
+    codes = []
+    monkeypatch.setattr("app.core.email.send_email_otp", lambda email, code: not codes.append(code))
+    return codes
+
+
+def test_mfa_setup_flow(client, normal_user, outbox):
     response = client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["status"] == "otp_sent"
     assert "Verification code sent to" in data["message"]
 
-def test_mfa_verify_and_enable(client, normal_user, db):
+def test_mfa_verify_and_enable(client, normal_user, db, outbox):
     # Step 1: Init setup
     client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
     db_user = user_crud.get_by_username(db, username=normal_user["username"])
     
     # Step 2: Get current OTP code
-    code = security.get_current_totp_code(db_user.mfa_secret)
+    code = outbox[0]
+    assert code != db_user.sms_otp
     
     # Step 3: Verify and enable
     verify_payload = {"code": code}
@@ -135,7 +142,7 @@ def test_leaderboard_delta_tracks_rank_movement(client, normal_user, db):
     first = client.get("/api/v1/users/leaderboard", headers=normal_user["headers"])
     assert first.status_code == status.HTTP_200_OK
     assert first.json()["me"]["rank"] == 2
-    assert first.json()["me"]["delta"] == 0
+    assert first.json()["me"]["delta"] == -1
 
     user_crud.update_points(db, db_user=normal_user["user"], points=300)
     second = client.get("/api/v1/users/leaderboard", headers=normal_user["headers"])
@@ -163,3 +170,63 @@ def test_points_endpoint_is_removed_fails(client, normal_user):
         headers=normal_user["headers"]
     )
     assert response_put.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_otp_is_purpose_bound_and_single_use(db, normal_user, outbox):
+    from app.core.email import issue_code, consume_code
+    user = normal_user["user"]
+    assert issue_code(db, user, "setup")
+    assert not consume_code(db, user, "login", outbox[0])
+    assert consume_code(db, user, "setup", outbox[0])
+    db.commit()
+    assert not consume_code(db, user, "setup", outbox[0])
+
+
+def test_unavailable_mail_does_not_claim_success(client, normal_user, monkeypatch):
+    monkeypatch.setattr("app.core.email.send_email_otp", lambda email, code: False)
+    res = client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
+    assert res.status_code == 503
+    assert not normal_user["user"].sms_otp
+
+
+def test_large_catalog_first_solve_and_legacy_history(client, normal_user, db):
+    from app.api.v1.endpoints import infrasec
+
+    infrasec._cisa_kev_cache["items"] = [
+        {"cveID": f"CVE-2026-{i + 5000}", "dateAdded": "2026-01-02"} for i in range(268)
+    ]
+    user_crud.set_solved_labs(db, db_user=normal_user["user"], lab_ids=["LIVE_REAL_100", "APPSEC_NVD_001"])
+    headers = normal_user["headers"]
+    stats = client.get("/api/v1/users/me/tactical-stats", headers=headers).json()
+    me = client.get("/api/v1/users/leaderboard", headers=headers).json()["me"]
+    assert stats["labs_solved"] == me["labs_solved"] == 1
+    assert stats["labs_total"] == me["labs_total"] == 292
+    assert stats["security_node"] == 1 and "1/292" in stats["security_node_label"]
+    assert "LIVE_REAL_100" in user_crud.get_solved_labs(normal_user["user"])
+
+
+def test_email_mfa_login_and_disable_require_confirmation(client, normal_user, outbox):
+    headers = normal_user["headers"]
+    profile = "/api/v1/users/me"
+    assert client.get(profile + "/mfa-setup", headers=headers).status_code == 200
+    assert client.post(profile + "/mfa-verify", headers=headers, json={"code": outbox[-1]}).status_code == 200
+    login = "/api/v1/auth/login/access-token"
+    credentials = {key: normal_user[key] for key in ("username", "password")}
+    assert client.post(login, data=credentials).json()["detail"] == "MFA_REQUIRED"
+    code = outbox[-1]
+    assert client.post(login, data=credentials, headers={"X-MFA-Code": code}).status_code == 200
+    assert client.post(login, data=credentials, headers={"X-MFA-Code": code}).status_code == 400
+    assert client.put(profile + "/mfa-email", headers=headers, json={"enabled": False}).status_code == 400
+    payload = {"enabled": False, "current_password": credentials["password"]}
+    assert client.put(profile + "/mfa-email", headers=headers, json=payload).status_code == 200
+    assert client.get(profile, headers=headers).json()["is_mfa_enabled"] is False
+
+
+def test_password_reset_requires_correct_code_and_revokes_sessions(client, normal_user, outbox):
+    url = "/api/v1/auth/password-reset/"
+    account = {"account": normal_user["email"]}
+    assert client.post(url + "request", json=account).status_code == 200
+    payload = {**account, "code": outbox[0], "new_password": "UpdatedPassword123"}
+    assert client.post(url + "confirm", json=payload).status_code == 200
+    assert client.post(url + "confirm", json=payload).status_code == 400
+    assert client.get("/api/v1/users/me", headers=normal_user["headers"]).status_code == 401

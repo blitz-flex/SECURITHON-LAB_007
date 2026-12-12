@@ -40,3 +40,27 @@ def test_totp_code_verification_failure():
     assert security.verify_totp(secret, "12345") is False
     assert security.verify_totp(secret, "abcdef") is False
     assert security.verify_totp(secret, "999999") is False
+
+
+def test_migration_preserves_progress_and_refuses_nonempty_target(tmp_path):
+    from sqlalchemy import create_engine, select
+    from app.db.session import Base
+    from app.models.migrate_users import copy_data
+    from app.models.user import User, ChallengeAttempt
+
+    source, target = [create_engine(f"sqlite:///{tmp_path}/{name}.db") for name in ("source", "target")]
+    for engine in (source, target):
+        Base.metadata.create_all(engine)
+    with source.begin() as db:
+        db.execute(User.__table__.insert(), dict(id=1, username="qa", email="qa@example.com",
+                                                hashed_password="unused", points=50, sms_otp="unused"))
+        db.execute(ChallengeAttempt.__table__.insert(), dict(user_id=1, challenge_id="APPSEC_NVD_001",
+                                                            attempts_count=2, is_success=True))
+    with source.connect() as src, target.begin() as dst:
+        copy_data(src, dst)
+        with pytest.raises(ValueError, match="must be empty"):
+            copy_data(src, dst)
+        assert dst.execute(select(User.points, User.sms_otp, User.session_version)).one() == (50, None, 1)
+        assert dst.execute(select(ChallengeAttempt.attempts_count, ChallengeAttempt.is_success)).one() == (2, True)
+    source.dispose()
+    target.dispose()

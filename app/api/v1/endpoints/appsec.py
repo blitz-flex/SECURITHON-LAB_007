@@ -4,13 +4,12 @@ Serves the live-enriched application security curriculum.
 Fetches real-world CVEs, GHSA advisories, and CNCF policies dynamically.
 """
 import asyncio
-import json
 import logging
-import os
 from typing import Any
 
 from fastapi import APIRouter
 
+from app.services.challenge_metadata_service import local_labs
 from app.services.appsec_intel_service import (
     fetch_artifact_hub_policies,
     fetch_github_advisory,
@@ -20,14 +19,8 @@ from app.services.appsec_intel_service import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-_CURRICULUM_PATH = os.path.join(os.path.dirname(__file__), "appsec_curriculum.json")
-
-
 def load_appsec_curriculum() -> list[dict]:
-    """Load enabled AppSec Fortress labs from curriculum source."""
-    with open(_CURRICULUM_PATH, encoding="utf-8") as f:
-        labs = json.load(f)
-    return [lab for lab in labs if not lab.get("disabled", False)]
+    return [lab for lab in local_labs("appsec") if not lab.get("disabled")]
 
 
 async def _enrich_lab(lab: dict[str, Any]) -> dict[str, Any]:

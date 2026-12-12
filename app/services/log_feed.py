@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import random
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import WebSocket
 
@@ -49,7 +49,7 @@ class LogManager:
 
     async def broadcast(self, message: str, category: str = "SYS") -> None:
         payload = json.dumps({
-            "time": datetime.utcnow().strftime("%H:%M:%S"),
+            "time": datetime.now(UTC).strftime("%H:%M:%S"),
             "category": category,
             "message": message,
         })

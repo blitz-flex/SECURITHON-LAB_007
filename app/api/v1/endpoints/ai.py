@@ -4,8 +4,6 @@ Provides a Socratic cybersecurity mentor powered by the Gemini API.
 """
 import json
 import logging
-import os
-import re
 from datetime import datetime
 from typing import Any
 
@@ -32,7 +30,6 @@ from app.services.challenge_metadata_service import get_challenge_metadata
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-_CURRICULUM_PATH = os.path.join(os.path.dirname(__file__), "curriculum.json")
 _GEMINI_MODELS = [
     "gemini-3.1-flash-lite",
     "gemini-3.5-flash-lite",
@@ -133,7 +130,6 @@ class ChatResponse(BaseModel):
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
-_CONTEXT_FIELDS = ("title", "cwe", "description", "task", "briefing", "hint")
 
 
 def _context_from_challenge_dict(challenge: dict) -> dict:
@@ -147,55 +143,11 @@ def _context_from_challenge_dict(challenge: dict) -> dict:
     }
 
 
-def _load_live_real_context(cve_id: str) -> dict | None:
-    """Resolve mentor context for LIVE_REAL_* IDs from the CISA KEV cache or legacy fallbacks."""
-    from app.api.v1.endpoints.infrasec import (
-        _build_live_challenge,
-        _cisa_kev_cache,
-        _DEFAULT_SCENARIO,
-        _KEYWORD_SCENARIOS,
-    )
-
-    items = _cisa_kev_cache.get("items", [])
-    if items:
-        for idx, item in enumerate(items):
-            if item.get("cveID") == cve_id:
-                return _context_from_challenge_dict(_build_live_challenge(item, 100 + idx))
-
-    idx = 0  # Fallback to index 0 if not found, though this shouldn't happen for valid CVEs.
-
-    if idx < len(_KEYWORD_SCENARIOS):
-        scenario = _KEYWORD_SCENARIOS[idx]
-    elif idx == len(_KEYWORD_SCENARIOS):
-        scenario = _DEFAULT_SCENARIO
-    else:
-        return None
-
-    return {
-        "title": f"Live Threat Scenario: {scenario['file']}",
-        "cwe": scenario.get("cwe", "CWE-Unknown"),
-        "description": scenario.get("briefing", ""),
-        "task": scenario.get("task", ""),
-        "briefing": scenario.get("briefing", ""),
-        "hint": scenario.get("hint", ""),
-    }
-
-
 def _load_challenge_context(challenge_id: str) -> dict | None:
-    """Load challenge metadata from curriculum JSON, live threat feeds, or lab registries."""
-    try:
-        if os.path.exists(_CURRICULUM_PATH):
-            with open(_CURRICULUM_PATH, "r") as f:
-                for c in json.load(f):
-                    if c.get("id") == challenge_id:
-                        return {k: c.get(k, "") for k in _CONTEXT_FIELDS}
-    except Exception as e:
-        logger.warning("Could not load challenge context for '%s': %s", challenge_id, e)
-
-    live_match = re.fullmatch(r"LIVE_REAL_(CVE-.+)", challenge_id)
-    if live_match:
-        cve_id = live_match.group(1)
-        return _load_live_real_context(cve_id)
+    from app.services.challenge_metadata_service import find_lab
+    lab = find_lab(challenge_id)
+    if lab:
+        return _context_from_challenge_dict(lab)
 
     try:
         from app.api.v1.endpoints.lab import CHALLENGE_REGISTRY
@@ -326,9 +278,9 @@ async def chat_with_mentor(
         contents = _build_gemini_contents(request.messages, request.user_code)
         reply = await _call_gemini(api_key, contents, context, mode=request.mode)
     except Exception as e:
-        logger.error("AI mentor request failed: %s", e)
+        logger.error("AI mentor request failed: %s", type(e).__name__)
         return ChatResponse(
-            reply=f"⚠️ Failed to connect to AI Assistant: {e}",
+            reply="AI Mentor is temporarily unavailable. Please try again.",
             points=points,
             quota=quota_info,
         )

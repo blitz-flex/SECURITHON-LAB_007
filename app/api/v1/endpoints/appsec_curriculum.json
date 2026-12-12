@@ -12,7 +12,7 @@
         "task": "Refactor raw SQL query using parameterized placeholders to prevent SQL injection in production user queries.",
         "briefing": "NVD Threat Feed: Live CVE SQL Injection vulnerability detected in query assembly. Input string concatenation breaks SQL parser boundary.",
         "hint": "Use db.execute with parameterized query tuple placeholders (e.g. ('SELECT * FROM users WHERE tenant_id = %s AND id = %s', (tenant_id, user_id))) instead of f-string formatting.",
-        "history_case_study": "REAL-WORLD INCIDENT CASE STUDY: In 2015, the TalkTalk cyber attack exploited an unparameterized SQL Injection flaw on their web portal, compromising the personal data of 156,959 customers and costing over \u00a360 million in financial losses and regulatory fines. String concatenation in SQL statements allows attackers to inject OR '1'='1 payloads and dump entire relational databases.",
+        "history_case_study": "REAL-WORLD INCIDENT CASE STUDY: In 2015, the TalkTalk cyber attack exploited an unparameterized SQL Injection flaw on their web portal, compromising the personal data of 156,959 customers and costing over £60 million in financial losses and regulatory fines. String concatenation in SQL statements allows attackers to inject OR '1'='1 payloads and dump entire relational databases.",
         "vulnCode": [
             {
                 "n": 1,
@@ -63,7 +63,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-89"
-        }
+        },
+        "skill": "exploitation"
     },
     {
         "id": "APPSEC_NVD_002",
@@ -77,7 +78,7 @@
         "file_context": "templates/dashboard/user_profile.html",
         "task": "Sanitize user-submitted HTML output rendering to prevent Cross-Site Scripting (XSS) in Jinja template.",
         "briefing": "NVD Threat Feed: Untrusted user profile bio rendered directly with '| safe' filter in HTML response, executing malicious script tags.",
-        "hint": "Remove '| safe' filter or sanitize using nh3/bleach HTML sanitizer in controller context before template rendering.",
+        "hint": "Remove the safe filter and keep Jinja autoescaping enabled for user.bio.",
         "history_case_study": "REAL-WORLD INCIDENT CASE STUDY: The legendary 2005 Samy MySpace Worm exploited a Reflected/Stored XSS flaw to spread across 1 million user profiles in under 20 hours. When user input is rendered without HTML entity escaping, attackers can steal active session cookies (document.cookie), redirect users to phishing portals, or perform actions on behalf of authenticated administrators.",
         "vulnCode": [
             {
@@ -134,7 +135,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-79"
-        }
+        },
+        "skill": "exploitation"
     },
     {
         "id": "APPSEC_NVD_003",
@@ -215,7 +217,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-78"
-        }
+        },
+        "skill": "exploitation"
     },
     {
         "id": "APPSEC_NVD_004",
@@ -286,7 +289,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-22"
-        }
+        },
+        "skill": "exploitation"
     },
     {
         "id": "APPSEC_NVD_005",
@@ -357,7 +361,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-502"
-        }
+        },
+        "skill": "exploitation"
     },
     {
         "id": "APPSEC_NVD_006",
@@ -371,7 +376,7 @@
         "file_context": "config/production_settings.py",
         "task": "Remove hardcoded secret API keys and database credentials, replacing them with os.getenv() environment variable lookups.",
         "briefing": "NVD Threat Feed: Plaintext credentials committed to source code repository permit unauthorized cloud infrastructure access.",
-        "hint": "Use os.environ.get('STRIPE_API_KEY') and raise ValueError if required environment variable is missing.",
+        "hint": "Load both STRIPE_SECRET_KEY and DATABASE_URL from the environment without hard-coded defaults.",
         "history_case_study": "REAL-WORLD INCIDENT CASE STUDY: In 2019, Uber was fined $148 million after attackers scanned public GitHub repositories and discovered hardcoded AWS access keys embedded inside source code files, leading to the theft of 57 million user records.",
         "vulnCode": [
             {
@@ -413,7 +418,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-798"
-        }
+        },
+        "skill": "defense"
     },
     {
         "id": "APPSEC_GHSA_001",
@@ -432,27 +438,47 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "{\n  \"name\": \"enterprise-web-app\",\n  \"version\": \"2.4.0\",",
+                "t": "{",
                 "vuln": false
             },
             {
                 "n": 2,
-                "t": "  \"dependencies\": {",
+                "t": "  \"name\": \"enterprise-web-app\",",
                 "vuln": false
             },
             {
                 "n": 3,
-                "t": "    \"express\": \"^4.18.2\",",
+                "t": "  \"version\": \"2.4.0\",",
                 "vuln": false
             },
             {
                 "n": 4,
+                "t": "  \"dependencies\": {",
+                "vuln": false
+            },
+            {
+                "n": 5,
+                "t": "    \"express\": \"^4.18.2\",",
+                "vuln": false
+            },
+            {
+                "n": 6,
                 "t": "    \"lodash\": \"4.17.15\",",
                 "vuln": true
             },
             {
-                "n": 5,
-                "t": "    \"helmet\": \"^7.0.0\"\n  }\n}",
+                "n": 7,
+                "t": "    \"helmet\": \"^7.0.0\"",
+                "vuln": false
+            },
+            {
+                "n": 8,
+                "t": "  }",
+                "vuln": false
+            },
+            {
+                "n": 9,
+                "t": "}",
                 "vuln": false
             }
         ],
@@ -460,7 +486,8 @@
         "intel_query": {
             "github_ecosystem": "npm",
             "github_package": "lodash"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_GHSA_002",
@@ -512,7 +539,8 @@
         "intel_query": {
             "github_ecosystem": "pip",
             "github_package": "PyYAML"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_GHSA_003",
@@ -564,7 +592,8 @@
         "intel_query": {
             "github_ecosystem": "maven",
             "github_package": "log4j-core"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_GHSA_004",
@@ -583,18 +612,18 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "{\n  \"dependencies\": {",
+                "t": "{",
                 "vuln": false
             },
             {
                 "n": 2,
-                "t": "    \"express\": \"^4.18.2\",",
+                "t": "  \"dependencies\": {",
                 "vuln": false
             },
             {
                 "n": 3,
-                "t": "    // VULNERABLE: Typosquatted malicious npm package",
-                "vuln": true
+                "t": "    \"express\": \"^4.18.2\",",
+                "vuln": false
             },
             {
                 "n": 4,
@@ -603,7 +632,17 @@
             },
             {
                 "n": 5,
-                "t": "    \"cors\": \"^2.8.5\"\n  }\n}",
+                "t": "    \"cors\": \"^2.8.5\"",
+                "vuln": false
+            },
+            {
+                "n": 6,
+                "t": "  }",
+                "vuln": false
+            },
+            {
+                "n": 7,
+                "t": "}",
                 "vuln": false
             }
         ],
@@ -611,7 +650,8 @@
         "intel_query": {
             "github_ecosystem": "npm",
             "github_package": "request"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_GHSA_005",
@@ -653,7 +693,8 @@
         "intel_query": {
             "github_ecosystem": "npm",
             "github_package": "npm"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_GHSA_006",
@@ -700,7 +741,8 @@
         "intel_query": {
             "github_ecosystem": "npm",
             "github_package": "node"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_CNCF_001",
@@ -719,29 +761,75 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: payment-api",
+                "t": "apiVersion: apps/v1",
                 "vuln": false
             },
             {
                 "n": 2,
-                "t": "spec:\n  template:\n    spec:\n      containers:\n      - name: api",
+                "t": "kind: Deployment",
                 "vuln": false
             },
             {
                 "n": 3,
+                "t": "metadata:",
+                "vuln": false
+            },
+            {
+                "n": 4,
+                "t": "  name: payment-api",
+                "vuln": false
+            },
+            {
+                "n": 5,
+                "t": "spec:",
+                "vuln": false
+            },
+            {
+                "n": 6,
+                "t": "  template:",
+                "vuln": false
+            },
+            {
+                "n": 7,
+                "t": "    spec:",
+                "vuln": false
+            },
+            {
+                "n": 8,
+                "t": "      containers:",
+                "vuln": false
+            },
+            {
+                "n": 9,
+                "t": "      - name: api",
+                "vuln": false
+            },
+            {
+                "n": 10,
                 "t": "        # VULNERABLE: Running container as root UID 0",
                 "vuln": true
             },
             {
-                "n": 4,
-                "t": "        securityContext:\n          runAsUser: 0\n          runAsNonRoot: false",
+                "n": 11,
+                "t": "        securityContext:",
+                "vuln": false
+            },
+            {
+                "n": 12,
+                "t": "          runAsUser: 0",
+                "vuln": true
+            },
+            {
+                "n": 13,
+                "t": "          runAsNonRoot: false",
                 "vuln": true
             }
         ],
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-250"
-        }
+        },
+        "skill": "cloud_security"
     },
     {
         "id": "APPSEC_CNCF_002",
@@ -760,24 +848,50 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "spec:\n  containers:\n  - name: auth-service\n    image: auth:v2.1",
+                "t": "spec:",
                 "vuln": false
             },
             {
                 "n": 2,
+                "t": "  containers:",
+                "vuln": false
+            },
+            {
+                "n": 3,
+                "t": "  - name: auth-service",
+                "vuln": false
+            },
+            {
+                "n": 4,
+                "t": "    image: auth:v2.1",
+                "vuln": false
+            },
+            {
+                "n": 5,
                 "t": "    # VULNERABLE: Container has full host capabilities and privileged access",
                 "vuln": true
             },
             {
-                "n": 3,
-                "t": "    securityContext:\n      privileged: true\n      allowPrivilegeEscalation: true",
+                "n": 6,
+                "t": "    securityContext:",
+                "vuln": false
+            },
+            {
+                "n": 7,
+                "t": "      privileged: true",
+                "vuln": true
+            },
+            {
+                "n": 8,
+                "t": "      allowPrivilegeEscalation: true",
                 "vuln": true
             }
         ],
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-269"
-        }
+        },
+        "skill": "cloud_security"
     },
     {
         "id": "APPSEC_CNCF_003",
@@ -796,24 +910,45 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "spec:\n  containers:\n  - name: web-frontend\n    image: frontend:1.0",
+                "t": "spec:",
                 "vuln": false
             },
             {
                 "n": 2,
+                "t": "  containers:",
+                "vuln": false
+            },
+            {
+                "n": 3,
+                "t": "  - name: web-frontend",
+                "vuln": false
+            },
+            {
+                "n": 4,
+                "t": "    image: frontend:1.0",
+                "vuln": false
+            },
+            {
+                "n": 5,
                 "t": "    # VULNERABLE: Root filesystem remains writable",
                 "vuln": true
             },
             {
-                "n": 3,
-                "t": "    securityContext:\n      readOnlyRootFilesystem: false",
+                "n": 6,
+                "t": "    securityContext:",
+                "vuln": false
+            },
+            {
+                "n": 7,
+                "t": "      readOnlyRootFilesystem: false",
                 "vuln": true
             }
         ],
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-732"
-        }
+        },
+        "skill": "cloud_security"
     },
     {
         "id": "APPSEC_CNCF_004",
@@ -832,16 +967,31 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "spec:\n  containers:\n  - name: worker-service\n    image: worker:v4",
+                "t": "spec:",
                 "vuln": false
             },
             {
                 "n": 2,
+                "t": "  containers:",
+                "vuln": false
+            },
+            {
+                "n": 3,
+                "t": "  - name: worker-service",
+                "vuln": false
+            },
+            {
+                "n": 4,
+                "t": "    image: worker:v4",
+                "vuln": false
+            },
+            {
+                "n": 5,
                 "t": "    # VULNERABLE: Missing resource limits allows CPU/RAM exhaustion",
                 "vuln": true
             },
             {
-                "n": 3,
+                "n": 6,
                 "t": "    # resources block omitted",
                 "vuln": true
             }
@@ -849,7 +999,8 @@
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-400"
-        }
+        },
+        "skill": "cloud_security"
     },
     {
         "id": "APPSEC_CNCF_005",
@@ -868,11 +1019,36 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "spec:\n  volumes:\n  - name: secret-volume\n    secret:\n      secretName: production-api-keys\n      # VULNERABLE: Default mode 0644 exposes secrets to all container users",
-                "vuln": true
+                "t": "spec:",
+                "vuln": false
             },
             {
                 "n": 2,
+                "t": "  volumes:",
+                "vuln": false
+            },
+            {
+                "n": 3,
+                "t": "  - name: secret-volume",
+                "vuln": false
+            },
+            {
+                "n": 4,
+                "t": "    secret:",
+                "vuln": false
+            },
+            {
+                "n": 5,
+                "t": "      secretName: production-api-keys",
+                "vuln": false
+            },
+            {
+                "n": 6,
+                "t": "      # VULNERABLE: Default mode 0644 exposes secrets to all container users",
+                "vuln": true
+            },
+            {
+                "n": 7,
                 "t": "      defaultMode: 420",
                 "vuln": true
             }
@@ -880,7 +1056,8 @@
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-732"
-        }
+        },
+        "skill": "cloud_security"
     },
     {
         "id": "APPSEC_CNCF_006",
@@ -899,24 +1076,55 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: allow-all-ingress",
+                "t": "apiVersion: networking.k8s.io/v1",
                 "vuln": false
             },
             {
                 "n": 2,
-                "t": "spec:\n  podSelector: {}\n  # VULNERABLE: Wildcard ingress permits unrestricted network traffic",
-                "vuln": true
+                "t": "kind: NetworkPolicy",
+                "vuln": false
             },
             {
                 "n": 3,
-                "t": "  ingress:\n  - {}",
+                "t": "metadata:",
+                "vuln": false
+            },
+            {
+                "n": 4,
+                "t": "  name: allow-all-ingress",
+                "vuln": false
+            },
+            {
+                "n": 5,
+                "t": "spec:",
+                "vuln": false
+            },
+            {
+                "n": 6,
+                "t": "  podSelector: {}",
+                "vuln": false
+            },
+            {
+                "n": 7,
+                "t": "  # VULNERABLE: Wildcard ingress permits unrestricted network traffic",
                 "vuln": true
+            },
+            {
+                "n": 8,
+                "t": "  ingress:",
+                "vuln": true
+            },
+            {
+                "n": 9,
+                "t": "  - {}",
+                "vuln": false
             }
         ],
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-284"
-        }
+        },
+        "skill": "cloud_security"
     },
     {
         "id": "APPSEC_NVD_007",
@@ -987,7 +1195,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-918"
-        }
+        },
+        "skill": "defense"
     },
     {
         "id": "APPSEC_NVD_008",
@@ -1053,7 +1262,8 @@
         "stage": "commit",
         "intel_query": {
             "nvd_cwe": "CWE-347"
-        }
+        },
+        "skill": "defense"
     },
     {
         "id": "APPSEC_GHSA_007",
@@ -1072,18 +1282,18 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "{\n  \"dependencies\": {",
+                "t": "{",
                 "vuln": false
             },
             {
                 "n": 2,
-                "t": "    \"express\": \"^4.18.2\",",
+                "t": "  \"dependencies\": {",
                 "vuln": false
             },
             {
                 "n": 3,
-                "t": "    // VULNERABLE: body-parser 1.19.0 vulnerable to DoS buffer inflation",
-                "vuln": true
+                "t": "    \"express\": \"^4.18.2\",",
+                "vuln": false
             },
             {
                 "n": 4,
@@ -1092,7 +1302,17 @@
             },
             {
                 "n": 5,
-                "t": "    \"cors\": \"^2.8.5\"\n  }\n}",
+                "t": "    \"cors\": \"^2.8.5\"",
+                "vuln": false
+            },
+            {
+                "n": 6,
+                "t": "  }",
+                "vuln": false
+            },
+            {
+                "n": 7,
+                "t": "}",
                 "vuln": false
             }
         ],
@@ -1100,7 +1320,8 @@
         "intel_query": {
             "github_ecosystem": "npm",
             "github_package": "body-parser"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_GHSA_008",
@@ -1119,18 +1340,18 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "{\n  \"dependencies\": {",
+                "t": "{",
                 "vuln": false
             },
             {
                 "n": 2,
-                "t": "    \"express\": \"^4.18.2\",",
+                "t": "  \"dependencies\": {",
                 "vuln": false
             },
             {
                 "n": 3,
-                "t": "    // VULNERABLE: Legacy axios version leaks Auth headers on redirect",
-                "vuln": true
+                "t": "    \"express\": \"^4.18.2\",",
+                "vuln": false
             },
             {
                 "n": 4,
@@ -1139,7 +1360,12 @@
             },
             {
                 "n": 5,
-                "t": "  }\n}",
+                "t": "  }",
+                "vuln": false
+            },
+            {
+                "n": 6,
+                "t": "}",
                 "vuln": false
             }
         ],
@@ -1147,7 +1373,8 @@
         "intel_query": {
             "github_ecosystem": "npm",
             "github_package": "axios"
-        }
+        },
+        "skill": "analysis"
     },
     {
         "id": "APPSEC_CNCF_007",
@@ -1166,24 +1393,30 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "spec:\n  securityContext:",
+                "t": "spec:",
                 "vuln": false
             },
             {
                 "n": 2,
+                "t": "  securityContext:",
+                "vuln": false
+            },
+            {
+                "n": 3,
                 "t": "    # VULNERABLE: Missing seccomp profile filter spec",
                 "vuln": true
             },
             {
-                "n": 3,
+                "n": 4,
                 "t": "    runAsNonRoot: true",
-                "vuln": false
+                "vuln": true
             }
         ],
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-250"
-        }
+        },
+        "skill": "cloud_security"
     },
     {
         "id": "APPSEC_CNCF_008",
@@ -1202,16 +1435,36 @@
         "vulnCode": [
             {
                 "n": 1,
-                "t": "spec:\n  containers:\n  - name: app-server\n    ports:\n    - containerPort: 8080",
+                "t": "spec:",
                 "vuln": false
             },
             {
                 "n": 2,
+                "t": "  containers:",
+                "vuln": false
+            },
+            {
+                "n": 3,
+                "t": "  - name: app-server",
+                "vuln": false
+            },
+            {
+                "n": 4,
+                "t": "    ports:",
+                "vuln": false
+            },
+            {
+                "n": 5,
+                "t": "    - containerPort: 8080",
+                "vuln": false
+            },
+            {
+                "n": 6,
                 "t": "      # VULNERABLE: Direct host port mapping bypasses ingress controls",
                 "vuln": true
             },
             {
-                "n": 3,
+                "n": 7,
                 "t": "      hostPort: 80",
                 "vuln": true
             }
@@ -1219,6 +1472,7 @@
         "stage": "cluster",
         "intel_query": {
             "k8s_cwe": "CWE-269"
-        }
+        },
+        "skill": "cloud_security"
     }
 ]

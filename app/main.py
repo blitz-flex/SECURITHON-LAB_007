@@ -4,6 +4,7 @@ Securithon Lab application factory.
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import logging
 import os
 
@@ -16,7 +17,7 @@ from app.api.v1.api import api_router
 from app.api.v1.endpoints.admin.shared import PLATFORM_CONFIG
 from app.core.config import settings
 from app.db.migrations import run_db_migrations
-from app.db.session import Base, SessionLocal, engine
+from app.db.session import Base, engine
 from app.middleware.csrf import CSRFMiddleware
 from app.models.user import AIMentorQuota, ChallengeAttempt, User  # noqa: F401 - register models
 from app.models.audit import AuditLog  # noqa: F401 - register audit_logs table
@@ -35,21 +36,26 @@ def _create_templates() -> Jinja2Templates:
     return templates
 
 
-def _enforce_admin_policy() -> None:
-    """Ensure the built-in admin account remains active and superuser."""
-    db = SessionLocal()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from app.api.v1.endpoints import infrasec
+    from app.core.sandbox import sandbox_manager
+
+    run_db_migrations(engine)
+    tasks = [asyncio.create_task(log_generator(app.state.log_manager))]
+    sandbox_manager.start_cleanup_worker()
     try:
-        admin = db.query(User).filter(User.username == "admin").first()
-        if admin:
-            admin.is_active = True
-            admin.is_superuser = True
-        db.commit()
-        logger.info("Admin policy enforced: built-in admin confirmed.")
-    except Exception as e:
-        logger.error("Admin policy enforcement failed: %s", e)
-        db.rollback()
+        if "test.db" not in os.getenv("DATABASE_URL", ""):
+            await infrasec.warm_cisa_kev_cache()
+            if infrasec._CISA_KEV_REFRESH_MODE == "weekly":
+                tasks.append(asyncio.create_task(infrasec.run_cisa_kev_weekly_refresh_worker()))
+        yield
     finally:
-        db.close()
+        for task in tasks:
+            task.cancel()
+        sandbox_manager.stop_cleanup_worker()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.to_thread(sandbox_manager.cleanup_all)
 
 
 def create_app() -> FastAPI:
@@ -57,6 +63,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.PROJECT_NAME,
+        lifespan=lifespan,
         version=settings.VERSION,
         openapi_url="/api/v1/openapi.json",
     )
@@ -116,52 +123,6 @@ def create_app() -> FastAPI:
         except Exception as e:
             logger.error("WebSocket error: %s", e)
             log_manager.disconnect(websocket)
-
-    @app.on_event("startup")
-    async def startup_event() -> None:
-        run_db_migrations(engine)
-        _enforce_admin_policy()
-        app.state.log_task = asyncio.create_task(log_generator(app.state.log_manager))
-        try:
-            from app.core.sandbox import sandbox_manager
-
-            sandbox_manager.start_cleanup_worker()
-            logger.info("Lab cleanup worker started.")
-        except Exception as e:
-            logger.warning("Lab cleanup worker could not start: %s", e)
-
-        try:
-            from app.api.v1.endpoints.infrasec import (
-                warm_cisa_kev_cache,
-                run_cisa_kev_weekly_refresh_worker,
-                _CISA_KEV_REFRESH_MODE,
-            )
-
-            using_test_db = "test.db" in os.getenv("DATABASE_URL", "")
-            if not using_test_db:
-                await warm_cisa_kev_cache()
-            if _CISA_KEV_REFRESH_MODE == "weekly" and not using_test_db:
-                app.state.cisa_refresh_task = asyncio.create_task(run_cisa_kev_weekly_refresh_worker())
-                logger.info("CISA KEV weekly refresh scheduler started.")
-        except Exception as e:
-            logger.warning("CISA KEV refresh worker could not start: %s", e)
-
-    @app.on_event("shutdown")
-    async def shutdown_event() -> None:
-        cisa_task = getattr(app.state, "cisa_refresh_task", None)
-        if cisa_task:
-            cisa_task.cancel()
-        log_task = getattr(app.state, "log_task", None)
-        if log_task:
-            log_task.cancel()
-        try:
-            from app.core.sandbox import sandbox_manager
-
-            sandbox_manager.stop_cleanup_worker()
-            sandbox_manager.cleanup_all()
-            logger.info("Sandbox cleanup complete.")
-        except Exception as e:
-            logger.warning("Sandbox cleanup error: %s", e)
 
     return app
 

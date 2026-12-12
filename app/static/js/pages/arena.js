@@ -2,46 +2,23 @@
  * Arena Page Entry Point — TryHackMe-Style Lab Engine
  * Manages lab lifecycle, status polling, and terminal connection.
  */
-import { Arena } from '../modules/arena.js?v=32';
-import { Terminal } from '../modules/terminal.js?v=21';
+import { Arena } from '../modules/arena.js?v=35';
+import { Terminal } from '../modules/terminal.js?v=22';
 import { formatMarkdown } from '../utils/markdown.js?v=1';
 
 document.addEventListener('DOMContentLoaded', async () => {
 
     // ─── DOM References ───────────────────────────────────────
-    const labDot = document.getElementById('labDot');
-    const labStatusText = document.getElementById('labStatusText');
-    const labConnectionCard = document.getElementById('labConnectionCard');
-    const labTargetUrl = document.getElementById('labTargetUrl');
-    const labCopyBtn = document.getElementById('labCopyBtn');
-    const labStatusIndicator = document.querySelector('.lab-status-indicator');
-    const terminalEl = document.getElementById('terminalWrapper');
-    const terminalHeader = document.getElementById('terminalHeader');
     const terminalConnectionLabel = document.getElementById('terminalConnectionLabel');
-    const terminalStatusContainer = document.getElementById('terminalStatusContainer');
-    const terminalCloudSpinner = document.getElementById('terminalCloudSpinner');
     const terminalNode = document.getElementById('terminalContainer');
-    const aiAssistantContainer = document.getElementById('ai-assistant-container');
     const trackTitle = document.getElementById('trackTitle');
     const arenaLayout = document.getElementById('arenaLayout');
     const consolePanel = document.getElementById('consolePanel');
 
-    if (trackTitle) trackTitle.innerText = "INFRASEC FORGE";
-
-    const username = localStorage.getItem('username') || 'guest';
-    const challengeKey = `lab_challenge_id_${username}`;
-    const sessionKey = `lab_session_id_${username}`;
-
-    // ─── State ────────────────────────────────────────────────
-    let currentSessionId = localStorage.getItem(sessionKey) || null;
-    let currentChallengeId = localStorage.getItem(challengeKey) || null;
-    let labStatus = 'offline';   // offline | spawning | online
-    let pollInterval = null;
-    let terminal = null;
-    const challengeTerminals = {};
-    let hasSelectedArenaChallenge = false;
-    let lastSelectedArenaChallengeId = null;
-    let bootSimulationTimer = null; // Stays null
+    const historyPrefix = 'seclab_chat_history_' + encodeURIComponent(localStorage.getItem('username') || 'guest') + ':';
+    let currentChallengeId = null;
+    let terminal;
+    let selection = 0;
 
     function setConsolePanelVisible(visible) {
         if (arenaLayout) {
@@ -64,502 +41,68 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     setConsolePanelVisible(false);
 
-    function getActiveChallengeTerminalMeta() {
-        const challengeId = window.arena?.state?.currentChallenge;
-        const challenge = challengeId ? window.arena?.challenges?.[challengeId] : null;
-        const cwe = challenge?.cwe || 'CWE';
-        const cvss = challenge?.cvss || '--';
-        const severity = Number(challenge?.cvss || 0) >= 7 ? 'CRITICAL' : 'HIGH';
-        return { cwe, cvss, severity };
-    }
-
-    function renderConnectedTerminalBanner(termInstance, clearFirst = true) {
-        const term = termInstance?.xterm;
-        if (!term) return;
-
-        const { cwe, cvss, severity } = getActiveChallengeTerminalMeta();
-        
-        const R  = '\x1b[0m';     // Reset
-        const TI = '\x1b[1;36m';  // Cyan (title / values)
-        const LB = '\x1b[1;30m';  // Dark Gray (labels)
-        const OK = '\x1b[1;32m';  // Green (connected status)
-        const HI = '\x1b[1;33m';  // Yellow (high severity)
-        const CR = '\x1b[1;31m';  // Red (critical severity)
-        const DM = '\x1b[0;37m';  // Muted White (info values)
-        const GR = '\x1b[90m';    // Gray (separators)
-        const SEV = severity === 'CRITICAL' ? CR : HI;
-
-        const cols = term.cols || 80;
-        const line = GR + '─'.repeat(Math.max(30, Math.min(cols - 4, 55))) + R;
-
-        if (clearFirst) {
-            term.write('\x1b[2J\x1b[H'); // Clear screen for initial connect only
-        }
-
-        term.write(`\r\n`);
-        term.write(`  ${TI}SECURITHON LABS${R}\r\n`);
-        term.write(`  ${line}\r\n`);
-
-        const row = (lbl, val) => {
-            const spaces = ' '.repeat(Math.max(0, 10 - lbl.length));
-            term.write(`    ${LB}${lbl}${R}${spaces} ${GR}│${R}  ${val}\r\n`);
-        };
-
-        row('STATUS',  `${OK}● CONNECTED${R}`);
-        row('TARGET',  `${TI}${cwe}${R}`);
-        row('CVSS',    `${DM}${cvss}${R} (${SEV}${severity}${R})`);
-        row('CRYPTO',  `${DM}TLS 1.3 · AES-256-GCM${R}`);
-
-        term.write(`  ${line}\r\n`);
-        term.write(`  ${DM}Type exploit or system commands below.${R}\r\n`);
-        term.write(`\r\n`);
-    }
-
-
-
-    function ensureTerminal(challengeId = currentChallengeId) {
-        if (!challengeId || !terminalNode) return null;
-
-        // Hide all terminal wrappers inside terminalContainer
-        const allWrappers = terminalNode.querySelectorAll('.challenge-terminal-wrapper');
-        allWrappers.forEach(el => el.style.display = 'none');
-
-        let t = challengeTerminals[challengeId];
-        if (!t) {
-            // Create wrapper element
-            const wrapper = document.createElement('div');
-            const wrapperId = `terminal_wrapper_${challengeId}`;
-            wrapper.id = wrapperId;
-            wrapper.className = 'challenge-terminal-wrapper';
-            wrapper.style.cssText = 'flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; height: 100%;';
-            terminalNode.appendChild(wrapper);
-
-            // Create inner terminal element
-            const innerDiv = document.createElement('div');
-            const innerId = `terminal_xterm_${challengeId}`;
-            innerDiv.id = innerId;
-            innerDiv.style.cssText = 'flex: 1; min-height: 0; width: 100%; height: 100%;';
-            wrapper.appendChild(innerDiv);
-
-            // Create new Terminal wrapper instance
-            t = new Terminal(innerId, {
-                autoConnect: false,
-                onConnect: null
-            });
-            challengeTerminals[challengeId] = t;
-        } else {
-            // Show the existing terminal wrapper
-            const wrapper = document.getElementById(`terminal_wrapper_${challengeId}`);
-            if (wrapper) wrapper.style.display = 'flex';
-        }
-
-        terminal = t;
-        window.terminalInstance = t;
-        if (t.fitAddon) {
-            try {
-                t.fitAddon.fit();
-            } catch(e) {}
-        }
-        if (window.arena) {
-            window.arena.terminal = t;
-        }
-        return t;
-    }
-
-    // ─── UI Helpers ───────────────────────────────────────────
-    function setStatus(status) {
-        if (labStatus === status) return; // Prevent state-trigger redundancy and terminal redraw flicker
-        labStatus = status;
-
-        // Dot color
-        if (labDot) {
-            labDot.className = 'lab-dot';
-            if (status === 'online') labDot.classList.add('lab-dot-online');
-            if (status === 'spawning') labDot.classList.add('lab-dot-spawning');
-            if (status === 'offline') labDot.classList.add('lab-dot-offline');
-        }
-
-        // Status text
-        const labels = { online: '', spawning: 'Spawning...', offline: 'Offline' };
-        if (labStatusText) {
-            labStatusText.textContent = labels[status] || 'Offline';
-            labStatusText.style.display = labels[status] ? 'inline' : 'none';
-        }
-
-        // Connection card
-        if (labConnectionCard) {
-            labConnectionCard.style.display = status === 'online' ? 'block' : 'none';
-        }
-
-        // Terminal
-        if (status === 'online') {
-            setConsolePanelVisible(true);
-            if (terminalHeader) terminalHeader.style.display = 'flex';
-            if (terminalEl) terminalEl.style.display = 'block';
-            if (terminalNode) terminalNode.style.display = 'block';
-            if (terminalCloudSpinner) terminalCloudSpinner.style.display = 'none';
-            if (terminalConnectionLabel) terminalConnectionLabel.textContent = 'ONLINE';
-            if (terminalStatusContainer) {
-                terminalStatusContainer.className = 'term-connection-status scifi-con-status status-online';
-            }
-        } else if (status === 'offline') {
-            setConsolePanelVisible(false);
-            if (terminalHeader) terminalHeader.style.display = 'none';
-            if (terminalEl) terminalEl.style.display = 'none';
-            if (terminalNode) terminalNode.style.display = 'none';
-            if (terminalCloudSpinner) terminalCloudSpinner.style.display = 'none';
-            if (terminalConnectionLabel) terminalConnectionLabel.textContent = 'STANDBY';
-            if (terminalStatusContainer) {
-                terminalStatusContainer.className = 'term-connection-status scifi-con-status status-standby';
-            }
-        } else {
-            // spawning or other transitional states
-            setConsolePanelVisible(true);
-            if (terminalHeader) terminalHeader.style.display = 'flex';
-            if (terminalEl) terminalEl.style.display = 'block';
-            if (terminalNode) terminalNode.style.display = 'none'; // Hide terminal canvas
-            if (terminalCloudSpinner) {
-                terminalCloudSpinner.style.display = 'flex';
-                
-                // Reset and play sequential reveal
-                if (window.crtBootTimeouts) {
-                    window.crtBootTimeouts.forEach(t => clearTimeout(t));
-                }
-                window.crtBootTimeouts = [];
-
-                const items = terminalCloudSpinner.querySelectorAll('.crt-boot-item');
-                items.forEach(el => el.classList.remove('revealed'));
-
-                items.forEach((el, idx) => {
-                    const t = setTimeout(() => {
-                        el.classList.add('revealed');
-                    }, idx * 420);
-                    window.crtBootTimeouts.push(t);
-                });
-            }
-            if (terminalConnectionLabel) terminalConnectionLabel.textContent = 'BOOTING';
-            if (terminalStatusContainer) {
-                terminalStatusContainer.className = 'term-connection-status scifi-con-status status-booting';
-            }
-            
-            // Allow DOM display rules to settle, then calculate dimensions
-            setTimeout(() => {
-                if (terminal) {
-                    terminal.fit();
-                }
-            }, 80);
-        }
-
-
-
-        // Buttons and Containers
-        if (labStatusIndicator) {
-            labStatusIndicator.style.display = status === 'online' ? 'none' : 'flex';
-        }
-        if (aiAssistantContainer) {
-            aiAssistantContainer.style.display = 'flex';
-        }
-
-    }
-
-    function handleOffline() {
-        setStatus('offline');
-        if (terminal) terminal.disconnect();
-        currentSessionId = null;
-        localStorage.removeItem(sessionKey);
-        localStorage.removeItem(challengeKey);
-    }
-
-    // ─── Copy Button ──────────────────────────────────────────
-    if (labCopyBtn) {
-        labCopyBtn.addEventListener('click', async () => {
-            const url = labTargetUrl ? labTargetUrl.textContent : '';
-            try {
-                if (url) {
-                    await navigator.clipboard.writeText(url);
-                }
-                labCopyBtn.innerHTML = '<i class="fas fa-check"></i>';
-                labCopyBtn.classList.add('lab-copy-success');
-                setTimeout(() => {
-                    labCopyBtn.innerHTML = '<i class="fas fa-copy"></i>';
-                    labCopyBtn.classList.remove('lab-copy-success');
-                }, 1500);
-            } catch {
-                // Fallback
-                const ta = document.createElement('textarea');
-                ta.value = url;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                ta.remove();
-            }
-        });
-    }
-
-    // ─── Lab Challenge Selection ──────────────────────────────
-    // Fetch challenges from the lab API
-    let labChallenges = {};
-    async function loadLabChallenges() {
-        try {
-            const res = await fetch('/api/v1/lab/challenges');
-            const data = await res.json();
-            data.forEach(ch => {
-                labChallenges[ch.id] = ch;
-            });
-        } catch (e) {
-            console.warn('Failed to fetch lab challenges:', e);
-        }
-    }
-    void loadLabChallenges();
-
-    async function startLab(selectedChallenge) {
-        if (labStatus === 'spawning') return;
-        setStatus('spawning');
-
-        const delayPromise = new Promise(resolve => setTimeout(resolve, 6500));
-
-        try {
-            const res = await fetch('/api/v1/lab/start', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    challenge_id: selectedChallenge,
-                })
-            });
-
-            if (!res.ok) {
-                const err = await res.json();
-                console.error('Lab start failed:', err);
-                setStatus('offline');
-                return false;
-            }
-
-            const result = await res.json();
-            currentSessionId = result.session_id;
-            currentChallengeId = result.challenge_id;
-            localStorage.setItem(sessionKey, currentSessionId);
-            localStorage.setItem(challengeKey, currentChallengeId);
-
-            // Set target URL
-            if (labTargetUrl) {
-                labTargetUrl.textContent = `http://${result.target_host}`;
-            }
-
-            // Await the guaranteed 6.5s loading animation before showing the terminal
-            await delayPromise;
-
-            if (result.status === 'online') {
-                setStatus('online');
-                const t = ensureTerminal(currentChallengeId);
-                if (t) {
-                    t.connectToLab(currentSessionId);
-                    setTimeout(() => t.fit(), 200);
-                }
-            } else {
-                startPolling(currentSessionId);
-            }
-            return true;
-
-        } catch (e) {
-            console.error('Lab start error:', e);
-            setStatus('offline');
-            return false;
-        }
-    }
-
-    async function switchLab(selectedChallenge, options = {}) {
-        const forceRestart = Boolean(options.forceRestart);
-        if (!forceRestart && currentSessionId && currentChallengeId === selectedChallenge && labStatus === 'online') {
-            return true;
-        }
-        if (currentSessionId && labStatus === 'offline') {
-            setStatus('spawning');
-        }
-        if (currentSessionId) {
-            try {
-                await fetch('/api/v1/lab/stop', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ session_id: currentSessionId })
-                });
-            } catch (e) {
-                console.error('Stop error:', e);
-            }
-            if (terminal) {
-                terminal.disconnect();
-                terminal.clear();
-            }
-            stopPolling();
-            currentSessionId = null;
-            localStorage.removeItem(sessionKey);
-            localStorage.removeItem(challengeKey);
-        }
-        return startLab(selectedChallenge);
-    }
-
-    // ─── Status Polling ──────────────────────────────────────
-    function startPolling(sessionId) {
-        stopPolling();
-        pollStatus(sessionId); // immediate first check
-        pollInterval = setInterval(() => pollStatus(sessionId), 2000);
-    }
-
-    function stopPolling() {
-        if (pollInterval) {
-            clearInterval(pollInterval);
-            pollInterval = null;
-        }
-    }
-
-    async function pollStatus(sessionId) {
-        try {
-            const res = await fetch(`/api/v1/lab/status/${sessionId}`);
-            if (!res.ok) {
-                // Session gone
-                stopPolling();
-                setStatus('offline');
-                return;
-            }
-
-            const data = await res.json();
-
-            if (data.status === 'online') {
-                stopPolling();
-                if (labTargetUrl) {
-                    labTargetUrl.textContent = `http://${data.target_host}`;
-                }
-                setStatus('online');
-
-                // Connect terminal to the lab attackbox
-                const t = ensureTerminal(currentChallengeId);
-                if (t) {
-                    t.connectToLab(sessionId);
-                    // Trigger re-fit after terminal becomes visible
-                    setTimeout(() => t.fit(), 200);
-                }
-            } else if (data.status === 'offline') {
-                stopPolling();
-                handleOffline();
-            }
-            // If still 'spawning', keep polling
-        } catch (e) {
-            console.error('Poll error:', e);
-        }
-    }
-
-    // ─── Page Load: Resume State ─────────────────────────────
-    async function initSandboxSession() {
-        if (currentSessionId) {
-            try {
-                const res = await fetch(`/api/v1/lab/status/${currentSessionId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.status === 'online') {
-                        if (labTargetUrl) {
-                            labTargetUrl.textContent = `http://${data.target_host}`;
-                        }
-                        labStatus = 'online';
-                        setConsolePanelVisible(false);
-                    } else if (data.status === 'spawning') {
-                        labStatus = 'spawning';
-                        startPolling(currentSessionId);
-                        setConsolePanelVisible(false);
-                    } else {
-                        localStorage.removeItem(sessionKey);
-                        localStorage.removeItem(challengeKey);
-                        currentSessionId = null;
-                        labStatus = 'offline';
-                        setConsolePanelVisible(false);
-                    }
-                } else {
-                    localStorage.removeItem(sessionKey);
-                    localStorage.removeItem(challengeKey);
-                    currentSessionId = null;
-                    labStatus = 'offline';
-                    setConsolePanelVisible(false);
-                }
-            } catch (e) {
-                labStatus = 'offline';
-                setConsolePanelVisible(false);
-            }
-        } else {
-            labStatus = 'offline';
-            setConsolePanelVisible(false);
-        }
-    }
-
-    // ─── Academy (Curriculum) Init ───────────────────────────
-    const logTerminal = ensureTerminal() || { log: () => { }, clear: () => { }, xterm: { write: () => { } } };
-    window.arena = new Arena({
-        challenges: {},
-        terminal: logTerminal,
-        onChallengeSelect: (challengeId) => { }
+    const consoleFile = document.getElementById('consoleFile');
+    consoleFile.addEventListener('click', () => {
+        document.querySelector('.arena-tab-btn[data-target="editor"]')?.click();
+        window.arena.switchTab('code');
+        window.arena.editorInstance?.focus?.();
     });
+
+    async function connectLab(id) {
+        const request = ++selection;
+        const challenge = window.arena.challenges[id];
+        const lab = {
+            APPSEC_NVD_001: 'sqli_basic', APPSEC_NVD_003: 'cmdi_basic',
+            'FlaskSqliHandler.py': 'sqli_basic', 'SubprocessExecutor.py': 'cmdi_basic'
+        }[challenge.isLive ? challenge.file : id];
+        const status = document.getElementById('verificationStatus');
+        status.dataset.result = '';
+        consoleFile.textContent = challenge.file;
+        status.textContent = 'Select Validate Patch in the editor to run static checks.';
+        terminal?.disconnect();
+        terminalNode.hidden = true;
+        terminalConnectionLabel.textContent = 'STATIC CHECKS';
+        if (!lab || !window.Terminal) return;
+
+        terminalConnectionLabel.textContent = 'CONNECTING';
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch('/api/v1/lab/start', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ challenge_id: lab })
+            });
+            if (!response.ok) throw new Error('Lab unavailable');
+            const data = await response.json();
+            if (selection !== request || token !== localStorage.getItem('token')) return;
+            localStorage.setItem('lab_session_id', data.session_id);
+            localStorage.setItem('lab_challenge_id', lab);
+            terminalNode.hidden = false;
+            terminal ??= new Terminal('terminalContainer', {
+                autoConnect: false,
+                onConnect: () => { terminalConnectionLabel.textContent = 'CONNECTED'; },
+                onDisconnect: () => { terminalConnectionLabel.textContent = 'STATIC CHECKS'; }
+            });
+            window.terminalInstance = terminal;
+            terminal.clear();
+            terminal.connectToLab(data.session_id);
+        } catch {
+            if (selection === request) terminalConnectionLabel.textContent = 'STATIC CHECKS';
+        }
+    }
+
+    window.arena = new Arena({ challenges: {} });
     window.arena.init();
-    void initSandboxSession();
 
     const CURRICULUM_POLL_MS = 5 * 60 * 1000;
     const requestedTrack = new URLSearchParams(window.location.search).get('track');
     const serverTrack = document.getElementById('arenaLayout')?.dataset.activeTrack;
     const arenaTrack = serverTrack === 'appsec' || requestedTrack === 'appsec' || window.location.pathname === '/appsec' ? 'appsec' : 'infrasec';
-    const trackConfig = arenaTrack === 'appsec'
-        ? {
-            curriculumUrl: '/api/v1/appsec/curriculum?v=2',
-            modalTitle: 'APPSEC FORTRESS',
-            modalSubtitle: '24 Curated Application Security Labs',
-            readyTitle: 'APPSEC FORTRESS',
-            readySubtitle: '24 Curated Application Security Labs',
-            loadingMessage: 'Welcome to the AppSec Fortress. This interactive workspace is engineered for hands-on code hardening, vulnerability audit, and secure remediation. Explore the core security pillars below to initialize your tactical environment.',
-            readyMessage: (count) => `Welcome to the AppSec Fortress. This interactive workspace is engineered for hands-on code hardening, vulnerability audit, and secure remediation. Explore the core security pillars below to initialize your tactical environment.`,
-            footerMeta: '24 labs · All levels · OWASP + CWE aligned',
-            briefingLines: {
-                loading: [],
-                ready: [],
-                error: [
-                    'The AppSec module could not be prepared.',
-                    'Retry when the service is available. After it loads, continue with the same flow: understand the issue, patch precisely, and validate the fix.'
-                ]
-            },
-            staticCatalog: true
-        }
-        : {
-            curriculumUrl: '/api/v1/infrasec/curriculum?v=5',
-            modalTitle: 'Welcome to the Live InfraSec Arena',
-            modalSubtitle: 'Practice real infrastructure defense using verified CISA KEV intelligence',
-            readyTitle: 'Your Live InfraSec Arena Is Ready',
-            readySubtitle: 'Choose a mission, review the situation report, then patch and validate',
-            loadingMessage: 'This arena turns live exploited vulnerabilities into guided defense missions. Your goal is to understand the risk, inspect the affected configuration or code, and apply the correct remediation.',
-            readyMessage: (count, data) => {
-                const count2026 = data.filter(item => item.is_live && item.year === 2026).length;
-                return `Your arena is ready with ${count} curated missions, including ${count2026} active 2026 CISA KEV entries. Select a mission from the left panel, study the situation report, then patch and validate the environment.`;
-            },
-            footerMeta: 'CISA KEV intelligence feed',
-            briefingLines: {
-                loading: [
-                    'Welcome to the Live InfraSec Arena. This module turns real exploited vulnerability themes into guided infrastructure defense missions.',
-                    'You are working as a student defender. Your objective is to understand the risk, verify the evidence, and remove the root cause safely.',
-                    'This is not a memory test. Treat it like a small incident response exercise: read the situation, identify what is exposed, decide what evidence matters, and only then remediate.',
-                    'Begin with the mission list on the left. Choose a year, month, or track, then open the mission and read the brief before making changes.',
-                    'Study the Situation Report carefully. It explains what happened, what is exposed, what evidence to check, and what secure outcome is expected.',
-                    'Investigate the affected area before remediation: cloud setting, IAM policy, secret exposure, network path, service configuration, Terraform backend, or drifted infrastructure state.',
-                    'Before applying a fix, ask yourself three questions: what asset is affected, what control failed, and how would this be abused in a real environment?',
-                    'Make the fix narrow and intentional. Avoid changing unrelated settings just to make a validator pass; the goal is to address the actual exposure.',
-                    'Keep brief notes while you work: the evidence you confirmed, the risk you found, and the reason your fix should close it.',
-                    'If you get stuck, use the AI Mentor. It can guide your thinking, explain the security concept, help you reason through evidence, and support debugging without replacing your work.',
-                    'Use the mentor as a coach: ask what to inspect next, why a control matters, how to interpret a failed check, or how to compare two remediation options.',
-                    'Experiment safely. If validation fails, revisit the evidence and adjust the root-cause fix instead of changing unrelated infrastructure.',
-                    'Apply the smallest correct remediation. Then validate the result with the lab controls and confirm the control would hold in a real environment.',
-                    'Validation matters because infrastructure fixes are only complete when you can prove the risky path is closed and the intended service still works.',
-                    'Your goal is to practice the full defender workflow: assess impact, verify facts, fix the root cause, and prove the environment is safer than before.'
-                ],
-                ready: [],
-                error: [
-                    'The live InfraSec module is not available right now.',
-                    'Retry the sync to load the latest missions. When it returns, follow the same method: investigate evidence, remediate root cause, and validate controls.'
-                ]
-            },
-            staticCatalog: false
-        };
+    localStorage.setItem('selected_track_' + (localStorage.getItem('username') || 'guest'), arenaTrack);
+    const trackConfig = {
+        staticCatalog: arenaTrack === 'appsec',
+        curriculumUrl: '/api/v1/' + arenaTrack + '/curriculum'
+    };
     const trackSubtitle = document.getElementById('trackSubtitle');
     if (trackTitle) trackTitle.textContent = arenaTrack === 'appsec' ? 'APPSEC FORTRESS' : 'INFRASEC FORGE';
     if (trackSubtitle) {
@@ -577,291 +120,45 @@ document.addEventListener('DOMContentLoaded', async () => {
     let curriculumLoaded = false;
 
     const curriculumModal = document.getElementById('arenaCurriculumModal');
-    const curriculumModalTitle = document.getElementById('arenaCurriculumModalTitle');
-    const curriculumModalSubtitle = document.querySelector('.arena-curriculum-modal__subtitle');
-    const curriculumModalMessage = document.getElementById('arenaCurriculumModalMessage');
-    const curriculumModalRadar = document.getElementById('arenaCurriculumModalRadar');
-    const curriculumModalSuccess = document.getElementById('arenaCurriculumModalSuccess');
-    const curriculumModalError = document.getElementById('arenaCurriculumModalError');
-    const curriculumModalRetry = document.getElementById('arenaCurriculumModalRetry');
-    const curriculumModalContinue = document.getElementById('arenaCurriculumModalContinue');
-    const curriculumModalClose = document.getElementById('arenaCurriculumModalClose');
-    const curriculumModalStatus = document.getElementById('arenaCurriculumModalStatus');
-    const curriculumModalTelemetry = document.getElementById('arenaCurriculumModalTelemetry');
-    const curriculumModalFooterMeta = document.getElementById('arenaCurriculumModalFooterMeta');
-    const curriculumBriefingStream = document.getElementById('arenaCurriculumBriefingStream');
-    const curriculumBriefingStatus = document.getElementById('arenaCurriculumBriefingStatus');
-    let briefingStreamTimers = [];
-
-    function clearBriefingStreamTimers() {
-        briefingStreamTimers.forEach(timer => clearTimeout(timer));
-        briefingStreamTimers = [];
-    }
-
-    function scheduleBriefingStep(callback, delay) {
-        const timer = setTimeout(callback, delay);
-        briefingStreamTimers.push(timer);
-    }
-
-    function setBriefingStatus(text) {
-        if (curriculumBriefingStatus) curriculumBriefingStatus.textContent = text;
-    }
-
-    function getBriefingTypingDelay(char, nextChar) {
-        if (char === '.' || char === '!' || char === '?') return 180;
-        if (char === ',' || char === ';' || char === ':') return 90;
-        if (char === ' ') return 24;
-        if (nextChar === ' ') return 40;
-        return 20 + Math.floor(Math.random() * 14);
-    }
-
-    function streamBriefingLines(state) {
-        if (!curriculumBriefingStream) return;
-        clearBriefingStreamTimers();
-
-        let lines = [];
-        if (arenaTrack === 'appsec') {
-            const keys = Object.keys(window.arena?.challenges || {});
-            const currentId = window.arena?.state?.currentChallenge || keys[0];
-            const challenge = currentId ? window.arena.challenges[currentId] : null;
-            
-            if (challenge) {
-                const cvss = challenge.cvss || '0.0';
-                const severity = Number(cvss) >= 9.0 ? 'CRITICAL' : (Number(cvss) >= 7.0 ? 'HIGH' : 'MEDIUM');
-                const title = challenge.title || 'Unknown';
-                const cwe = challenge.cwe || 'CWE-Unknown';
-                const task = challenge.task || 'No task defined.';
-                const file = challenge.file || 'unknown';
-
-                lines = [
-                    `[ ${severity} ALERT ] Threat Intelligence Advisory`,
-                    `Vulnerability Profile: ${title} (${cwe})`,
-                    `Target Component: ${file}`,
-                    `CVSS Base Score: ${cvss} - Immediate action required.`,
-                    `Mission Objective: ${task}`,
-                    `Proceed to the code editor to patch the vulnerability and run the validation sequence.`
-                ];
-            } else {
-                lines = [
-                    'Loading AppSec Threat Intelligence...',
-                    'Fetching curriculum metadata...',
-                    'Ready for deployment.'
-                ];
-            }
-        } else {
-            lines = trackConfig.briefingLines?.[state] || trackConfig.briefingLines?.loading || [];
-        }
-
-        curriculumBriefingStream.innerHTML = '';
-        setBriefingStatus(state === 'ready' ? 'Briefing complete' : state === 'error' ? 'Action required' : 'Streaming guidance');
-
-        let lineIndex = 0;
-        const typeLine = () => {
-            if (lineIndex >= lines.length) {
-                setBriefingStatus(state === 'loading' ? 'Guidance ready' : state === 'ready' ? 'Briefing complete' : 'Retry available');
-                return;
-            }
-
-            const lineEl = document.createElement('div');
-            lineEl.className = 'arena-curriculum-modal__stream-line is-typing';
-            const textEl = document.createElement('span');
-            textEl.className = 'arena-curriculum-modal__stream-text';
-            const typedTextEl = document.createElement('span');
-            const cursorEl = document.createElement('span');
-            cursorEl.className = 'arena-curriculum-modal__stream-cursor';
-            cursorEl.setAttribute('aria-hidden', 'true');
-            textEl.append(typedTextEl, cursorEl);
-
-            lineEl.append(textEl);
-            curriculumBriefingStream.appendChild(lineEl);
-            curriculumBriefingStream.scrollTop = curriculumBriefingStream.scrollHeight;
-
-            const text = lines[lineIndex];
-            let charIndex = 0;
-            const typeChar = () => {
-                typedTextEl.textContent = text.slice(0, charIndex);
-                curriculumBriefingStream.scrollTop = curriculumBriefingStream.scrollHeight;
-                if (charIndex < text.length) {
-                    const currentChar = text.charAt(charIndex);
-                    const nextChar = text.charAt(charIndex + 1);
-                    charIndex += 1;
-                    scheduleBriefingStep(typeChar, charIndex === 1 ? 180 : getBriefingTypingDelay(currentChar, nextChar));
-                    return;
-                }
-
-                lineEl.classList.remove('is-typing');
-                cursorEl.remove();
-                lineIndex += 1;
-                scheduleBriefingStep(typeLine, 650);
-            };
-
-            typeChar();
-        };
-
-        scheduleBriefingStep(typeLine, 250);
-    }
-
-    function setCurriculumTelemetry(lines) {
-        if (!curriculumModalTelemetry) return;
-        curriculumModalTelemetry.innerHTML = lines.map(line => `
-            <div class="telemetry-line"><span class="telemetry-dot"></span> ${line}</div>
-        `).join('');
-    }
-
-    function setCurriculumVisual(state) {
-        if (curriculumModalRadar) curriculumModalRadar.hidden = state !== 'loading';
-        if (curriculumModalSuccess) curriculumModalSuccess.hidden = state !== 'ready';
-        if (curriculumModalError) curriculumModalError.hidden = state !== 'error';
-    }
-
-    function applyFeedStatusMeta(status) {
-        if (!curriculumModalFooterMeta || !status) return;
-        const parts = [];
-        if (status.iso_week) parts.push(`ISO week ${status.iso_week}`);
-        if (status.refresh_mode === 'weekly') parts.push('Weekly refresh');
-        else if (status.refresh_mode) parts.push(String(status.refresh_mode).toUpperCase());
-        if (status.live_count) parts.push(`${status.live_count} CVE entries`);
-        curriculumModalFooterMeta.textContent = parts.join(' · ') || trackConfig.footerMeta;
-    }
-
-    function hideCurriculumModal() {
-        setCurriculumModal('hidden');
-    }
+    const retry = document.getElementById('arenaCurriculumModalRetry');
+    const enter = document.getElementById('arenaCurriculumModalContinue');
+    const initialize = trackConfig.staticCatalog && new URLSearchParams(location.search).get('initialize') === 'true';
 
     function setCurriculumModal(state, message = '') {
-        if (!curriculumModal) return;
-
-        if (state === 'hidden') {
-            curriculumModal.dataset.userDismissed = 'true';
-            clearBriefingStreamTimers();
-            curriculumModal.classList.remove('active', 'is-error', 'is-ready');
-            curriculumModal.setAttribute('aria-hidden', 'true');
-            curriculumModal.removeAttribute('aria-busy');
-            if (window.history.replaceState) {
-                try {
-                    const url = new URL(window.location.href);
-                    if (url.searchParams.has('initialize')) {
-                        url.searchParams.delete('initialize');
-                        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-                    }
-                } catch (e) {}
-            }
-            return;
-        }
-
-        if (curriculumModal.dataset.userDismissed === 'true') {
-            return;
-        }
-
-        const urlParams = new URLSearchParams(window.location.search);
-        const isAppsecInit = window.location.pathname.includes('/appsec') && urlParams.get('initialize') === 'true';
-        if (!isAppsecInit) {
-            clearBriefingStreamTimers();
-            curriculumModal.classList.remove('active', 'is-error', 'is-ready');
-            curriculumModal.setAttribute('aria-hidden', 'true');
-            curriculumModal.removeAttribute('aria-busy');
-            return;
-        }
-
-        let cx = lastClickCoords ? lastClickCoords.x : (window.innerWidth / 2);
-        let cy = lastClickCoords ? lastClickCoords.y : (window.innerHeight / 2);
-        curriculumModal.style.setProperty('--click-x', `${cx}px`);
-        curriculumModal.style.setProperty('--click-y', `${cy}px`);
-
-        const curPanel = curriculumModal.querySelector('.arena-curriculum-modal__panel');
-        if (curPanel) {
-            curPanel.scrollTop = 0;
-            curPanel.style.setProperty('--click-x', `${cx}px`);
-            curPanel.style.setProperty('--click-y', `${cy}px`);
-            curPanel.style.transformOrigin = `${cx}px ${cy}px`;
-        }
-        const curBody = curriculumModal.querySelector('.arena-curriculum-modal__body');
-        if (curBody) curBody.scrollTop = 0;
-        if (curriculumModal.parentNode !== document.body) {
-            document.body.appendChild(curriculumModal);
-        }
-        curriculumModal.classList.add('active');
-        document.body.classList.add('has-active-modal');
-        curriculumModal.scrollTop = 0;
-
-        if (state === 'loading') {
-            curriculumModal.classList.remove('is-error', 'is-ready');
-            curriculumModal.setAttribute('aria-busy', 'true');
-            if (curriculumModalTitle) curriculumModalTitle.textContent = trackConfig.modalTitle;
-            if (curriculumModalSubtitle) curriculumModalSubtitle.textContent = trackConfig.modalSubtitle;
-            if (curriculumModalStatus) curriculumModalStatus.textContent = 'Preparing missions';
-            setCurriculumTelemetry([
-                'Mission catalog // preparing',
-                'Student workflow // select, investigate, remediate'
-            ]);
-            setCurriculumVisual('loading');
-            streamBriefingLines('loading');
-            if (curriculumModalMessage) {
-                curriculumModalMessage.textContent = message || trackConfig.loadingMessage;
-            }
-            if (curriculumModalRetry) curriculumModalRetry.hidden = true;
-            if (curriculumModalContinue) curriculumModalContinue.hidden = true;
-            return;
-        }
-
-        if (state === 'ready') {
-            curriculumModal.classList.remove('is-error');
-            curriculumModal.classList.add('is-ready');
-            curriculumModal.removeAttribute('aria-busy');
-            if (curriculumModalTitle) curriculumModalTitle.textContent = trackConfig.readyTitle;
-            if (curriculumModalSubtitle) curriculumModalSubtitle.textContent = trackConfig.readySubtitle;
-            if (curriculumModalStatus) curriculumModalStatus.textContent = 'Ready to start';
-            setCurriculumTelemetry([
-                'Mission catalog // verified',
-                'Student workflow // ready'
-            ]);
-            setCurriculumVisual('ready');
-            if (curriculumModalMessage) {
-                curriculumModalMessage.textContent = message || 'Start with the mission list on the left. Read the brief, identify the risky configuration or code, apply the fix, and use the lab controls to validate your work.';
-            }
-            if (curriculumModalRetry) curriculumModalRetry.hidden = true;
-            if (curriculumModalContinue) curriculumModalContinue.hidden = false;
-            return;
-        }
-
-        if (state === 'error') {
-            curriculumModal.classList.remove('is-ready');
-            curriculumModal.classList.add('is-error');
-            curriculumModal.removeAttribute('aria-busy');
-            if (curriculumModalTitle) curriculumModalTitle.textContent = 'Live Mission Catalog Is Unavailable';
-            if (curriculumModalSubtitle) curriculumModalSubtitle.textContent = 'The arena could not load the latest training missions';
-            if (curriculumModalStatus) curriculumModalStatus.textContent = 'Action required';
-            setCurriculumTelemetry([
-                'Mission catalog // unavailable',
-                'Student workflow // retry required'
-            ]);
-            setCurriculumVisual('error');
-            streamBriefingLines('error');
-            if (curriculumModalMessage) {
-                curriculumModalMessage.textContent = message || 'The training workflow is still the same: choose a mission, investigate the report, patch the issue, and validate. Retry the sync to load the latest live catalog.';
-            }
-            if (curriculumModalRetry) curriculumModalRetry.hidden = false;
-            if (curriculumModalContinue) curriculumModalContinue.hidden = true;
-        }
+        const ready = state === 'ready';
+        const error = state === 'error';
+        const visible = state !== 'hidden' && (!ready || initialize);
+        curriculumModal.classList.toggle('active', visible);
+        curriculumModal.classList.toggle('is-error', error);
+        curriculumModal.classList.toggle('is-ready', ready);
+        curriculumModal.setAttribute('aria-hidden', String(!visible));
+        curriculumModal.setAttribute('aria-busy', String(state === 'loading'));
+        document.body.classList.toggle('has-active-modal', visible);
+        if (!visible) return;
+        if (curriculumModal.parentNode !== document.body) document.body.appendChild(curriculumModal);
+        document.getElementById('arenaCurriculumModalTitle').textContent = error
+            ? 'Mission catalog unavailable' : (trackTitle?.textContent || arenaTrack.toUpperCase());
+        document.getElementById('arenaCurriculumModalSubtitle').textContent = error
+            ? 'Please retry the sync.' : ready ? 'Application security labs' : 'Loading missions…';
+        document.getElementById('arenaCurriculumModalMessage').textContent = message;
+        curriculumModal.querySelector('.elegant-objectives-grid').hidden = !ready;
+        enter.hidden = !ready;
+        retry.hidden = !error;
+        document.getElementById('arenaCurriculumModalClose').hidden = !ready;
     }
 
-    if (curriculumModalClose) {
-        curriculumModalClose.addEventListener('click', hideCurriculumModal);
+    function closeCurriculum() {
+        setCurriculumModal('hidden');
+        const url = new URL(location.href);
+        url.searchParams.delete('initialize');
+        history.replaceState({}, '', url);
     }
-
-    if (curriculumModalContinue) {
-        curriculumModalContinue.addEventListener('click', hideCurriculumModal);
-    }
-
-    if (curriculumModalRetry) {
-        curriculumModalRetry.addEventListener('click', async () => {
-            setCurriculumModal('loading');
-            const ok = await syncInfrasecCurriculum({ silent: false });
-            if (!ok && !curriculumLoaded) {
-                setCurriculumModal('error');
-            }
-        });
-    }
+    document.getElementById('arenaCurriculumModalClose').addEventListener('click', closeCurriculum);
+    enter.addEventListener('click', closeCurriculum);
+    retry.addEventListener('click', () => {
+        setCurriculumModal('loading');
+        void syncInfrasecCurriculum();
+    });
 
     function mapCurriculumItem(item) {
         const displayTitle = item.display_title || item.title;
@@ -923,6 +220,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return false;
             }
             const data = await res.json();
+            if (!Array.isArray(data) || !data.length) {
+                if (!curriculumLoaded) setCurriculumModal('error', 'No labs are available. Please retry the catalog sync.');
+                return false;
+            }
             const dynamicChallenges = {};
             data.forEach(item => {
                 dynamicChallenges[item.id] = mapCurriculumItem(item);
@@ -935,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 curriculumLoaded = true;
                 setCurriculumModal(
                     'ready',
-                    trackConfig.readyMessage(data.length, data)
+                    data.length + ' labs available. Choose a mission, review its requirements, and submit your patch.'
                 );
             }
 
@@ -962,8 +263,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const status = await res.json();
             if (liveFeedRevision !== null && status.revision === liveFeedRevision) return;
             const changed = liveFeedRevision !== null;
-            liveFeedRevision = status.revision;
-            await syncInfrasecCurriculum({ silent: changed });
+            if ((!changed && curriculumLoaded) || await syncInfrasecCurriculum({ silent: changed })) {
+                liveFeedRevision = status.revision;
+            }
         } catch (err) {
             console.warn('Live feed status poll failed:', err);
         }
@@ -971,6 +273,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function startCurriculumAutoSync() {
         if (trackConfig.staticCatalog) return;
+        if (curriculumLoaded) void pollLiveFeedStatus();
         if (curriculumSyncTimer) clearInterval(curriculumSyncTimer);
         curriculumSyncTimer = setInterval(pollLiveFeedStatus, CURRICULUM_POLL_MS);
         document.addEventListener('visibilitychange', () => {
@@ -1665,10 +968,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             editorTabBtn.click();
         }
 
-        const isFirstSelectOfSession = lastSelectedArenaChallengeId === null;
-        lastSelectedArenaChallengeId = challengeId;
         currentChallengeId = challengeId;
-        hasSelectedArenaChallenge = true;
         if (window.arena) {
             if (!window.arena.state) window.arena.state = {};
             window.arena.state.currentChallenge = challengeId;
@@ -1680,55 +980,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             void loadIntelPanel(challengeId);
         }
 
-        const mapping = {
-            'CWE-89': 'sqli_basic',
-            'CWE-79': 'sqli_basic',
-            'CWE-287': 'sqli_basic',
-            'CWE-78': 'cmdi_basic',
-        };
-        const cwe = window.arena.challenges[challengeId]?.cwe || '';
-        const labId = mapping[cwe] || Object.keys(labChallenges)[0] || 'sqli_basic';
-        if (labStatus === 'online') {
-            if (isFirstSelectOfSession) {
-                setStatus('spawning');
-                // Hide any active terminals during spawn loader
-                const container = document.getElementById('terminalContainer');
-                if (container) {
-                    const allWrappers = container.querySelectorAll('.challenge-terminal-wrapper');
-                    allWrappers.forEach(el => el.style.display = 'none');
-                }
-                setTimeout(() => {
-                    setStatus('online');
-                    const t = ensureTerminal(challengeId);
-                    if (t) {
-                        t.clear();
-                        renderConnectedTerminalBanner(t);
-                        if (t.fitAddon) { try { t.fitAddon.fit(); t.sendResize(); } catch(e) {} }
-                        t.connectToLab(currentSessionId);
-                        window.arena.terminal = t;
-                        setTimeout(() => t.fit(), 200);
-                    }
-                }, 6500);
-            } else {
-                setStatus('online');
-                const t = ensureTerminal(challengeId);
-                if (t) {
-                    window.arena.terminal = t;
-                    if (!t.socket || t.socket.readyState !== WebSocket.OPEN) {
-                        t.disconnect();
-                        t.clear();
-                        renderConnectedTerminalBanner(t, true);
-                        if (t.fitAddon) { try { t.fitAddon.fit(); t.sendResize(); } catch(e) {} }
-                        t.connectToLab(currentSessionId);
-                    }
-                    setTimeout(() => t.fit(), 200);
-                }
-            }
-        } else if (labStatus === 'spawning') {
-            setStatus('spawning');
-        } else if (labStatus === 'offline') {
-            void switchLab(labId);
-        }
+        void connectLab(challengeId);
 
         if (window.loadAIHistory) {
             window.loadAIHistory(challengeId);
@@ -1736,23 +988,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     try {
-        const urlParams = new URLSearchParams(window.location.search);
-        const isAppsecInit = window.location.pathname.includes('/appsec') && urlParams.get('initialize') === 'true';
-        if (isAppsecInit) {
-            setCurriculumModal('ready');
-        }
-
-        if (trackConfig.staticCatalog) {
-            if (curriculumModalFooterMeta) curriculumModalFooterMeta.textContent = trackConfig.footerMeta;
-        } else {
-            const statusRes = await fetch('/api/v1/infrasec/live-feed-status');
-            if (statusRes.ok) {
-                const feedStatus = await statusRes.json();
-                liveFeedRevision = feedStatus.revision;
-                applyFeedStatusMeta(feedStatus);
-            }
-        }
-        await syncInfrasecCurriculum({ silent: false });
+        if (initialize) setCurriculumModal('loading');
+        await syncInfrasecCurriculum();
         startCurriculumAutoSync();
 
         // If a challenge is active in current state, load its intel panel
@@ -2008,7 +1245,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const keys = [];
             for (let i = 0; i < localStorage.length; i++) {
                 const key = localStorage.key(i);
-                if (key && key.startsWith('seclab_chat_history_')) {
+                if (key && key.startsWith(historyPrefix)) {
                     keys.push(key);
                 }
             }
@@ -2016,7 +1253,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             keys.sort().reverse();
 
             for (const key of keys) {
-                const rawId = key.replace('seclab_chat_history_', '');
+                const rawId = key.replace(historyPrefix, '');
                 if (!rawId || rawId === 'undefined' || rawId === 'null') continue;
 
                 let challengeId = rawId;
@@ -2045,7 +1282,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const previewText = (isModel ? "Mentor: " : "You: ") + lastMsgText;
 
                 const itemEl = document.createElement('div');
-                itemEl.className = `history-item ${key === `seclab_chat_history_${activeChallengeId}` ? 'active' : ''}`;
+                itemEl.className = `history-item ${key === `${historyPrefix}${activeChallengeId}` ? 'active' : ''}`;
                 itemEl.dataset.key = key;
                 itemEl.dataset.challengeId = challengeId;
 
@@ -2087,7 +1324,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         const targetKey = deleteBtn.dataset.key;
                         playCyberBeep(false);
                         localStorage.removeItem(targetKey);
-                        if (targetKey === `seclab_chat_history_${activeChallengeId}`) {
+                        if (targetKey === `${historyPrefix}${activeChallengeId}`) {
                             chatHistory = [];
                             chatMessages.innerHTML = standbyMarkup;
                         }
@@ -2165,7 +1402,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (input) input.disabled = false;
             if (sendBtn) sendBtn.disabled = false;
 
-            const historyKey = `seclab_chat_history_${cid}`;
+            const historyKey = `${historyPrefix}${cid}`;
             const savedHistory = localStorage.getItem(historyKey);
 
             if (savedHistory) {
@@ -2203,7 +1440,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         function saveHistory() {
             const cid = activeChallengeId || currentChallengeId || (window.arena && window.arena.state && window.arena.state.currentChallenge);
             if (cid && cid !== 'undefined' && cid !== 'null') {
-                const historyKey = `seclab_chat_history_${cid}`;
+                const historyKey = `${historyPrefix}${cid}`;
                 localStorage.setItem(historyKey, JSON.stringify(chatHistory));
             }
         }
@@ -2288,9 +1525,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const cid = activeChallengeId || currentChallengeId || (window.arena && window.arena.state && window.arena.state.currentChallenge);
                 if (cid && chatHistory.length > 0) {
                     // Archive current conversation so it remains preserved in History panel
-                    const archiveKey = `seclab_chat_history_${cid}_${Date.now()}`;
+                    const archiveKey = `${historyPrefix}${cid}_${Date.now()}`;
                     localStorage.setItem(archiveKey, JSON.stringify(chatHistory));
-                    localStorage.removeItem(`seclab_chat_history_${cid}`);
+                    localStorage.removeItem(`${historyPrefix}${cid}`);
                 }
                 chatHistory = [];
                 chatMessages.innerHTML = standbyMarkup;
@@ -2599,7 +1836,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
 
                 // Always persist reply to the target challenge's localStorage
-                const historyKey = `seclab_chat_history_${targetChallengeId}`;
+                const historyKey = `${historyPrefix}${targetChallengeId}`;
                 const savedHistStr = localStorage.getItem(historyKey);
                 let savedHist = savedHistStr ? JSON.parse(savedHistStr) : [];
                 savedHist.push({ role: 'model', content: data.reply });

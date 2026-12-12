@@ -1,16 +1,4 @@
 import pytest
-import json
-from unittest.mock import MagicMock, patch
-from fastapi import status
-
-def _create_ws_ticket(client, headers, session_id=""):
-    response = client.post(
-        "/api/v1/terminal/ws-ticket",
-        params={"session_id": session_id},
-        headers=headers,
-    )
-    assert response.status_code == status.HTTP_200_OK
-    return response.json()["ticket"]
 
 
 def test_websocket_unauthorized_ticket_fails(client):
@@ -35,66 +23,41 @@ def test_websocket_unauthorized_ticket_fails(client):
         close_msg = websocket.receive()
         assert close_msg.get("type") in ("websocket.close", "websocket.disconnect")
 
-@patch("app.api.v1.endpoints.terminal.HostTerminalManager")
-@patch("app.core.sandbox.sandbox_manager.is_available", return_value=False)
-def test_websocket_authorized_successful_connection(mock_is_avail, mock_host_mgr_class, client, admin_user):
-    mock_instance = MagicMock()
-    mock_host_mgr_class.return_value = mock_instance
-    
-    from app.core.config import settings
-    original_dev_mode = settings.DEV_MODE
-    settings.DEV_MODE = True
-    
-    try:
-        ticket = _create_ws_ticket(client, admin_user["headers"])
-        import app.api.v1.endpoints.terminal as terminal_mod
-        print(f"DEBUG TEST: mock_is_avail={mock_is_avail}")
-        print(f"DEBUG TEST: mock_host_mgr_class={mock_host_mgr_class}")
-        print(f"DEBUG TEST: HostTerminalManager ID in test: {id(terminal_mod.HostTerminalManager)}")
-        with client.websocket_connect(
-            "/api/v1/terminal/ws",
-            subprotocols=[f"terminal-ticket.{ticket}"],
-        ) as websocket:
-            # Poll for mock call to resolve async race condition with ASGI thread
-            import time
-            start_t = time.time()
-            while mock_host_mgr_class.call_count == 0 and time.time() - start_t < 2.0:
-                time.sleep(0.05)
-                
-            mock_host_mgr_class.assert_called_once()
-            mock_instance.spawn_terminal.assert_called_once()
-            
-            # Send input
-            payload = json.dumps({"type": "input", "data": "whoami\n"})
-            websocket.send_text(payload)
-            
-            # Poll for the mock call to resolve async race condition with ASGI thread processing the message
-            start_t = time.time()
-            while mock_instance.write_to_pty.call_count == 0 and time.time() - start_t < 2.0:
-                time.sleep(0.05)
-                
-            # Verify input was written to the pty
-            mock_instance.write_to_pty.assert_called_with(b"whoami\n")
-    finally:
-        settings.DEV_MODE = original_dev_mode
+@pytest.mark.parametrize("account", ["normal_user", "admin_user"])
+def test_terminal_requires_owned_lab(client, request, account):
+    headers = request.getfixturevalue(account)["headers"]
+    for session_id in ("", "unknown"):
+        response = client.post("/api/v1/terminal/ws-ticket", params={"session_id": session_id}, headers=headers)
+        assert response.status_code == 404
 
-@patch("app.core.sandbox.sandbox_manager.is_available", return_value=False)
-def test_host_shell_block_for_regular_user(mock_is_avail, client, normal_user):
-    from app.core.config import settings
-    original_dev_mode = settings.DEV_MODE
-    settings.DEV_MODE = True
-    
-    try:
-        ticket = _create_ws_ticket(client, normal_user["headers"])
-        with client.websocket_connect(
-            "/api/v1/terminal/ws",
-            subprotocols=[f"terminal-ticket.{ticket}"],
-        ) as websocket:
-            msg = websocket.receive()
-            assert "text" in msg
-            assert "Host shell fallback disabled" in msg["text"]
-            
-            close_msg = websocket.receive()
-            assert close_msg.get("type") in ("websocket.close", "websocket.disconnect")
-    finally:
-        settings.DEV_MODE = original_dev_mode
+
+def test_failed_attach_closes_socket(client, normal_user, monkeypatch):
+    from app.api.v1.endpoints import terminal
+    uid = normal_user["user"].id
+    monkeypatch.setattr(terminal.sandbox_manager, "owns_lab", lambda sid, owner: sid == "test" and owner == uid)
+    monkeypatch.setattr(terminal.DockerTerminalSession, "attach_to_lab", lambda self: False)
+    ticket = client.post("/api/v1/terminal/ws-ticket?session_id=test", headers=normal_user["headers"]).json()["ticket"]
+    with client.websocket_connect("/api/v1/terminal/ws?session_id=test",
+                                  subprotocols=["terminal-ticket." + ticket]) as ws:
+        assert ws.receive()["code"] == 1013
+    assert ticket not in terminal._ws_tickets
+
+
+def test_lifecycle_is_owner_bound_and_expires(client, normal_user, admin_user, monkeypatch):
+    from app.core.sandbox import LabSession, sandbox_manager
+
+    lab = LabSession("test", "sqli_basic")
+    lab.owner_id = normal_user["user"].id
+    monkeypatch.setattr(sandbox_manager, "_labs", {"test": lab})
+    monkeypatch.setattr(sandbox_manager, "is_available", lambda: False)
+    assert client.post("/api/v1/lab/start", json={"challenge_id": "sqli_basic"}).status_code == 401
+    assert client.post("/api/v1/lab/start", headers=admin_user["headers"],
+                       json={"challenge_id": "sqli_basic"}).status_code == 503
+    assert sandbox_manager.owns_lab("test", lab.owner_id)
+    for account in [admin_user, normal_user]:
+        if account is normal_user:
+            lab.expires_at = 0
+        headers = account["headers"]
+        assert client.get("/api/v1/lab/status/test", headers=headers).status_code == 404
+        assert client.post("/api/v1/lab/stop", headers=headers, json={"session_id": "test"}).status_code == 404
+        assert client.post("/api/v1/terminal/ws-ticket?session_id=test", headers=headers).status_code == 404

@@ -13,6 +13,7 @@ from __future__ import annotations
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db.session import utc_now
 from app.models.user import ChallengeAttempt
 
 
@@ -47,43 +48,47 @@ def open_challenge(db: Session, *, user_id: int, challenge_id: str) -> Challenge
     return attempt
 
 
-def increment_attempt_count(db: Session, *, user_id: int, challenge_id: str) -> ChallengeAttempt:
-    """Increment the validation retry counter regardless of success/failure.
+def record_submission(db: Session, user, challenge_id: str, code: str,
+                      difficulty: str, success: bool) -> tuple[int, int]:
+    """Serialize a user's submissions, including different labs, in one transaction."""
+    import json
+    from app.crud import user as users
+    from app.models.user import User
+    from app.services.arena_service import ArenaService
 
-    Must be called on every /verify invocation (before success check) so
-    the final attempt count includes the passing submission itself.
-    """
-    attempt = open_challenge(db, user_id=user_id, challenge_id=challenge_id)
-    attempt.attempts_count = (attempt.attempts_count or 0) + 1
-    db.add(attempt)
-    db.commit()
-    db.refresh(attempt)
-    return attempt
-
-
-def record_successful_code(
-    db: Session,
-    *,
-    user_id: int,
-    challenge_id: str,
-    code: str,
-    clean_code_score: int | None = None,
-    time_to_solve_seconds: int | None = None,
-) -> ChallengeAttempt:
-    """Stamp the winning patch and telemetry on first success.
-
-    clean_code_score and time_to_solve_seconds are only written if not already
-    set, preserving the metrics from the first genuine solve.
-    """
-    attempt = open_challenge(db, user_id=user_id, challenge_id=challenge_id)
-    attempt.last_successful_code = code
-    attempt.is_success = True
-    # Preserve the score from the very first pass so repeated solves don't overwrite it.
-    if attempt.clean_code_score is None and clean_code_score is not None:
-        attempt.clean_code_score = max(0, min(100, clean_code_score))
-    if attempt.time_to_solve_seconds is None and time_to_solve_seconds is not None:
-        attempt.time_to_solve_seconds = max(0, time_to_solve_seconds)
-    db.add(attempt)
-    db.commit()
-    db.refresh(attempt)
-    return attempt
+    try:
+        # UPDATE acquires a write lock on SQLite too, where FOR UPDATE is ignored.
+        db.query(User).filter_by(id=user.id).update({User.points: User.points}, synchronize_session=False)
+        db.refresh(user)
+        attempt = db.query(ChallengeAttempt).filter_by(
+            user_id=user.id, challenge_id=challenge_id
+        ).populate_existing().one_or_none()
+        if attempt is None:
+            attempt = ChallengeAttempt(user_id=user.id, challenge_id=challenge_id)
+            db.add(attempt)
+        attempt.attempts_count = (attempt.attempts_count or 0) + 1
+        solved = set(users.get_solved_labs(user))
+        reward = 0
+        if success:
+            if not attempt.is_success and challenge_id not in solved:
+                reward = ArenaService.get_base_reward(difficulty)
+                user.points = (user.points or 0) + reward
+                attempt.clean_code_score = ArenaService.score_clean_code(code)
+                if attempt.created_at:
+                    attempt.time_to_solve_seconds = max(0, int((utc_now() - attempt.created_at).total_seconds()))
+                users.record_leaderboard_metrics(
+                    db, db_user=user, clean_code_score=attempt.clean_code_score,
+                    efficiency_score=max(10, 100 - (attempt.attempts_count - 1) * 15),
+                )
+            attempt.is_success = True
+            attempt.last_successful_code = code
+            solved.add(challenge_id)
+            user.solved_labs = json.dumps(sorted(solved))
+        if reward:
+            users.update_ranks(db)
+        points = user.points or 0
+        db.commit()
+        return points, reward
+    except Exception:
+        db.rollback()
+        raise

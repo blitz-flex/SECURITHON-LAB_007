@@ -51,9 +51,8 @@ def get_current_admin_user(
 
 def add_audit_log(user_id: int, action: str, detail: str, username: str = None) -> None:
     """Write an audit entry to both in-memory list and the DB."""
-    from datetime import datetime as _dt
     entry = {
-        "time": _dt.now().strftime("%H:%M:%S"),
+        "time": datetime.now().strftime("%H:%M:%S"),
         "user_id": user_id,
         "action": action,
         "detail": detail,
@@ -74,7 +73,6 @@ def add_audit_log(user_id: int, action: str, detail: str, username: str = None) 
                 username=username,
                 action=action,
                 detail=detail,
-                timestamp=_dt.utcnow(),
             ))
             db.commit()
         finally:

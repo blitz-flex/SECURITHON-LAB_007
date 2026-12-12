@@ -14,7 +14,7 @@ from app.db.session import SessionLocal
 
 
 def _render(templates: Jinja2Templates, template: str, request: Request, **ctx) -> HTMLResponse:
-    return templates.TemplateResponse(template, {"request": request, "version": settings.VERSION, **ctx})
+    return templates.TemplateResponse(request, template, {"version": settings.VERSION, **ctx})
 
 
 def _request_bearer_token(request: Request) -> str | None:

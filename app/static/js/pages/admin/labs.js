@@ -1,5 +1,5 @@
 /* Admin — Curriculum / Lab Management */
-import { fetchWithAuth, showToast } from './shared.js';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js';
 
 let allLabs = [];
 
@@ -8,6 +8,15 @@ export async function loadCurriculum() {
     const res = await fetchWithAuth('/api/v1/admin/curriculum');
     if (res.ok) {
         allLabs = await res.json();
+        const names = [...new Set(allLabs.map(lab => lab.category))];
+        for (const id of ['curriculum-filter-category', 'edit-lab-category']) {
+            const select = document.getElementById(id);
+            const prev = select.value;
+            const options = names.map(name => new Option(name, name));
+            if (id === 'curriculum-filter-category') options.unshift(new Option('All categories', 'ALL'));
+            select.replaceChildren(...options);
+            if (names.includes(prev)) select.value = prev;
+        }
         renderCurriculumLabs();
     }
 }
@@ -49,7 +58,7 @@ function renderCurriculumLabs() {
     }
 
     // Group labs by category
-    const categories = {};
+    const categories = Object.create(null);
     const catMeta = {
         'Web Security':      { icon: 'fa-globe',           color: '#3b82f6', glow: 'rgba(59, 130, 246, 0.3)' },
         'Infrastructure':    { icon: 'fa-network-wired',   color: '#10b981', glow: 'rgba(16, 185, 129, 0.3)' },
@@ -76,7 +85,7 @@ function renderCurriculumLabs() {
                     </div>
                     <div>
                         <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin: 0; display: flex; align-items: center; gap: 10px; font-family: var(--font-data);">
-                            ${catName}
+                            ${escapeHtml(catName)}
                         </h3>
                     </div>
                 </div>
@@ -98,7 +107,7 @@ function renderCurriculumLabs() {
                         <!-- Top Header info -->
                         <div style="display: flex; justify-content: space-between; align-items: center;">
                             <span style="font-size: 0.7rem; color: var(--primary); font-family: var(--font-data); font-weight: 700; letter-spacing: 0.5px; background: rgba(0, 229, 155, 0.08); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(0, 229, 155, 0.15);">
-                                ${lab.cwe || lab.id}
+                                ${escapeHtml(lab.cwe || lab.id)}
                             </span>
                             <div style="display: flex; gap: 8px; align-items: center;">
                                 <span class="badge" style="background: ${cvssBg}; border-color: ${cvssColor}40; color: ${cvssColor}; font-weight: 700;">
@@ -113,8 +122,8 @@ function renderCurriculumLabs() {
 
                         <!-- Content -->
                         <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
-                            <h4 style="font-size: 1rem; color: #fff; margin: 0; font-weight: 700; line-height: 1.3;">${lab.title}</h4>
-                            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${lab.description || 'No description specified for this lab training module.'}</p>
+                            <h4 style="font-size: 1rem; color: #fff; margin: 0; font-weight: 700; line-height: 1.3;">${escapeHtml(lab.title)}</h4>
+                            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(lab.description || lab.task)}</p>
                         </div>
 
                         <!-- CVSS Severity Meter -->
@@ -128,7 +137,7 @@ function renderCurriculumLabs() {
                             </div>
                         </div>
 
-                        <!-- Actions -->
+                        ${lab.is_live ? '<span>Live feed · Read only</span>' : `
                         <div style="display: flex; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);">
                             <button class="btn btn-sm ${lab.disabled ? 'btn-primary' : 'btn-secondary'}" style="flex: 1; font-size: 0.75rem; padding: 7px 12px;" onclick="toggleLabState('${lab.id}',${!!lab.disabled})">
                                 <i class="fas ${lab.disabled ? 'fa-play' : 'fa-pause'}"></i> ${lab.disabled ? 'ACTIVATE' : 'SUSPEND'}
@@ -139,7 +148,7 @@ function renderCurriculumLabs() {
                             <button class="btn btn-danger btn-sm" style="padding: 7px 12px; font-size: 0.75rem;" onclick="deleteLab('${lab.id}')" title="Delete Lab">
                                 <i class="fas fa-trash"></i>
                             </button>
-                        </div>
+                        </div>`}
                     </div>`;
                 }).join('')}
             </div>

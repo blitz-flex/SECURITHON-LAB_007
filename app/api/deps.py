@@ -2,28 +2,16 @@
 FastAPI Dependency Injection helpers.
 Uses CRUDUser repository for user look-ups — no raw db.query() here.
 """
-from typing import Generator
-
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, SecurityScopes
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.session import SessionLocal
+from app.db.session import get_db, utc_now
 from app.models.user import User
 
 reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login/access-token")
-
-
-# ── Database session ─────────────────────────────────────────────────────────
-
-def get_db() -> Generator:
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 # ── Current user ─────────────────────────────────────────────────────────────
@@ -56,6 +44,8 @@ def authenticate_token(
     db_user = user_crud.get_by_username(db, username=username)
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if payload.get("ver") != db_user.session_version:
+        raise HTTPException(status_code=401, detail="Session expired")
     if not db_user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
     return db_user, token_scopes
@@ -96,6 +86,9 @@ def get_current_user(
             )
 
     # ── Activity tracking via repository ─────────────────────────────────────
+    from datetime import timedelta
+    if db_user.last_active and utc_now() - db_user.last_active < timedelta(minutes=1):
+        return db_user
     client_ip = request.client.host if request.client else "127.0.0.1"
     user_agent = request.headers.get("user-agent", "")
     db_user = user_crud.touch(db, db_user=db_user, ip=client_ip, user_agent=user_agent)

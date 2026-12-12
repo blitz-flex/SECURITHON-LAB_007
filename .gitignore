@@ -13,8 +13,10 @@ env/
 # Databases & Logs
 *.log
 uvicorn.log
-data/*.db
-data/*.db-journal
+*.db
+*.db-*
+*.sqlite*
+backups/
 
 # IDEs & System
 .idea/

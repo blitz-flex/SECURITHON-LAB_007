@@ -62,3 +62,23 @@ def test_login_non_existent_user(client):
     response = client.post("/api/v1/auth/login/access-token", data=login_data)
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "Incorrect username or password" in response.json()["detail"]
+
+
+def test_logout_revokes_refresh_token_and_cookie(client, normal_user):
+    headers = normal_user["headers"]
+    response = client.post("/api/v1/auth/refresh", headers=headers)
+    assert response.status_code == 200
+    assert response.cookies["access_token"] == response.json()["access_token"]
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 200
+    assert "access_token" not in client.cookies
+    assert client.get("/api/v1/users/me", headers=headers).status_code == 401
+
+
+def test_login_never_reactivates_disabled_admin(client, admin_user, db):
+    user = admin_user["user"]
+    user.is_active = False
+    db.commit()
+    response = client.post("/api/v1/auth/login/access-token", data={
+        "username": user.username, "password": admin_user["password"],
+    })
+    assert response.status_code == 400 and not user.is_active

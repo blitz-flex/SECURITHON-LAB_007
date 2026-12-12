@@ -9,7 +9,7 @@
 
 #ai-assistant-container {
     position: relative;
-    display: none;
+    display: flex;
     justify-content: flex-end;
     align-items: center;
     margin: 0 0 0 auto;
@@ -17,12 +17,6 @@
     z-index: 40;
     font-family: var(--font-main, 'Space Grotesk', system-ui, sans-serif);
     pointer-events: none;
-}
-
-.instr-tabs #ai-assistant-container {
-    display: none;
-    margin-left: auto;
-    z-index: 40;
 }
 
 .lab-status-row #ai-assistant-container {
@@ -1315,7 +1309,7 @@
         flex-direction: column !important;
         width: 100% !important;
         height: 100% !important;
-        max-height: 100% !important;
+        max-height: min(100%, calc(100dvh - 134px)) !important;
         border-radius: 11px !important;
         border: 1px solid var(--mentor-border) !important;
         z-index: 12000 !important;

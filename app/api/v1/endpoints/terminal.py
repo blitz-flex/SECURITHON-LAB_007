@@ -1,23 +1,13 @@
-"""
-SECURATION LAB — Sandboxed Terminal WebSocket Router
-===================================================
-Establishes WebSocket connections to lab AttackBox containers or falls back
-to the host PTY (dev mode). Handles ASGI messages cleanly to avoid errors.
-"""
-import os
-import pty
-import termios
-import struct
-import fcntl
+"""Terminal streams require a live, owned container session."""
+from app.core.sandbox import sandbox_manager
+from fastapi import HTTPException
 import asyncio
 import json
-import signal
 import threading
 import select
 import logging
-import uuid
 import secrets
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, Depends
 from sqlalchemy.orm import Session
 from app.api import deps
@@ -32,7 +22,7 @@ _ws_tickets: dict[str, dict] = {}
 
 
 def _cleanup_expired_ws_tickets() -> None:
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     expired = [
         ticket
         for ticket, data in _ws_tickets.items()
@@ -48,11 +38,14 @@ def create_terminal_ws_ticket(
     current_user: User = Depends(deps.get_current_user),
 ) -> dict:
     """Issue a short-lived one-time ticket for terminal WebSocket auth."""
+    if not sandbox_manager.owns_lab(session_id, current_user.id):
+        raise HTTPException(404, "Lab not found")
     _cleanup_expired_ws_tickets()
     ticket = secrets.token_urlsafe(32)
-    expires_at = datetime.utcnow() + timedelta(seconds=WS_TICKET_TTL_SECONDS)
+    expires_at = datetime.now(UTC) + timedelta(seconds=WS_TICKET_TTL_SECONDS)
     _ws_tickets[ticket] = {
-        "username": current_user.username,
+        "user_id": current_user.id,
+        "version": current_user.session_version,
         "session_id": session_id,
         "expires_at": expires_at,
     }
@@ -62,16 +55,16 @@ def create_terminal_ws_ticket(
     }
 
 
-def _consume_ws_ticket(ticket: str, session_id: str) -> str | None:
+def _consume_ws_ticket(ticket: str, session_id: str) -> dict | None:
     _cleanup_expired_ws_tickets()
     data = _ws_tickets.pop(ticket, None)
     if not data:
         return None
-    if data["expires_at"] <= datetime.utcnow():
+    if data["expires_at"] <= datetime.now(UTC):
         return None
-    if data["session_id"] and data["session_id"] != session_id:
+    if data["session_id"] != session_id:
         return None
-    return data["username"]
+    return data
 
 
 def _extract_ws_ticket(websocket: WebSocket) -> tuple[str, str | None]:
@@ -139,37 +132,6 @@ class DockerTerminalSession:
 
         except Exception as e:
             logger.error(f"Failed to initialize terminal exec: {e}")
-            return False
-
-    def start(self) -> bool:
-        """Spawns a new temporary standalone container (legacy/fallback mode)."""
-        from app.core.sandbox import sandbox_manager
-
-        self.container = sandbox_manager.create_container(self.session_id)
-        if not self.container:
-            return False
-
-        try:
-            client = sandbox_manager._get_docker()
-            exec_id = client.api.exec_create(
-                self.container.id,
-                cmd=["/bin/bash"],
-                stdin=True,
-                stdout=True,
-                stderr=True,
-                tty=True,
-                environment={
-                    "TERM": "xterm-256color",
-                    "PS1": "",
-                    "SHELL": "/bin/bash",
-                }
-            )
-            self.exec_socket = client.api.exec_start(exec_id, socket=True, tty=True)._sock
-            self._running = True
-            logger.info(f"Docker standalone terminal started for {self.session_id[:8]}")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to start standalone Docker exec: {e}")
             return False
 
     def write(self, data: bytes):
@@ -243,99 +205,18 @@ class DockerTerminalSession:
             except Exception:
                 pass
 
-    def stop_and_remove(self):
-        """Stops streams and destroys container (legacy/standalone mode)."""
-        self.stop()
-        from app.core.sandbox import sandbox_manager
-        sandbox_manager.remove_container(self.session_id)
 
-
-# ─────────────────────────────────────────────────────────────
-# FALLBACK: HOST TERMINAL MANAGER (Dev Mode Only)
-# ─────────────────────────────────────────────────────────────
-class HostTerminalManager:
-    """Spawns bash shell locally on the host system when Docker is missing."""
-    
-    def __init__(self, websocket: WebSocket):
-        self.websocket = websocket
-        self.fd = None
-        self.child_pid = None
-        self.loop = asyncio.get_event_loop()
-
-    def spawn_terminal(self):
-        self.child_pid, self.fd = pty.fork()
-        if self.child_pid == 0:
-            os.environ["TERM"] = "xterm-256color"
-            os.environ["SHELL"] = "/bin/bash"
-            os.environ["PS1"] = r"\[\e[33m\][DEV]\[\e[32m\]\u@securation\[\e[m\]:\[\e[34m\]\w\[\e[m\]\$ "
-            os.execvp("/bin/bash", ["/bin/bash"])
-        else:
-            # Set to non-blocking I/O
-            fl = fcntl.fcntl(self.fd, fcntl.F_GETFL)
-            fcntl.fcntl(self.fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
-            self.loop.add_reader(self.fd, self.handle_pty_read)
-
-    def handle_pty_read(self):
-        try:
-            data = os.read(self.fd, 65536)
-            if data:
-                asyncio.create_task(self.websocket.send_bytes(data))
-        except (OSError, IOError):
-            self.cleanup()
-
-    def write_to_pty(self, data: bytes):
-        if self.fd:
-            try:
-                os.write(self.fd, data)
-            except (OSError, IOError):
-                self.cleanup()
-
-    def resize(self, rows: int, cols: int):
-        if self.fd:
-            winsize = struct.pack("HHHH", rows, cols, 0, 0)
-            fcntl.ioctl(self.fd, termios.TIOCSWINSZ, winsize)
-
-    def cleanup(self):
-        if self.fd:
-            try:
-                self.loop.remove_reader(self.fd)
-            except Exception:
-                pass
-            try:
-                os.close(self.fd)
-            except Exception:
-                pass
-            self.fd = None
-        if self.child_pid:
-            try:
-                os.kill(self.child_pid, signal.SIGTERM)
-                os.waitpid(self.child_pid, os.WNOHANG)
-            except Exception:
-                pass
-            self.child_pid = None
-
-
-# ─────────────────────────────────────────────────────────────
-# WEBSOCKET TERMINAL ENTRYPOINT
-# ─────────────────────────────────────────────────────────────
 @router.websocket("/ws")
 async def terminal_websocket(
     websocket: WebSocket,
     session_id: str = Query(default=""),
     db: Session = Depends(get_db),
 ):
-    # 1. Validate short-lived WebSocket ticket.
-    from app.core.config import settings
-    from app.crud import user as user_crud
-
     ticket, selected_protocol = _extract_ws_ticket(websocket)
-    username = _consume_ws_ticket(ticket, session_id) if ticket else None
-
-    db_user = None
-    if username:
-        db_user = user_crud.get_by_username(db, username=username)
-
-    if not db_user:
+    grant = _consume_ws_ticket(ticket, session_id) if ticket else None
+    user = db.get(User, grant["user_id"]) if grant else None
+    if (not user or not user.is_active or grant["version"] != user.session_version
+            or not sandbox_manager.owns_lab(session_id, user.id)):
         await websocket.accept()
         await websocket.send_text("\r\n\x1b[1;31m[ERROR] Connection unauthorized. Invalid or expired terminal ticket.\x1b[0m\r\n")
         await websocket.close(code=4003)
@@ -343,45 +224,13 @@ async def terminal_websocket(
 
     await websocket.accept(subprotocol=selected_protocol)
 
-    use_docker = False
-    docker_session = None
-    host_mgr = None
-
-    if session_id:
-        # Lab session mode
-        from app.core.sandbox import sandbox_manager
-        lab = sandbox_manager.get_lab(session_id)
-        
-        docker_session = DockerTerminalSession(websocket, session_id)
-        if docker_session.attach_to_lab():
-            use_docker = True
-        else:
-            logger.info("Docker attach failed. Falling back to host terminal session.")
-            host_mgr = HostTerminalManager(websocket)
-            host_mgr.spawn_terminal()
-    else:
-        # Dev/Standalone fallback mode
-        from app.core.sandbox import sandbox_manager
-        if sandbox_manager.is_available():
-            # In dev mode, we can create a temporary standalone container
-            temp_id = str(uuid.uuid4())
-            docker_session = DockerTerminalSession(websocket, temp_id)
-            if docker_session.start():
-                use_docker = True
-
-        if not use_docker:
-            if not db_user.is_superuser:
-                await websocket.send_text("\r\n\x1b[1;31m[ERROR] Host shell fallback disabled for non-admin users.\x1b[0m\r\n")
-                await websocket.close(code=4003)
-                return
-            logger.info("Docker not available. Falling back to host terminal session.")
-            host_mgr = HostTerminalManager(websocket)
-            host_mgr.spawn_terminal()
-
-    # Start reader task to stream container/PTY stdout/stderr to WebSocket
-    read_task = None
-    if use_docker:
-        read_task = asyncio.create_task(docker_session.read_loop())
+    owner_id = user.id
+    db.close()
+    docker_session = DockerTerminalSession(websocket, session_id)
+    if not await asyncio.to_thread(docker_session.attach_to_lab):
+        await websocket.close(code=1013, reason="Isolated terminal unavailable")
+        return
+    read_task = asyncio.create_task(docker_session.read_loop())
 
     try:
         while True:
@@ -392,6 +241,9 @@ async def terminal_websocket(
             if message.get("type") == "websocket.disconnect":
                 break
                 
+            if not sandbox_manager.owns_lab(session_id, owner_id):
+                await websocket.close(code=4003)
+                break
             raw = message.get("bytes") or (
                 message.get("text", "").encode() if message.get("text") else None
             )
@@ -405,10 +257,7 @@ async def terminal_websocket(
                 if mtype == "resize":
                     rows = ctrl.get("rows", 24)
                     cols = ctrl.get("cols", 80)
-                    if use_docker:
-                        docker_session.resize(rows, cols)
-                    else:
-                        host_mgr.resize(rows, cols)
+                    docker_session.resize(rows, cols)
                     continue
                 elif mtype == "heartbeat":
                     continue
@@ -418,24 +267,12 @@ async def terminal_websocket(
                 pass
 
             # Write input to PTY
-            if use_docker:
-                docker_session.write(raw)
-            else:
-                host_mgr.write_to_pty(raw)
+            docker_session.write(raw)
 
     except WebSocketDisconnect:
         pass
     except Exception as e:
         logger.error(f"Unhandled terminal websocket error: {e}")
     finally:
-        # Graceful cleanup
-        if read_task:
-            read_task.cancel()
-        if use_docker and docker_session:
-            if session_id:
-                docker_session.stop()
-            else:
-                docker_session.stop_and_remove()
-        elif host_mgr:
-            host_mgr.cleanup()
-        logger.info(f"Terminal connection closed for session: {session_id[:8] if session_id else 'standalone'}")
+        read_task.cancel()
+        docker_session.stop()

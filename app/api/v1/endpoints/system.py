@@ -243,8 +243,9 @@ def execute_shell_command(
 
     # ── activeips ─────────────────────────────────────────────────────
     elif cmd == "activeips":
-        from datetime import datetime as _dt, timedelta
-        cutoff = _dt.utcnow() - timedelta(hours=24)
+        from datetime import timedelta
+        from app.db.session import utc_now
+        cutoff = utc_now() - timedelta(hours=24)
         active = db.query(User).filter(
             User.last_active >= cutoff,
             User.last_ip != None

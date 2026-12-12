@@ -2,7 +2,8 @@
 Authentication Router
 Uses CRUDUser repository — no direct db.query() calls here.
 """
-from datetime import timedelta
+from app.core.email import issue_code, consume_code
+from app.core.sandbox import sandbox_manager
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Response
@@ -21,6 +22,8 @@ router = APIRouter()
 @router.post("/register", response_model=schemas.user.User)
 def register(user_in: schemas.user.UserCreate, db: Session = Depends(get_db)) -> Any:
     """Register a new user account."""
+    if user_in.username.casefold() == "admin":
+        raise HTTPException(400, "Username unavailable")
     existing = crud.user.get_by_username_or_email(
         db, username=user_in.username, email=user_in.email
     )
@@ -45,75 +48,40 @@ def login_access_token(
     if not db_user or not security.verify_password(form_data.password, db_user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
-    # Auto-activate admin / superuser accounts if they were deactivated
     if not db_user.is_active:
-        if db_user.username == "admin" or db_user.is_superuser:
-            crud.user.activate(db, db_user=db_user)
-        else:
-            raise HTTPException(status_code=400, detail="Inactive user")
+        raise HTTPException(400, "Inactive user")
 
-    # -- TOTP MFA Logic --------------------------------
     if db_user.is_mfa_enabled:
-        from app.core.email import send_email_otp
-
-        if not x_mfa_code:
-            current_code = (
-                security.get_current_totp_code(db_user.mfa_secret)
-                if db_user.mfa_secret
-                else "000000"
-            )
-            send_email_otp(db_user.email, current_code)
-            raise HTTPException(
-                status_code=400, detail="MFA_REQUIRED"
-            )
-
-        if not db_user.mfa_secret or not security.verify_totp(db_user.mfa_secret, x_mfa_code):
-            current_code = (
-                security.get_current_totp_code(db_user.mfa_secret)
-                if db_user.mfa_secret
-                else "000000"
-            )
-            send_email_otp(db_user.email, current_code)
-            raise HTTPException(
-                status_code=400, detail="INVALID_MFA_CODE"
-            )
+        if not x_mfa_code or not consume_code(db, db_user, "login", x_mfa_code):
+            if not issue_code(db, db_user, "login"):
+                raise HTTPException(503, "Email verification is unavailable")
+            raise HTTPException(400, "INVALID_MFA_CODE" if x_mfa_code else "MFA_REQUIRED")
+        db.commit()
+    return _session_response(response, db_user)
 
 
-    # -- Token Generation -----------------------------------------------------
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = security.create_access_token(
-        db_user.username, expires_delta=access_token_expires
-    )
-    cookie_secure = settings.COOKIE_SECURE
-    response.set_cookie(
-        "access_token",
-        access_token,
-        httponly=True,
-        samesite="lax",
-        secure=cookie_secure,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-    )
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-    }
+def _session_response(response: Response, user) -> dict:
+    token = security.create_access_token(user.username, version=user.session_version)
+    response.set_cookie("access_token", token, httponly=True, samesite="lax",
+                        secure=settings.COOKIE_SECURE, max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+    return {"access_token": token, "token_type": "bearer"}
 
 
 @router.post("/refresh", response_model=schemas.token.Token)
-def refresh_access_token(
-    current_user=Depends(deps.get_current_user),
-) -> Any:
-    """Issue a fresh access token for an already authenticated active session."""
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    return {
-        "access_token": security.create_access_token(
-            current_user.username, expires_delta=access_token_expires
-        ),
-        "token_type": "bearer",
-    }
+def refresh_access_token(response: Response, current_user=Depends(deps.get_current_user)):
+    return _session_response(response, current_user)
 
 
-# ── Password Reset Endpoints ──────────────────────────────────────────────────
+@router.post("/logout")
+def logout(response: Response, db: Session = Depends(deps.get_db),
+           current_user=Depends(deps.get_current_user)):
+    current_user.session_version += 1
+    current_user.last_active = None
+    db.commit()
+    sandbox_manager.remove_user_labs(current_user.id)
+    response.delete_cookie("access_token")
+    return {"status": "signed_out"}
+
 
 @router.post("/password-reset/request", response_model=dict)
 def request_password_reset(
@@ -122,7 +90,6 @@ def request_password_reset(
     account_in: dict,
 ) -> Any:
     """Send OTP code for password reset to user's registered Email."""
-    from app.core.email import send_email_otp
 
     account = (account_in.get("account") or "").strip()
     if not account:
@@ -132,15 +99,9 @@ def request_password_reset(
     if not db_user:
         db_user = crud.user.get_by_email(db, email=account)
 
-    if not db_user:
-        # Prevent account enumeration: return success message even if not found
-        return {"status": "otp_sent", "message": "If an account exists, OTP was sent."}
-
-    crud.user.ensure_mfa_secret(db, db_user=db_user)
-    otp_code = security.get_current_totp_code(db_user.mfa_secret)
-    send_email_otp(db_user.email, otp_code)
-
-    return {"status": "otp_sent", "message": "Verification code sent to your Email."}
+    if db_user and db_user.is_active:
+        issue_code(db, db_user, "reset")
+    return {"status": "otp_requested", "message": "If available, a verification code will arrive by email."}
 
 
 @router.post("/password-reset/confirm", response_model=dict)
@@ -164,17 +125,16 @@ def confirm_password_reset(
     if not db_user:
         db_user = crud.user.get_by_email(db, email=account)
 
-    if not db_user or not db_user.mfa_secret:
-        raise HTTPException(status_code=400, detail="INVALID_OTP_CODE")
+    if not db_user or not db_user.is_active or not consume_code(db, db_user, "reset", otp_code):
+        raise HTTPException(400, "INVALID_OTP_CODE")
 
-    if not security.verify_totp(db_user.mfa_secret, otp_code):
-        raise HTTPException(status_code=400, detail="INVALID_OTP_CODE")
-
+    db_user.session_version += 1
     # Update password
     hashed_password = security.get_password_hash(new_password)
     db_user.hashed_password = hashed_password
     db.add(db_user)
     db.commit()
+    sandbox_manager.remove_user_labs(db_user.id)
 
     return {"status": "success", "message": "Password reset successfully. You can now login."}
 

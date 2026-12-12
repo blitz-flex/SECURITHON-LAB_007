@@ -1,7 +1,6 @@
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
-from datetime import datetime
-from app.db.session import Base
+from app.db.session import Base, utc_now
 
 class User(Base):
     __tablename__ = "users"
@@ -13,6 +12,7 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean(), default=True)
     is_superuser = Column(Boolean(), default=False)
+    session_version = Column(Integer, nullable=False, default=0)
     points = Column(Integer, default=0)
     solved_labs = Column(Text, nullable=True)  # JSON array of challenge ids
     leaderboard_efficiency_total = Column(Integer, default=0)
@@ -26,10 +26,10 @@ class User(Base):
     phone_number = Column(String, nullable=True)   # Optional phone number
     sms_otp = Column(String, nullable=True)         # Current OTP code (reused for Email OTP)
     otp_expires_at = Column(DateTime, nullable=True) # OTP expiry
-    last_active = Column(DateTime, default=datetime.utcnow)
+    last_active = Column(DateTime, default=utc_now)
     last_ip = Column(String, nullable=True)
     user_agent = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
     notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")
@@ -44,10 +44,10 @@ class AIMentorQuota(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     challenge_id = Column(String, nullable=False, index=True)
     used_count = Column(Integer, nullable=False, default=0)
-    window_started_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    window_started_at = Column(DateTime, nullable=False, default=utc_now)
     chat_history = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
     user = relationship("User", back_populates="ai_mentor_quotas")
 
@@ -66,7 +66,7 @@ class ChallengeAttempt(Base):
     time_to_solve_seconds = Column(Integer, nullable=True)            # Wall-clock seconds first-open → pass
     attempts_count = Column(Integer, nullable=False, default=0)        # Total validation retries (incl. failures)
     # ────────────────────────────────────────────────────────────────────────────
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
     user = relationship("User", back_populates="challenge_attempts")

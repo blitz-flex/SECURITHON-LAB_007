@@ -23,8 +23,7 @@
     <div class="topbar-right">
         <script>
             (function () {
-                const isAdmin = localStorage.getItem('is_admin') === 'true'
-                    || localStorage.getItem('username') === 'admin';
+                const isAdmin = localStorage.getItem('is_admin') === 'true';
                 if (isAdmin) document.documentElement.classList.add('is-admin-mode');
             })();
         </script>
@@ -37,8 +36,7 @@
                     const name = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
                     const points = parseInt(localStorage.getItem('user_xp') || '0', 10);
                     const lvl = Math.floor(points / 1000) + 1;
-                    const isAdmin = localStorage.getItem('is_admin') === 'true'
-                        || localStorage.getItem('username') === 'admin';
+                    const isAdmin = localStorage.getItem('is_admin') === 'true';
                     const rankMap = {1:'Recruit', 2:'Rookie', 3:'Scout', 4:'Analyst', 5:'Specialist', 6:'Expert', 7:'Senior', 8:'Principal', 9:'Elite', 10:'Master'};
                     const rank = (rankMap[Math.min(lvl, 10)] || 'Recruit').toUpperCase();
 
@@ -78,17 +76,8 @@
     <script>
         function navigateToActiveArena() {
             const username = localStorage.getItem('username') || 'guest';
-            const activeChallenge = localStorage.getItem(`lab_challenge_id_${username}`);
-            const track = localStorage.getItem(`selected_track_${username}`);
-            if (activeChallenge) {
-                if (track === 'appsec') {
-                    window.location.href = '/appsec';
-                } else {
-                    window.location.href = '/arena';
-                }
-            } else {
-                window.location.href = '/arena';
-            }
+            const track = localStorage.getItem('selected_track_' + username);
+            window.location.href = track === 'appsec' ? '/appsec' : '/arena';
         }
     </script>
     <a href="/leaderboard" class="mobile-tab {% if active_page == 'leaderboard' %}active{% endif %}">

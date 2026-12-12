@@ -1,13 +1,15 @@
-"""
-Email OTP Service
-Uses centralized settings from app.core.config — no manual .env parsing here.
-"""
+"""Single-use, purpose-bound email verification codes."""
+import hmac
 import secrets
 import smtplib
-from email.mime.text import MIMEText
+import ssl
+from datetime import timedelta
 from email.header import Header
+from email.mime.text import MIMEText
 
 from app.core.config import settings
+from app.db.session import utc_now
+from app.models.user import User
 
 
 def generate_otp(length: int = 6) -> str:
@@ -16,18 +18,8 @@ def generate_otp(length: int = 6) -> str:
 
 
 def send_email_otp(email_address: str, otp: str) -> bool:
-    """
-    Send OTP code via SMTP.
-    Falls back to console logging (sandbox mode) if SMTP credentials are not configured.
-    """
-    # Sandbox mode: credentials not configured
     if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
-        print(
-            f"[EMAIL OTP - SANDBOX] To: {email_address} "
-            f"| Code: {otp} "
-            f"| Subject: Securithon Lab Verification Code"
-        )
-        return True
+        return False
 
     try:
         subject = "Securithon Lab Verification Code"
@@ -38,18 +30,43 @@ def send_email_otp(email_address: str, otp: str) -> bool:
         message["From"]    = Header(f"{settings.SMTP_SENDER_NAME} <{settings.SMTP_USER}>", "utf-8")
         message["To"]      = Header(email_address, "utf-8")
 
+        context = ssl.create_default_context()
         if settings.SMTP_PORT == 465:
-            server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10)
+            server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10, context=context)
         else:
             server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10)
-            server.starttls()
+            server.starttls(context=context)
 
         server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
         server.sendmail(settings.SMTP_USER, [email_address], message.as_string())
         server.quit()
-        print(f"[EMAIL OTP - SENT] Real email sent to {email_address}")
         return True
-
-    except Exception as e:
-        print(f"[EMAIL OTP - ERROR] Failed to send real email: {e}")
+    except (OSError, smtplib.SMTPException):
         return False
+
+
+def _digest(user, purpose, code):
+    value = f"{user.id}:{user.email}:{purpose}:{code}"
+    return hmac.digest(settings.SECRET_KEY.encode(), value.encode(), "sha256").hex()
+
+
+def issue_code(db, user, purpose: str) -> bool:
+    code = generate_otp()
+    if not send_email_otp(user.email, code):
+        return False
+    user.sms_otp = _digest(user, purpose, code)
+    user.otp_expires_at = utc_now() + timedelta(minutes=5)
+    db.commit()
+    return True
+
+
+def consume_code(db, user, purpose: str, code: str) -> bool:
+    """Only one transaction may consume the current email challenge."""
+    if not user.sms_otp or not user.otp_expires_at or user.otp_expires_at <= utc_now():
+        return False
+    digest = user.sms_otp
+    if not hmac.compare_digest(digest, _digest(user, purpose, code.strip())):
+        return False
+    return db.query(User).filter(User.id == user.id, User.sms_otp == digest).update(
+        {User.sms_otp: None, User.otp_expires_at: None}, synchronize_session=False
+    ) == 1

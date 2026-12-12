@@ -3085,7 +3085,139 @@
     border-radius: 4px !important;
 }
 
+.arena-source {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    padding: 1rem;
+    background: #0d1117;
+    color: #e6edf3;
+    font: 14px/1.6 monospace;
+    border: 0;
+    tab-size: 4;
+}
+
+#terminalContainer:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.patch-console {
+    --signal: #ffbf61;
+    font: 14px/1.6 var(--font-mono, monospace);
+    overflow-wrap: anywhere;
+    color: #bcc9d8;
+    padding: 8px 0;
+    overflow: auto;
+}
+
+.patch-console:has([data-result="pass"]) { --signal: #56d894; }
+.patch-console:has([data-result="fail"], [data-result="error"]) { --signal: #ff938a; }
+.patch-console:has([data-result="checking"]) { --signal: #65b6ff; }
+
+.patch-console:has(+ [hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    flex: 1;
+    margin: -14px;
+    padding: 20px;
+    background:
+        radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--signal) 9%, transparent), transparent 66%),
+        radial-gradient(#ffffff10 1px, transparent 1px) center / 18px 18px;
+}
+
+.patch-chip {
+    flex: none;
+    width: min(100%, 320px);
+    margin: auto 0 16px;
+    color: var(--signal);
+}
+
+.chip-symbol { filter: drop-shadow(0 0 6px currentColor); }
+.chip-signals, .chip-check, .chip-alert,
+.patch-console:has([data-result="pass"], [data-result="fail"], [data-result="error"]) .chip-prompt {
+    display: none;
+}
+.patch-console:has([data-result="pass"]) .chip-check,
+.patch-console:has([data-result="fail"], [data-result="error"]) .chip-alert { display: inline; }
+
+#verificationStatus::before {
+    content: "Ready to verify";
+    display: block;
+    color: var(--signal);
+    font: 600 19px/1.4 var(--font-mono, monospace);
+    margin-bottom: 8px;
+}
+
+#verificationStatus[data-result="checking"]::before { content: "Verifying…"; }
+#verificationStatus[data-result="pass"]::before { content: "Patch accepted"; }
+#verificationStatus[data-result="fail"]::before { content: "Review your patch"; }
+#verificationStatus[data-result="error"]::before { content: "Check unavailable"; }
+
+#consoleFile {
+    max-width: 100%;
+    font: inherit;
+    font-size: 13px;
+    color: #e6edf3;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 7px;
+    margin: 22px 0 auto;
+    padding: 8px 14px;
+    cursor: pointer;
+}
+
+#consoleFile::before { content: ">_ "; color: var(--signal); }
+#consoleFile:hover, #consoleFile:focus-visible { border-color: var(--signal); }
+
+.patch-console:has(+ :not([hidden])) :is(.patch-chip, #consoleFile),
+.patch-console:has(+ :not([hidden])) #verificationStatus::before { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .patch-console:has(+ [hidden]) .chip-signals {
+        animation: chip-flow var(--timing);
+        display: inline;
+        opacity: 0;
+        stroke-dasharray: 16 130;
+        filter: drop-shadow(0 0 3px currentColor);
+    }
+
+    /* Incoming pulse, layer handoff and return pulse share one clock. */
+    .patch-console:has([data-result=""]) { --cycle: 7s; }
+    .patch-console:has([data-result="checking"]) { --cycle: 3.6s; }
+    .patch-console:has([data-result=""], [data-result="checking"]) .patch-chip {
+        --repeat: infinite;
+    }
+    .patch-chip { --timing: var(--cycle, 3.2s) linear var(--repeat, 1); }
+    .patch-console:has(+ [hidden]) .chip-middle { animation: chip-transfer var(--timing); }
+    .patch-console:has(+ [hidden]) .chip-top { animation: chip-response var(--timing); }
+    .patch-console:has(+ [hidden]) :is(.chip-check, .chip-alert) { animation: chip-draw 1.2s ease-out; }
+
+    @keyframes chip-flow {
+        0%   { stroke-dashoffset: -105; opacity: 0; }
+        8%, 25%, 60%, 80% { opacity: 1; }
+        34%, 51% { stroke-dashoffset: 18; opacity: 0; }
+        91%, 100% { stroke-dashoffset: -105; opacity: 0; }
+    }
+    @keyframes chip-transfer {
+        0%, 24%, 63%, 100% { transform: translateY(0); opacity: .7; }
+        35%, 49% { transform: translateY(-3px); opacity: 1; }
+    }
+    @keyframes chip-response {
+        0%, 29%, 68%, 100% { transform: translateY(0); }
+        39%, 49% { transform: translateY(-8px); }
+        58% { transform: translateY(-2px); }
+    }
+    @keyframes chip-draw { from { stroke-dasharray: 0 60; } to { stroke-dasharray: 60 60; } }
+}
+
 #terminalWrapper {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-height: 0;
     width: 100%;
@@ -3107,126 +3239,6 @@
     border-radius: 10px;
     overflow: hidden;
     z-index: 1;
-}
-
-/* ════════════════════════════════════════════════════
-   TERMINAL BOOT SCREEN — SandyWP-style cinematic
-════════════════════════════════════════════════════ */
-
-.terminal-boot {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    border-radius: 0 0 12px 12px;
-    background: #020508;
-    font-family: var(--font-mono);
-    color: rgba(0, 229, 122, 0.85);
-    overflow: hidden;
-    padding: 16px;
-}
-
-/* Subtle scanline overlay */
-.terminal-boot::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(
-        180deg,
-        rgba(0, 229, 122, 0.012) 0,
-        rgba(0, 229, 122, 0.012) 1px,
-        transparent 1px,
-        transparent 4px
-    );
-    pointer-events: none;
-    opacity: 0.4;
-}
-
-.tboot-shell-viewport {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-}
-
-.tboot-top-banner {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border-bottom: 1px solid rgba(0, 229, 122, 0.15);
-    padding-bottom: 8px;
-    margin-bottom: 12px;
-    flex-shrink: 0;
-}
-
-.tboot-pulse-active {
-    width: 6px;
-    height: 6px;
-    background: #00e57a;
-    border-radius: 50%;
-    box-shadow: 0 0 8px #00e57a;
-    animation: tboot-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes tboot-pulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 1; }
-}
-
-.tboot-banner-title {
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: #00e57a;
-}
-
-.tboot-logs-wrapper {
-    flex: 1;
-    overflow-y: auto;
-    font-size: 0.72rem;
-    line-height: 1.5;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-height: 0;
-    font-family: var(--font-mono);
-}
-
-.tboot-log-item {
-    display: flex;
-    gap: 8px;
-    animation: tboot-fade-in-slide 0.15s ease-out forwards;
-}
-
-@keyframes tboot-fade-in-slide {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.tboot-log-time {
-    color: rgba(0, 229, 122, 0.4);
-    flex-shrink: 0;
-    user-select: none;
-}
-
-.tboot-log-text {
-    color: rgba(230, 237, 243, 0.85);
-}
-
-.tboot-log-text.ok {
-    color: #00e57a;
-}
-
-.tboot-log-text.warn {
-    color: #ffb700;
-}
-
-.tboot-log-text.info {
-    color: #00bfff;
 }
 
 /* CRT Scanlines and Glow Overlay */
@@ -4998,6 +5010,10 @@
         flex-direction: column !important;
         height: 100% !important;
     }
+    #arenaLayout.mobile-show-terminal {
+        min-height: 0;
+        height: calc(100dvh - 174px) !important;
+    }
     #arenaLayout.mobile-show-terminal > section#consolePanel {
         display: flex !important;
         flex-direction: column !important;
@@ -5717,7 +5733,10 @@
         padding: 4px;
     }
     .instr-tab {
-        padding: 8px 12px;
+        padding: 6px;
+        white-space: normal;
+        justify-content: center;
+        letter-spacing: normal;
         font-size: 0.72rem;
         min-height: 44px;
     }
@@ -5935,3 +5954,5 @@
         padding: 16px 14px !important;
     }
 }
+
+.arena-curriculum-modal [hidden] { display: none !important; }

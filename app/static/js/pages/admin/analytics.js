@@ -1,6 +1,7 @@
-import { fetchWithAuth, showToast } from './shared.js';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js';
 
 let activityChart = null;
+const samples = [];
 let localNodes = [];
 let telemetryIntervals = {};
 
@@ -9,10 +10,10 @@ export async function loadAnalytics() {
     if (!res.ok) return;
     const data = await res.json();
     _updateTopStats(data.stats);
-    _renderActivityChart(data.trends);
+    _renderActivityChart(data.sample);
     const el = document.getElementById('stat-threat');
     if (el) {
-        el.innerText = data.stats.threat_level || 'LOW';
+        el.innerText = 'N/A';
         el.className = `value ${data.stats.threat_level === 'HIGH' ? 'text-danger' : 'text-success'}`;
     }
 }
@@ -33,7 +34,7 @@ export async function loadIntelligence() {
         if (solvedEl) solvedEl.textContent = data.summary.total_solved || 0;
         if (opsEl) opsEl.textContent       = data.summary.active_operatives || 0;
         if (threatEl) {
-            threatEl.textContent = data.summary.threat_level || 'NORMAL';
+            threatEl.textContent = data.friction.length;
             threatEl.style.color = data.summary.threat_level === 'ELEVATED' ? '#ef4444' : '#10b981';
         }
     }
@@ -55,10 +56,10 @@ export async function loadIntelligence() {
                     <div class="ae-icon"><i class="fas ${icon}"></i></div>
                     <div class="ae-main">
                         <div class="ae-who">
-                            Operative <span style="color:#60a5fa;">${ev.user}</span>
-                            &nbsp;·&nbsp; <span style="color:#6ee7b7;font-family:var(--font-data);">${ev.challenge_id}</span>
+                            Operative <span style="color:#60a5fa;">${escapeHtml(ev.user)}</span>
+                            &nbsp;·&nbsp; <span style="color:#6ee7b7;font-family:var(--font-data);">${escapeHtml(ev.challenge_id)}</span>
                         </div>
-                        <div class="ae-meta">${ev.id} &bull; IP: ${ev.ip} &bull; ${ev.date}</div>
+                        <div class="ae-meta">${ev.id} &bull; ${ev.date}</div>
                     </div>
                     <span class="ae-badge">${ev.status}</span>
                 </div>`;
@@ -80,13 +81,13 @@ export async function loadIntelligence() {
                 return `
                 <div class="vuln-card" style="--vc:${color};">
                     <div class="vuln-card-top">
-                        <span class="vuln-id">${v.id}</span>
+                        <span class="vuln-id">${escapeHtml(v.id)}</span>
                         <div class="vuln-badges">
                             <span class="vuln-badge" style="background:${bgColor};color:${color};border-color:${bdColor};">CVSS&nbsp;${v.cvss}</span>
-                            <span class="vuln-badge" style="background:rgba(59,130,246,0.12);color:#60a5fa;border-color:rgba(59,130,246,0.3);">${v.category}</span>
+                            <span class="vuln-badge" style="background:rgba(59,130,246,0.12);color:#60a5fa;border-color:rgba(59,130,246,0.3);">${escapeHtml(v.category)}</span>
                         </div>
                     </div>
-                    <div class="vuln-title">${v.title}</div>
+                    <div class="vuln-title">${escapeHtml(v.title)}</div>
                     <div class="vuln-footer">
                         <span>STATUS: <strong style="color:#10b981;">${v.status}</strong></span>
                         <span>RISK: <strong style="color:${color};">${v.severity}</strong></span>
@@ -114,7 +115,7 @@ export async function loadIntelligence() {
                 <div style="background: rgba(12,16,26,0.6); border: 1px solid rgba(255,255,255,0.06); border-left: 3px solid ${color}; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; transition: transform 0.2s, background 0.2s;" onmouseenter="this.style.background='rgba(18,24,38,0.85)'" onmouseleave="this.style.background='rgba(12,16,26,0.6)'">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
                         <div style="font-weight:700; color:#fff; font-size:0.82rem; display:flex; align-items:center; gap:8px;">
-                            ${f.title}
+                            ${escapeHtml(f.title)}
                         </div>
                         <span class="badge" style="background:${bg}; color:${color}; border:1px solid ${color}40; font-size:0.6rem; font-family:var(--font-data); font-weight:700;">
                             FRICTION: ${f.friction_score}% &bull; ${f.friction_level}
@@ -126,74 +127,28 @@ export async function loadIntelligence() {
                     </div>
 
                     <div style="display:flex; justify-content:space-between; font-size:0.64rem; color:#9ca3af; font-family:var(--font-data); margin-bottom: 8px;">
-                        <span>Category: <strong style="color:#e2e8f0;">${f.category}</strong></span>
+                        <span>Category: <strong style="color:#e2e8f0;">${escapeHtml(f.category)}</strong></span>
                         <span>Attempts: <strong style="color:#f59e0b;">${f.attempts}</strong></span>
                         <span>Solves: <strong style="color:#10b981;">${f.solves}</strong></span>
-                        <span>Avg Time: <strong style="color:#60a5fa;">~${f.avg_time_mins}m</strong></span>
+                        <span>Avg Time: <strong style="color:#60a5fa;">${f.avg_time_mins == null ? '—' : f.avg_time_mins + 'm'}</strong></span>
                     </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; background:rgba(0,0,0,0.3); padding:6px 10px; border-radius:6px; border:1px dashed rgba(255,255,255,0.08);">
-                        <div style="font-size:0.65rem; color:#cbd5e1; flex:1;">
-                            <i class="fas fa-exclamation-triangle" style="color:${color}; margin-right:4px;"></i>
-                            <strong>Bottleneck Cause:</strong> ${f.common_bottleneck}
-                        </div>
-                        <button class="btn btn-sm btn-secondary" onclick="window.interveneOnChallenge?.('${f.challenge_id}', '${f.title}')" style="font-size:0.6rem; padding:3px 8px; border-radius:5px; white-space:nowrap; background:rgba(0,229,155,0.12); color:#00e59b; border:1px solid rgba(0,229,155,0.3);">
-                            <i class="fas fa-user-shield"></i> Intervene
-                        </button>
-                    </div>
                 </div>`;
             }).join('');
         }
 
         const filterSelect = document.getElementById('frictionCategoryFilter');
+        if (filterSelect) {
+            const categories = new Set(data.friction.map(f => f.category));
+            filterSelect.replaceChildren(new Option('All categories', 'ALL'), ...Array.from(categories, c => new Option(c, c)));
+            if (categories.has(catFilter)) filterSelect.value = catFilter;
+        }
         if (filterSelect && !filterSelect.dataset.listenerAttached) {
             filterSelect.dataset.listenerAttached = 'true';
             filterSelect.addEventListener('change', () => loadIntelligence());
         }
     }
 
-    // 5. Render Live Session Replay & Command Inspector
-    const replaySelector = document.getElementById('sessionReplaySelector');
-    if (replaySelector && Array.isArray(data.replays)) {
-        const selectedVal = replaySelector.value;
-        replaySelector.innerHTML = data.replays.map(r => `
-            <option value="${r.session_id}">${r.student_username} (${r.full_name}) — Lab: ${r.challenge_title}</option>
-        `).join('');
-
-        if (selectedVal && data.replays.some(r => r.session_id === selectedVal)) {
-            replaySelector.value = selectedVal;
-        }
-
-        const renderActiveReplay = () => {
-            const sid = replaySelector.value;
-            const session = data.replays.find(r => r.session_id === sid) || data.replays[0];
-            if (!session) return;
-
-            document.getElementById('replayStudentName').textContent = session.student_username;
-            document.getElementById('replayLabTitle').textContent = session.challenge_title;
-            document.getElementById('replayAttemptCount').textContent = session.attempts_count;
-
-            const termBox = document.getElementById('replayTerminalBox');
-            if (termBox && session.command_stream) {
-                termBox.innerHTML = session.command_stream.map(step => {
-                    if (step.type === 'input') {
-                        return `<div style="color:#00e59b; margin-bottom: 4px;"><span style="color:#60a5fa;">[${step.time}]</span> <span style="color:#f59e0b;">student@attackbox:~$</span> ${escapeHtml(step.cmd)}</div>`;
-                    } else if (step.type === 'success') {
-                        return `<div style="color:#10b981; font-weight:700; background:rgba(16,185,129,0.1); padding:4px 8px; border-radius:4px; margin-bottom: 6px;"><i class="fas fa-check-circle"></i> [${step.time}] ${escapeHtml(step.cmd)}</div>`;
-                    } else {
-                        return `<div style="color:#94a3b8; margin-bottom: 4px; padding-left: 12px; border-left: 2px solid rgba(255,255,255,0.1);"><span style="color:#64748b;">[${step.time}]</span> ${escapeHtml(step.cmd)}</div>`;
-                    }
-                }).join('');
-                termBox.scrollTop = termBox.scrollHeight;
-            }
-        };
-
-        renderActiveReplay();
-        if (!replaySelector.dataset.listenerAttached) {
-            replaySelector.dataset.listenerAttached = 'true';
-            replaySelector.addEventListener('change', renderActiveReplay);
-        }
-    }
 }
 
 export async function loadAiMentorAnalytics() {
@@ -219,7 +174,7 @@ export async function loadAiMentorAnalytics() {
     window._aiQueryData = queries;
 
     // Fingerprint check to avoid unnecessary re-rendering
-    const queryFingerprint = JSON.stringify(queries.map(q => `${q.id}-${q.student}-${q.prompt}-${q.used_count}-${(q.chat_history||[]).length}`));
+    const queryFingerprint = JSON.stringify(queries.map(q => `${q.id}-${escapeHtml(q.student)}-${q.prompt}-${q.used_count}-${(q.chat_history||[]).length}`));
     const isFirstLoad = !window._aiQueryFingerprint;
 
     // 2. Seamless Table Update
@@ -262,12 +217,12 @@ export async function loadAiMentorAnalytics() {
                         <td>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <div style="width:32px; height:32px; border-radius:9px; background:linear-gradient(135deg, hsl(${hue},60%,25%), hsl(${hue + 40},50%,20%)); border:1px solid hsl(${hue},50%,35%); display:flex; align-items:center; justify-content:center; font-size:0.62rem; font-weight:800; color:hsl(${hue},70%,75%); font-family:var(--font-data); flex-shrink:0; letter-spacing:0.5px;">${initials}</div>
-                                <span style="font-weight:700; color:#f1f5f9; font-size:0.78rem; font-family:var(--font-ui);">${q.student}</span>
+                                <span style="font-weight:700; color:#f1f5f9; font-size:0.78rem; font-family:var(--font-ui);">${escapeHtml(q.student)}</span>
                             </div>
                         </td>
                         <td>
                             <span class="q-category-tag" style="background:${cs.bg}; color:${cs.color}; border:1px solid ${cs.border}; display:inline-flex; align-items:center; gap:5px;">
-                                <i class="fas ${cs.icon}" style="font-size:0.52rem; opacity:0.85;"></i>${q.category}
+                                <i class="fas ${cs.icon}" style="font-size:0.52rem; opacity:0.85;"></i>${escapeHtml(q.category)}
                             </span>
                         </td>
                         <td>
@@ -329,7 +284,7 @@ export async function loadAiMentorAnalytics() {
                     </div>
                     <div style="flex:1; min-width:0;">
                         <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px;">
-                            <span style="font-size:0.72rem; font-weight:700; color:#e2e8f0; font-family:var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.name}</span>
+                            <span style="font-size:0.72rem; font-weight:700; color:#e2e8f0; font-family:var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(t.name)}</span>
                             <span class="ai-topic-pct" style="font-size:0.78rem; font-weight:800; color:${m.color}; font-family:var(--font-data); flex-shrink:0; margin-left:10px;">${t.percent}%</span>
                         </div>
                         <div style="height:5px; background:rgba(255,255,255,0.04); border-radius:3px; overflow:hidden; position:relative;">
@@ -376,11 +331,6 @@ window.clearReplayTerminal = function() {
 window.interveneOnChallenge = function(cid, title) {
     alert(`AUTOMATED INTERVENTION: Triggering automated guidance & unlock protocol for lab '${title}' (${cid}).`);
 };
-
-function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 // Open AI conversation detail modal
 window.openAiConversation = function(index, isSilentUpdate = false) {
@@ -460,10 +410,10 @@ export async function loadInfrastructure() {
 function _updateTopStats(stats) {
     const map = {
         'stat-total-users': stats.total_users, 'stat-active-labs': stats.active_labs,
-        'stat-uptime': stats.uptime, 'stat-health': stats.system_health + '%',
+        'stat-uptime': stats.uptime, 'stat-health': 'N/A',
         'stat-sec-score': stats.security_score ? stats.security_score + '%' : 'N/A',
         'stat-net-in': stats.network_in || '0 MB/s', 'stat-net-out': (stats.network_out || '0 MB/s') + ' OUT',
-        'stat-storage': stats.storage_used || '0%', 'stat-failed-logins': stats.failed_logins || 0,
+        'stat-storage': stats.storage_used || '0%', 'stat-failed-logins': stats.failed_logins ?? 'N/A',
         'stat-active-ops': stats.active_ops || 0,
     };
     for (const [id, val] of Object.entries(map)) {
@@ -472,14 +422,20 @@ function _updateTopStats(stats) {
     }
 }
 
-function _renderActivityChart(trends) {
+function _renderActivityChart(sample) {
     const ctx = document.getElementById('activityChart');
-    if (!ctx) return;
+    if (!ctx || !sample) return;
+    if (!window.Chart) {
+        ctx.hidden = true;
+        return;
+    }
+    samples.push(sample);
+    if (samples.length > 48) samples.shift();
     const data = {
-        labels: trends.map(t => t.time),
+        labels: samples.map(t => t.time),
         datasets: [
-            { label: 'CPU LOAD (%)', data: trends.map(t => t.cpu), borderColor: '#58a6ff', tension: 0.4, pointRadius: 0 },
-            { label: 'THREATS DETECTED', data: trends.map(t => t.threats), borderColor: '#f85149', tension: 0.4, pointRadius: 0 },
+            { label: 'CPU LOAD (%)', data: samples.map(t => t.cpu), borderColor: '#58a6ff', tension: 0.4, pointRadius: 0 },
+            { label: 'MEMORY (%)', data: samples.map(t => t.memory), borderColor: '#f85149', tension: 0.4, pointRadius: 0 },
         ],
     };
     if (activityChart) { activityChart.data = data; activityChart.update('none'); return; }

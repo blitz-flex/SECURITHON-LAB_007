@@ -43,7 +43,7 @@
                 <div class="lb-row lb-row-head" role="row" id="lb-table-head" hidden>
                     <span class="lb-col-rank" role="columnheader" aria-label="Rank">#</span>
                     <span class="lb-col-player" role="columnheader">Player</span>
-                    <span class="lb-col-num lb-col-security" role="columnheader" title="Percentage of curriculum solved">Security</span>
+                    <span class="lb-col-num lb-col-security" role="columnheader" title="Percentage of curriculum solved">Completion</span>
                     <span class="lb-col-num lb-col-efficiency" role="columnheader" title="Average measured efficiency">Efficiency</span>
                     <span class="lb-col-num lb-col-quality" role="columnheader" title="Average measured clean code score">Clean code</span>
                     <span class="lb-col-num lb-col-total" role="columnheader">XP</span>
@@ -59,5 +59,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=5"></script>
+<script type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=6"></script>
 {% endblock %}

@@ -21,6 +21,7 @@ export class Terminal {
         this.isConnecting = false;
         this.sessionId = null;
         this._autoConnect = options.autoConnect !== false;
+        this.onDisconnect = options.onDisconnect;
         this.onConnect = typeof options.onConnect === 'function' ? options.onConnect : null;
 
         // 1. Setup XTerm with custom glassmorphic layout
@@ -206,14 +207,17 @@ export class Terminal {
     }
 
     async initSocket(sessionId = '') {
-        if (this.isConnecting) return;
+        if (this.isConnecting || !sessionId || sessionId !== this.sessionId) return;
         this.isConnecting = true;
 
         const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         let ticket;
         try {
             ticket = await this.getWebSocketTicket(sessionId);
+            if (sessionId !== this.sessionId) return;
         } catch (err) {
+            if (sessionId !== this.sessionId) return;
+            this.onDisconnect?.();
             this.isConnecting = false;
             this.xterm.write(`\r\n\x1b[1;31m[ERROR] ${err.message || 'Terminal authorization failed'}\x1b[0m\r\n`);
             return;
@@ -257,6 +261,7 @@ export class Terminal {
         };
 
         this.socket.onclose = () => {
+            this.onDisconnect?.();
             this.isConnecting = false;
             this.stopHeartbeat();
 

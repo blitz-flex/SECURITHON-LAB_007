@@ -9,7 +9,10 @@ logger = logging.getLogger(__name__)
 
 
 USER_COLUMN_MIGRATIONS: dict[str, str] = {
-    "last_active": "ALTER TABLE users ADD COLUMN last_active DATETIME",
+    "sms_otp": "ALTER TABLE users ADD COLUMN sms_otp TEXT",
+    "otp_expires_at": "ALTER TABLE users ADD COLUMN otp_expires_at TIMESTAMP",
+    "session_version": "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0",
+    "last_active": "ALTER TABLE users ADD COLUMN last_active TIMESTAMP",
     "last_ip": "ALTER TABLE users ADD COLUMN last_ip TEXT",
     "user_agent": "ALTER TABLE users ADD COLUMN user_agent TEXT",
     "is_mfa_enabled": "ALTER TABLE users ADD COLUMN is_mfa_enabled BOOLEAN DEFAULT FALSE",

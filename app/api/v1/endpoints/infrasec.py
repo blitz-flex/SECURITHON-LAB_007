@@ -18,9 +18,12 @@ from fastapi import APIRouter, BackgroundTasks
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-_CURRICULUM_PATH = os.path.join(os.path.dirname(__file__), "curriculum.json")
 _ARCHIVE_BRANDS_PATH = Path(__file__).resolve().parents[3] / "static/img/archive-vendors/brands.json"
-_ARCHIVE_VENDOR_LOGOS = json.loads(_ARCHIVE_BRANDS_PATH.read_text(encoding="utf-8"))
+try:
+    _ARCHIVE_VENDOR_LOGOS = json.loads(_ARCHIVE_BRANDS_PATH.read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    logger.warning("Vendor logos unavailable. Using vendor names.")
+    _ARCHIVE_VENDOR_LOGOS = {}
 _CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 _CISA_CACHE_TTL_SECONDS = int(os.getenv("CISA_CACHE_TTL_SECONDS", str(60 * 60)))
 _CISA_KEV_REFRESH_MODE = os.getenv("CISA_KEV_REFRESH_MODE", "weekly").strip().lower()
@@ -144,22 +147,23 @@ _TRACK_SCENARIOS: dict[str, dict] = {
         "code": [
             'terraform { backend "s3" {',
             '  bucket = "prod-tf-state"',
-            '  encrypt = true',
-            '  dynamodb_table = "terraform-lock"',
+            '  encrypt = false',
+            '  # Configure state locking here',
             "} }",
         ],
         "cwe": "CWE-922", "cvss": 7.5,
         "briefing": "Infrastructure state is stored or managed insecurely. Old vulnerable settings can remain even after a quick fix.",
-        "hint": "Enable encrypted remote state with locking and add drift detection to the deployment workflow.",
-        "task": "Secure Terraform state storage and add drift detection controls for the affected infrastructure.",
+        "hint": "Set encrypt to true and configure state locking with use_lockfile or a DynamoDB table.",
+        "task": "Enable encryption and locking for remote Terraform state.",
     },
 }
 
 _KEYWORD_SCENARIOS = [
     # EASY
     {
-        "keywords": ["sql", "injection", "sqli", "database", "query", "flask"],
+        "keywords": ["sql", "sqli", "database", "query", "flask"],
         "file": "FlaskSqliHandler.py",
+        "cwe": "CWE-89",
         "difficulty": "Easy",
         "code": [
             "# [SEC-LAB] Vulnerable Database Handler",
@@ -171,12 +175,13 @@ _KEYWORD_SCENARIOS = [
         "cvss": 7.5,
     },
     {
-        "keywords": ["rce", "command", "injection", "os", "system", "subprocess"],
+        "keywords": ["rce", "command", "remote code execution", "subprocess"],
         "file": "SubprocessExecutor.py",
+        "cwe": "CWE-78",
         "difficulty": "Easy",
         "code": [
             "# [SEC-LAB] System Command Dispatcher",
-            "# FIX NEEDED: Replace os.system with safe subprocess.run([])",
+            "# FIX NEEDED: Validate input against an allowlist and use subprocess.run with an argument list",
             "import os",
             "",
             "def run_cmd(cmd):",
@@ -187,6 +192,7 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["iam", "policy", "privilege", "aws", "terraform", "s3"],
         "file": "IamLeastPrivilege.tf",
+        "cwe": "CWE-284",
         "difficulty": "Easy",
         "code": [
             "# [SEC-LAB] Terraform S3 Access Policy",
@@ -204,6 +210,7 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["kubernetes", "k8s", "pod", "privileged", "container"],
         "file": "K8sHardenedPod.yaml",
+        "cwe": "CWE-250",
         "difficulty": "Easy",
         "code": [
             "# [SEC-LAB] Kubernetes Pod Security Context",
@@ -226,6 +233,7 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["deserialization", "java", "object", "teamcity", "auth", "bypass"],
         "file": "TeamCityAuthDeserializer.java",
+        "cwe": "CWE-502",
         "difficulty": "Medium",
         "code": [
             "// [SEC-LAB] TeamCity Auth Token Filter (CVE-2024-27198)",
@@ -254,6 +262,7 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["log4j", "jndi", "lookup", "java", "log4shell"],
         "file": "Log4jLookupHandler.java",
+        "cwe": "CWE-917",
         "difficulty": "Medium",
         "code": [
             "// [SEC-LAB] Log4j JNDI Lookup Handler (CVE-2021-44228)",
@@ -281,6 +290,7 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["spring", "data", "jpa", "jpql", "query", "java"],
         "file": "SpringDataQueryController.java",
+        "cwe": "CWE-89",
         "difficulty": "Medium",
         "code": [
             "// [SEC-LAB] Spring Data JPQL Query Controller",
@@ -304,6 +314,7 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["path", "traversal", "express", "node", "javascript", "js", "directory"],
         "file": "ExpressPathSanitizer.js",
+        "cwe": "CWE-22",
         "difficulty": "Medium",
         "code": [
             "// [SEC-LAB] Express.js File Download Handler",
@@ -329,10 +340,11 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["ssrf", "request", "metadata", "cloud", "aws", "python"],
         "file": "SsrfMetadataFetcher.py",
+        "cwe": "CWE-918",
         "difficulty": "Medium",
         "code": [
             "# [SEC-LAB] Cloud Metadata Proxy Handler",
-            "# FIX NEEDED: Block internal IPs like 169.254.169.254",
+            "# FIX NEEDED: Resolve the host and reject non-global addresses with ipaddress.ip_address",
             "import requests",
             "from flask import Flask, request, jsonify",
             "app = Flask(__name__)",
@@ -352,6 +364,7 @@ _KEYWORD_SCENARIOS = [
     {
         "keywords": ["upload", "tomcat", "file", "rce", "jsp", "bypass", "java"],
         "file": "TomcatFileUploadServlet.java",
+        "cwe": "CWE-434",
         "difficulty": "Hard",
         "code": [
             "// [SEC-LAB] Tomcat File Upload Servlet",
@@ -388,7 +401,7 @@ _DEFAULT_SCENARIO: dict = {
     "cwe": "CWE-Unknown", "cvss": 7.5,
     "briefing": "Audit the configuration and ensure it adheres to current security best practices.",
     "hint": "Check the status and security_check fields for non-standard values.",
-    "task": "Review and harden the configuration based on the latest threat intelligence.",
+    "task": "Set status to secured and security_check to passed after reviewing the advisory.",
 }
 
 
@@ -438,11 +451,14 @@ _REMEDIATION_BY_TRACK: dict[str, str] = {
 def _match_scenario(description: str) -> dict:
     """Return the best matching scenario for a CVE description."""
     desc = description.lower()
+    for scenario in _KEYWORD_SCENARIOS:
+        if re.search(r"\b" + re.escape(scenario["keywords"][0]) + r"\b", desc):
+            return scenario
     for scenario in _TRACK_SCENARIOS.values():
-        if any(k in desc for k in scenario["keywords"]):
+        if any(re.search(r"\b" + re.escape(k) + r"\b", desc) for k in scenario["keywords"]):
             return scenario
     for scenario in _KEYWORD_SCENARIOS:
-        if any(k in desc for k in scenario["keywords"]):
+        if any(re.search(r"\b" + re.escape(k) + r"\b", desc) for k in scenario["keywords"]):
             return scenario
     return _DEFAULT_SCENARIO
 
@@ -743,19 +759,14 @@ def _select_top_live_threats(vulnerabilities: list[dict]) -> list[dict]:
     return selected
 
 
-def _generate_cve_tailored_header(cve_id: str, file_name: str) -> list[str]:
-    """Dynamically generate a language-specific header with the CVE ID."""
-    ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else ""
-    comment = "//" if ext in ("java", "js", "ts", "c", "cpp") else "#"
-    return [
-        f"{comment} ===================================================================",
-        f"{comment} VULNERABILITY TARGET: {cve_id}",
-        f"{comment} ===================================================================",
-        ""
-    ]
-
-def _live_challenge_id(level: int) -> str:
-    return f"LIVE_REAL_{level}"
+def live_labs() -> list[dict]:
+    """Reuse generated exercises until the feed snapshot is replaced."""
+    items = _cisa_kev_cache["items"]
+    if _cisa_kev_cache.get("snapshot") is not items:
+        labs = [_build_live_challenge(item, n) for n, item in enumerate(items, 100)]
+        _cisa_kev_cache.update(snapshot=items, labs=labs)
+        return labs
+    return _cisa_kev_cache["labs"]
 
 
 def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
@@ -767,7 +778,7 @@ def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
     month = cve.get("_month") or _extract_date_month(cve)
     threat_group = _classify_threat_group(cve)
     track_group = _classify_track_group(cve)
-    scenario = _match_scenario(_threat_text(cve))
+    scenario = _TRACK_SCENARIOS[track_group] if cve.get("_is_fallback") else _match_scenario(_threat_text(cve))
     target_vendor = _target_vendor(cve)
     target_product = _target_product(cve)
     vendor_product = _vendor_product_label(target_vendor, target_product)
@@ -787,17 +798,23 @@ def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
         year,
     )
 
-    header = []
     full_code = scenario["code"]
-    vuln_code = [{"n": i + 1, "t": line, "vuln": i >= 0} for i, line in enumerate(full_code)]
+    hint = next((line.split("FIX NEEDED:", 1)[1].strip() for line in full_code if "FIX NEEDED:" in line), "")
+    skill = {"FlaskSqliHandler.py": "exploitation", "SubprocessExecutor.py": "exploitation",
+             "ExpressPathSanitizer.js": "exploitation", "config_check.yml": "analysis",
+             "iam_secret_policy.tf": "defense", "zero_trust_segments.yaml": "defense"}.get(
+                 scenario["file"], "defense" if scenario["file"].endswith((".py", ".java")) else "cloud_security")
+
+    vuln_code = [{"n": i + 1, "t": line, "vuln": "VULNERABLE" in line or not hint} for i, line in enumerate(full_code)]
 
     diff_str = str(scenario.get("difficulty") or cve.get("_lab_difficulty") or ("Critical" if scenario["cvss"] >= 9 else "High")).title()
 
     return {
         "level": challenge_id,
         "difficulty": diff_str,
+        "skill": skill,
         "category": f"{year or 'Unknown'} / {track_group}",
-        "id": _live_challenge_id(challenge_id),
+        "id": f"LIVE_REAL_{cve_id}",
         "title": display_title,
         "display_title": display_title,
         "target_label": target_label,
@@ -807,7 +824,7 @@ def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
         "remediation_theme": remediation_theme,
         "cve_id": cve_id,
         "description": description,
-        "real_source": "CISA KEV (Global Feed)",
+        "real_source": "Training scenario" if cve.get("_is_fallback") else "CISA KEV (Global Feed)",
         "year": year,
         "month": month,
         "track_group": track_group,
@@ -817,10 +834,10 @@ def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
         "year_limit": cve.get("_year_limit") or _live_threat_limit_for_year(year),
         "cvss": scenario.get("cvss", 7.5),
         "cwe": scenario.get("cwe", "CWE-Unknown"),
-        "task": scenario.get("task", "Harden the source code to mitigate the vulnerability."),
+        "task": scenario.get("task") or hint,
         "briefing": situation_report,
         "situation_report": situation_report,
-        "hint": scenario.get("hint", "Review inputs, bounds, and authentication checks."),
+        "hint": scenario.get("hint") or hint,
         "file_context": scenario.get("file", "app.py"),
         "vulnCode": vuln_code,
         "is_live": True,
@@ -831,6 +848,7 @@ def clear_cisa_kev_cache() -> None:
     """Discard all cached CISA KEV entries so the next read starts fresh."""
     _cisa_kev_cache.update({
         "items": [],
+        "archive": [],
         "fetched_at": 0.0,
         "fetched_at_wall": None,
         "refreshing": False,
@@ -842,7 +860,7 @@ async def _fetch_cisa_kev() -> list[dict]:
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.get(_CISA_KEV_URL)
         resp.raise_for_status()
-        return _select_top_live_threats(resp.json().get("vulnerabilities", []))
+        return resp.json().get("vulnerabilities", [])
 
 
 async def refresh_cisa_kev_cache(force: bool = False) -> list[dict]:
@@ -856,8 +874,16 @@ async def refresh_cisa_kev_cache(force: bool = False) -> list[dict]:
 
         _cisa_kev_cache["refreshing"] = True
         try:
-            threats = await _fetch_cisa_kev()
+            incoming = await _fetch_cisa_kev()
+            records = {item["cveID"]: item for item in incoming
+                       if _extract_cve_year(item.get("cveID")) in _LIVE_THREAT_YEARS
+                       and not item.get("_is_fallback")}
+            if not records:
+                raise ValueError("Empty or invalid catalog")
+            archive = sorted(records.values(), key=lambda item: item.get("dateAdded", ""), reverse=True)
+            threats = _select_top_live_threats(archive)
             _cisa_kev_cache.update({
+                "archive": archive,
                 "items": threats,
                 "fetched_at": time.monotonic(),
                 "fetched_at_wall": _utc_now().isoformat(),
@@ -918,19 +944,6 @@ async def run_cisa_kev_weekly_refresh_worker() -> None:
         await asyncio.sleep(90)
 
 
-def _load_local_labs() -> list[dict]:
-    """Load and return enabled labs from the local curriculum JSON."""
-    if not os.path.exists(_CURRICULUM_PATH):
-        return []
-    try:
-        with open(_CURRICULUM_PATH, "r", encoding="utf-8") as f:
-            labs = json.load(f)
-        return [lab for lab in labs if not lab.get("disabled", False)]
-    except (json.JSONDecodeError, OSError) as e:
-        logger.error("Failed to load local curriculum: %s", e)
-        return []
-
-
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 async def _build_infrasec_curriculum(
@@ -938,15 +951,14 @@ async def _build_infrasec_curriculum(
     refresh: bool = False,
 ) -> list[dict[str, Any]]:
     """Return local labs combined with yearly grouped CISA KEV threat intelligence."""
-    labs = _load_local_labs()
+    from app.services.challenge_metadata_service import local_labs
+    labs = [lab for lab in local_labs("infra") if not lab.get("disabled")]
     try:
         if refresh:
-            clear_cisa_kev_cache()
-            live_threats = await refresh_cisa_kev_cache(force=True)
+            await refresh_cisa_kev_cache(force=True)
         else:
-            live_threats = await get_cached_cisa_kev(background_tasks)
-        for idx, threat in enumerate(live_threats):
-            labs.append(_build_live_challenge(threat, 100 + idx))
+            await get_cached_cisa_kev(background_tasks)
+        labs.extend(live_labs())
     except Exception as e:
         logger.error("Failed to integrate live CISA threats: %s", e)
         
@@ -988,11 +1000,11 @@ async def get_live_feed_status() -> dict[str, Any]:
 async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
     """Serve verified CISA KEV records for the Incident Archive UI."""
     items = await get_cached_cisa_kev(background_tasks)
-    status = await get_live_feed_status()
+    items = _cisa_kev_cache.get("archive") or items
     records = []
     for item in items:
         cve_id = str(item.get("cveID", ""))
-        if not cve_id:
+        if item.get("_is_fallback") or not _extract_cve_year(cve_id):
             continue
         vendor = item.get("vendorProject") or "—"
         brand = _ARCHIVE_VENDOR_LOGOS.get(vendor.strip().casefold())
@@ -1013,7 +1025,7 @@ async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
             # be rejected by its edge layer for some visitors.
             "source": f"https://nvd.nist.gov/vuln/detail/{cve_id}",
         })
-    return {"records": records, "fetched_at": status["fetched_at_wall"], "count": len(records), "source": "CISA KEV"}
+    return {"records": records, "fetched_at": _cisa_kev_cache.get("fetched_at_wall"), "count": len(records), "source": "CISA KEV"}
 
 
 @router.get("/level/{level_id}", response_model=dict)

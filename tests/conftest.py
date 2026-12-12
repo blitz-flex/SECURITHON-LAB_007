@@ -1,21 +1,22 @@
 import os
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 
-# 1. Set the database URL in the environment before importing any app modules
-TEST_DB_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "data",
-    "test.db"
-)
-os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
+import secrets
+import tempfile
+
+_test_dir = tempfile.TemporaryDirectory(prefix="securithon-tests-")
+os.environ["DATABASE_URL"] = f"sqlite:///{_test_dir.name}/test.db"
+os.environ["SECRET_KEY"] = secrets.token_urlsafe(48)
+os.environ["DOCKER_HOST"] = f"unix://{_test_dir.name}/disabled.sock"
 
 # Import after setting the env var so that the engine loads the test database
 from app.main import app
 from app.db.session import Base, engine, get_db
 from app.crud import user as user_crud
 from app.schemas.user import UserCreate
-from app.core.security import create_access_token, get_password_hash
+from app.core.security import create_access_token
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_db():
@@ -25,8 +26,8 @@ def setup_test_db():
     
     yield
     
-    # Teardown: drop tables
-    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
+    _test_dir.cleanup()
 
 @pytest.fixture(scope="function")
 def db():
@@ -45,21 +46,19 @@ def db():
 
 @pytest.fixture(scope="function")
 def client(db):
-    # Override get_db in both locations
+    # Share the test transaction across request dependencies.
     def override_get_db():
-        try:
-            yield db
-        finally:
-            pass
-            
+        yield db
+
     app.dependency_overrides[get_db] = override_get_db
-    from app.api import deps
-    app.dependency_overrides[deps.get_db] = override_get_db
-    
-    with TestClient(app) as test_client:
-        yield test_client
-        
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+        # Starlette 0.36 closes only the send stream during shutdown.
+        anyio.run(test_client.stream_receive.aclose)
+    finally:
+        app.dependency_overrides.clear()
+
 
 @pytest.fixture(scope="function")
 def normal_user(db):
@@ -127,3 +126,24 @@ def reset_cisa_cache():
     clear_cisa_kev_cache()
     yield
     clear_cisa_kev_cache()
+
+@pytest.fixture
+def live_sql():
+    from app.api.v1.endpoints import infrasec
+    infrasec._cisa_kev_cache["items"] = [{
+        "cveID": "CVE-2026-9901", "dateAdded": "2026-01-20",
+        "vulnerabilityName": "SQL Injection", "_lab_difficulty": "Easy",
+    }]
+    return "LIVE_REAL_CVE-2026-9901"
+
+
+@pytest.fixture(autouse=True)
+def offline_intel(monkeypatch):
+    from app.api.v1.endpoints import appsec, appsec_intel
+
+    async def offline(*args, **kwargs):
+        return []
+
+    for module in (appsec, appsec_intel):
+        for name in ("fetch_github_advisory", "fetch_artifact_hub_policies", "fetch_nvd_cwe_intel"):
+            monkeypatch.setattr(module, name, offline)

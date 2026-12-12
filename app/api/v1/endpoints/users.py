@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from app import crud, schemas
 from app.api import deps
-from app.core.security import verify_totp, verify_password
+from app.core.security import verify_password
+from app.core.email import issue_code, consume_code
 from app.models.user import User
 from app.services.tactical_stats_service import (
     compute_tactical_stats,
@@ -30,6 +31,7 @@ class MfaCodeVerify(BaseModel):
 
 class MfaToggle(BaseModel):
     enabled: bool
+    current_password: str = ""
 
 class NotificationPreferences(BaseModel):
     email_security: bool
@@ -144,6 +146,8 @@ def update_user_me(
 ) -> Any:
     """Update display name, email, and/or password for the current user."""
     if user_in.email and user_in.email != current_user.email:
+        if not user_in.current_password or not verify_password(user_in.current_password, current_user.hashed_password):
+            raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
         existing = crud.user.get_by_email(db, email=user_in.email)
         if existing and existing.id != current_user.id:
             raise HTTPException(
@@ -159,7 +163,11 @@ def update_user_me(
                 status_code=400,
                 detail="INCORRECT_CURRENT_PASSWORD",
             )
-    return crud.user.update_profile(db, db_user=current_user, obj_in=user_in)
+    updated = crud.user.update_profile(db, db_user=current_user, obj_in=user_in)
+    if user_in.password:
+        from app.core.sandbox import sandbox_manager
+        sandbox_manager.remove_user_labs(updated.id)
+    return updated
 
 
 
@@ -172,17 +180,11 @@ def mfa_setup(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
-    """Ensure an MFA secret exists for the user, generate current OTP, and send it to user's Email."""
-    from app.core.email import send_email_otp
-    from app.core.security import get_current_totp_code
-
-    db_user = crud.user.ensure_mfa_secret(db, db_user=current_user)
-    current_code = get_current_totp_code(db_user.mfa_secret)
-    send_email_otp(db_user.email, current_code)
-
+    if not issue_code(db, current_user, "setup"):
+        raise HTTPException(503, "Email verification is unavailable")
     return {
         "status": "otp_sent",
-        "message": f"Verification code sent to {db_user.email}",
+        "message": f"Verification code sent to {current_user.email}",
     }
 
 
@@ -196,13 +198,8 @@ def mfa_verify(
     current_user: User = Depends(deps.get_current_user),
     verify_in: MfaCodeVerify,
 ) -> Any:
-    """Verify a TOTP code and permanently enable MFA for the account."""
-    if not current_user.mfa_secret:
-        raise HTTPException(status_code=400, detail="MFA setup has not been initiated")
-
-    if not verify_totp(current_user.mfa_secret, verify_in.code):
-        raise HTTPException(status_code=400, detail="Invalid verification code")
-
+    if not consume_code(db, current_user, "setup", verify_in.code):
+        raise HTTPException(400, "Invalid or expired verification code")
     crud.user.enable_mfa(db, db_user=current_user)
     return {"status": "success", "message": "MFA enabled successfully"}
 
@@ -217,6 +214,10 @@ def toggle_mfa(
     mfa_in: MfaToggle,
 ) -> Any:
     """Enable or disable MFA for the current user."""
+    if mfa_in.enabled:
+        raise HTTPException(400, "Verify the email code to enable MFA")
+    if not verify_password(mfa_in.current_password, current_user.hashed_password):
+        raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
     crud.user.set_mfa_enabled(db, db_user=current_user, enabled=mfa_in.enabled)
     status_str = "enabled" if mfa_in.enabled else "disabled"
     return {"status": "success", "message": f"MFA {status_str} successfully."}

@@ -449,24 +449,24 @@
         <!-- ② Stat Cards -->
         <div class="intel-stats-grid">
 
-            <!-- Total Security Events -->
+            <!-- Total Submissions -->
             <div class="intel-stat-card" style="--ic: #3b82f6;">
                 <div class="ic-row">
-                    <span class="ic-label">Total Security Events</span>
+                    <span class="ic-label">Total Submissions</span>
                     <span class="ic-icon"><i class="fas fa-shield-halved"></i></span>
                 </div>
                 <div class="ic-value" id="intelStatEvents">0</div>
-                <div class="ic-sub">Real DB Attempt Audit Logs</div>
+                <div class="ic-sub">Includes retries</div>
             </div>
 
-            <!-- Solved Exploits -->
+            <!-- Labs Solved -->
             <div class="intel-stat-card" style="--ic: #10b981;">
                 <div class="ic-row">
-                    <span class="ic-label">Solved Exploits</span>
+                    <span class="ic-label">Labs Solved</span>
                     <span class="ic-icon"><i class="fas fa-check-double"></i></span>
                 </div>
                 <div class="ic-value" id="intelStatSolved">0</div>
-                <div class="ic-sub">Vulnerabilities Neutralized</div>
+                <div class="ic-sub">First passes per student</div>
             </div>
 
             <!-- Active Operatives -->
@@ -476,17 +476,17 @@
                     <span class="ic-icon"><i class="fas fa-users"></i></span>
                 </div>
                 <div class="ic-value" id="intelStatOps">0</div>
-                <div class="ic-sub">Registered System Users</div>
+                <div class="ic-sub">Last five minutes</div>
             </div>
 
-            <!-- Threat Index -->
+            <!-- Labs Attempted -->
             <div class="intel-stat-card" style="--ic: #ef4444;">
                 <div class="ic-row">
-                    <span class="ic-label">Threat Index</span>
+                    <span class="ic-label">Labs Attempted</span>
                     <span class="ic-icon"><i class="fas fa-exclamation-triangle"></i></span>
                 </div>
-                <div class="ic-value" id="intelStatThreat" style="font-size: 1.15rem; padding-top: 4px;">ELEVATED</div>
-                <div class="ic-sub">Active Exploit Monitoring</div>
+                <div class="ic-value" id="intelStatThreat" style="font-size: 1.15rem; padding-top: 4px;">—</div>
+                <div class="ic-sub">Distinct challenges</div>
             </div>
 
         </div>
@@ -495,11 +495,11 @@
         <div style="display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; margin-bottom: 16px;">
 
             <!-- Student Friction & Bottleneck Heatmap Panel -->
-            <div class="intel-panel" style="min-height: 460px;">
+            <div class="intel-panel" style="grid-column:1/-1;min-height: 460px;">
                 <div class="intel-panel-head">
                     <h3 class="intel-panel-title">
                         <i class="fas fa-fire-alt" style="color:#ef4444; filter: drop-shadow(0 0 6px rgba(239,68,68,0.4));"></i>
-                        Student Friction &amp; Bottleneck Heatmap
+                        Submissions without a new solve
                     </h3>
                     <div style="display:flex; align-items:center; gap:8px;">
                         <span class="badge" style="background:rgba(239,68,68,0.12);color:#ef4444;border:1px solid rgba(239,68,68,0.25);font-size:0.6rem;font-family:var(--font-data);padding:3px 8px;">LIVE BOTTLENECKS</span>
@@ -509,7 +509,7 @@
                     <!-- Filter & Sort Header Bar -->
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; background: rgba(0,0,0,0.25); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
                         <div style="font-size: 0.72rem; color: #9ca3af; font-family: var(--font-data); display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-chart-pie" style="color:var(--primary);"></i> Concept Friction &amp; Stumbling Matrix
+                            <i class="fas fa-chart-pie" style="color:var(--primary);"></i> Filter by category
                         </div>
                         <div style="display:flex; gap:8px; align-items:center;">
                             <select id="frictionCategoryFilter" style="background: rgba(15,18,28,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: #fff; font-size: 0.72rem; padding: 4px 10px; font-family: var(--font-ui); outline: none; cursor: pointer;">
@@ -532,81 +532,17 @@
                 </div>
             </div>
 
-            <!-- Live Session Replay & Command Inspector Panel -->
-            <div class="intel-panel" style="min-height: 460px;">
-                <div class="intel-panel-head">
-                    <h3 class="intel-panel-title">
-                        <i class="fas fa-play-circle" style="color:#00e59b; filter: drop-shadow(0 0 6px rgba(0,229,155,0.4));"></i>
-                        Live Session Replay &amp; Command Inspector
-                    </h3>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                        <span class="pulse-dot" style="font-size:0.55rem; padding:3px 8px;">STREAM ACTIVE</span>
-                    </div>
-                </div>
-                <div class="intel-panel-body" style="padding: 16px; display:flex; flex-direction:column; gap:12px;">
-                    <!-- Student & Session Selector Bar -->
-                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                        <label style="font-size: 0.72rem; color: #9ca3af; font-family: var(--font-data); white-space:nowrap;">Target Student:</label>
-                        <select id="sessionReplaySelector" style="flex:1; background: rgba(15,18,28,0.9); border: 1px solid rgba(0,229,155,0.3); border-radius: 8px; color: #fff; font-size: 0.75rem; padding: 6px 10px; font-family: var(--font-data); outline: none; cursor: pointer;">
-                            <option value="">Loading active student sessions...</option>
-                        </select>
-                        <button class="btn btn-sm btn-secondary" onclick="loadIntelligence()" style="font-size:0.7rem; padding:6px 11px; border-radius: 8px;" title="Refresh Sessions Stream">
-                            <i class="fas fa-sync-alt"></i>
-                        </button>
-                    </div>
-
-                    <!-- Session Overview Bar -->
-                    <div id="replaySessionMeta" style="background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.06); padding: 10px 14px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; font-family: var(--font-data); font-size: 0.72rem; gap: 10px; flex-wrap: wrap;">
-                        <div style="display:flex; align-items:center; gap:12px;">
-                            <div><span style="color:#9ca3af;">Student:</span> <strong id="replayStudentName" style="color:#60a5fa; font-weight:700;">-</strong></div>
-                            <div style="opacity:0.3;">|</div>
-                            <div><span style="color:#9ca3af;">Target Lab:</span> <strong id="replayLabTitle" style="color:#6ee7b7; font-weight:600;">-</strong></div>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <div><span style="color:#9ca3af;">Attempts:</span> <strong id="replayAttemptCount" style="color:#f59e0b; font-weight:700;">0</strong></div>
-                            <span id="replayStatusBadge" class="badge" style="background:rgba(0,229,155,0.12); color:#00e59b; border:1px solid rgba(0,229,155,0.25); font-size:0.6rem;">LIVE</span>
-                        </div>
-                    </div>
-
-                    <!-- Terminal Controls & Interactive Action Toolbar -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; background: rgba(0,0,0,0.5); padding: 6px 12px; border-radius: 8px 8px 0 0; border: 1px solid rgba(255,255,255,0.08); border-bottom: none; font-size: 0.68rem; font-family: var(--font-data);">
-                        <div style="display:flex; align-items:center; gap:8px; color:#9ca3af;">
-                            <span style="width:8px; height:8px; border-radius:50%; background:#ef4444; display:inline-block;"></span>
-                            <span style="width:8px; height:8px; border-radius:50%; background:#f59e0b; display:inline-block;"></span>
-                            <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;"></span>
-                            <span style="margin-left:6px; color:#cbd5e1; font-weight:600;">/dev/tty/attackbox — PTY Stream</span>
-                        </div>
-                        <div style="display:flex; gap:6px;">
-                            <button class="btn btn-sm btn-secondary" onclick="window.sendMentorHintToStudent?.()" style="font-size:0.62rem; padding:3px 8px; border-radius:4px; background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.3);">
-                                <i class="fas fa-comment-alt"></i> Send Hint
-                            </button>
-                            <button class="btn btn-sm btn-warning" onclick="window.clearReplayTerminal?.()" style="font-size:0.62rem; padding:3px 8px; border-radius:4px; background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.3);">
-                                <i class="fas fa-broom"></i> Clear Log
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Command Line Stream & Execution Replay Viewport -->
-                    <div style="flex:1; background: #020305; border: 1px solid rgba(255,255,255,0.08); border-radius: 0 0 10px 10px; padding: 14px; font-family: var(--font-data); font-size: 0.75rem; overflow-y: auto; max-height: 260px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.8);" id="replayTerminalBox">
-                        <div style="color: #64748b; text-align: center; margin-top: 40px;">
-                            <i class="fas fa-terminal" style="font-size: 1.6rem; margin-bottom: 10px; opacity: 0.4; color: var(--primary);"></i><br>
-                            Select an active student session above to inspect real-time command inputs and execution stream.
-                        </div>
-                    </div>
-                </div>
-            </div>
-
         </div>
 
         <!-- ④ Secondary Split: Audit Feed + Vuln Catalog -->
         <div class="intel-main-grid">
 
-            <!-- Left: Real-Time Security Audit Log -->
+            <!-- Left: Latest Lab Progress -->
             <div class="intel-panel">
                 <div class="intel-panel-head">
                     <h3 class="intel-panel-title">
                         <i class="fas fa-stream" style="color:#3b82f6;"></i>
-                        Real-Time Security Audit Log
+                        Latest Lab Progress
                     </h3>
                     <span class="badge danger" style="font-size:0.6rem; font-family:var(--font-data); padding:3px 8px; letter-spacing:0.5px;">LIVE_DB_LOGS</span>
                 </div>
@@ -623,7 +559,7 @@
                 <div class="intel-panel-head">
                     <h3 class="intel-panel-title">
                         <i class="fas fa-bug" style="color:#f59e0b;"></i>
-                        Active Threat Vectors (CWE/CVE)
+                        Training catalog
                     </h3>
                     <span class="badge" style="background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.25);font-size:0.6rem;font-family:var(--font-data);padding:3px 8px;letter-spacing:0.5px;">CATALOG</span>
                 </div>

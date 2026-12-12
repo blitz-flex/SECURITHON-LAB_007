@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
+from app.db.session import utc_now
 from app.models.user import User
 from app.schemas.user import UserCreate, UserProfileUpdate
 from app.core.security import get_password_hash, verify_totp, get_current_totp_code
@@ -65,6 +66,7 @@ class CRUDUser:
             db_user.email = obj_in.email
         if obj_in.password is not None:
             db_user.hashed_password = get_password_hash(obj_in.password)
+            db_user.session_version += 1
         db.add(db_user)
         db.commit()
         db.refresh(db_user)
@@ -108,12 +110,10 @@ class CRUDUser:
 
     # ── Leaderboard ──────────────────────────────────────────────────────────
 
-    def get_leaderboard(
-        self, db: Session, *, viewer_id: int, limit: int, offset: int, include_leaders: bool = False
-    ) -> tuple[Sequence[Row], int]:
-        """Return the requested ranks, the viewer's row, and the player count."""
+    @staticmethod
+    def _ranked_players():
         eligible = (User.is_active.is_(True), User.is_superuser.is_(False), User.username != "admin")
-        ranked = (
+        return (
             select(
                 User.id,
                 func.row_number().over(order_by=(User.points.desc(), User.id.asc())).label("rank"),
@@ -123,6 +123,9 @@ class CRUDUser:
             .subquery()
         )
 
+    def update_ranks(self, db: Session) -> None:
+        db.flush()
+        ranked = self._ranked_players()
         # Advance rank history only for players whose rank changed.
         db.execute(
             update(User)
@@ -136,6 +139,12 @@ class CRUDUser:
             )
             .execution_options(synchronize_session=False)
         )
+
+    def get_leaderboard(
+        self, db: Session, *, viewer_id: int, limit: int, offset: int, include_leaders: bool = False
+    ) -> tuple[Sequence[Row], int]:
+        """Return the requested ranks, the viewer's row, and the player count."""
+        ranked = self._ranked_players()
         requested = or_(ranked.c.rank.between(offset + 1, offset + limit), User.id == viewer_id)
         if include_leaders:
             requested = or_(requested, ranked.c.rank <= 3)
@@ -159,9 +168,8 @@ class CRUDUser:
             .order_by(ranked.c.rank)
         ).all()
         total = rows[0].total_players if rows else db.execute(
-            select(func.count()).select_from(User).where(*eligible)
+            select(func.count()).select_from(ranked)
         ).scalar_one()
-        db.commit()
         return rows, total
 
     def record_leaderboard_metrics(
@@ -173,10 +181,7 @@ class CRUDUser:
         clean_code_score: int | None,
     ) -> User:
         """Persist measured leaderboard metrics from a successful first-time solve."""
-        user = self.get(db, db_user.id)
-        if user is None:
-            user = db.merge(db_user)
-
+        user = db_user
         if efficiency_score is not None:
             user.leaderboard_efficiency_total = (user.leaderboard_efficiency_total or 0) + max(0, min(100, efficiency_score))
             user.leaderboard_efficiency_count = (user.leaderboard_efficiency_count or 0) + 1
@@ -184,9 +189,6 @@ class CRUDUser:
             user.leaderboard_clean_code_total = (user.leaderboard_clean_code_total or 0) + max(0, min(100, clean_code_score))
             user.leaderboard_clean_code_count = (user.leaderboard_clean_code_count or 0) + 1
 
-        db.add(user)
-        db.commit()
-        db.refresh(user)
         return user
 
     # ── Update — Points ──────────────────────────────────────────────────────
@@ -195,7 +197,7 @@ class CRUDUser:
         """Overwrite the user's point total."""
         db_user = db.merge(db_user)
         db_user.points = points
-        db.add(db_user)
+        self.update_ranks(db)
         db.commit()
         db.refresh(db_user)
         return db_user
@@ -243,8 +245,7 @@ class CRUDUser:
 
     def touch(self, db: Session, *, db_user: User, ip: str, user_agent: str | None = None) -> User:
         """Update last_active timestamp, last known IP address, and user agent."""
-        from datetime import datetime
-        db_user.last_active = datetime.utcnow()
+        db_user.last_active = utc_now()
         db_user.last_ip = ip
         if user_agent:
             db_user.user_agent = user_agent

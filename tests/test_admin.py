@@ -1,7 +1,6 @@
 import pytest
 from fastapi import status
 from app.crud import user as user_crud
-from app.main import _enforce_admin_policy
 from app.models.user import User
 
 def test_admin_endpoints_by_normal_user_denied(client, normal_user):
@@ -56,33 +55,12 @@ def test_promote_user_action(client, admin_user, normal_user, db):
     assert user_db.is_superuser is True
 
 
-def test_admin_policy_preserves_promoted_non_admin_superusers(monkeypatch, admin_user, normal_user, db):
-    class SessionProxy:
-        def query(self, *args, **kwargs):
-            return db.query(*args, **kwargs)
+def test_admin_name_reserved(client):
+    response = client.post("/api/v1/auth/register", json={
+        "username": "Admin", "email": "admin@example.com", "password": "password123",
+    })
+    assert response.status_code == 400
 
-        def commit(self):
-            db.flush()
-
-        def rollback(self):
-            db.rollback()
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr("app.main.SessionLocal", lambda: SessionProxy())
-    normal_user["user"].is_superuser = True
-    db.add(normal_user["user"])
-    db.commit()
-
-    _enforce_admin_policy()
-
-    db.expire_all()
-    admin_db = user_crud.get(db, admin_user["user"].id)
-    user_db = user_crud.get(db, normal_user["user"].id)
-    assert admin_db.is_active is True
-    assert admin_db.is_superuser is True
-    assert user_db.is_superuser is True
 
 def test_ban_user_action(client, admin_user, normal_user, db):
     # Initially user is active
@@ -136,3 +114,51 @@ def test_system_backup_endpoint(client, admin_user):
     assert "Backup snapshot archived:" in data["message"]
 
 
+def test_catalog_updates_are_shared_and_do_not_overwrite_other_track(client, admin_user, tmp_path, monkeypatch):
+    from app.services import challenge_metadata_service as catalog
+    from app.api.v1.endpoints.appsec import load_appsec_curriculum
+
+    for key, path in list(catalog.CATALOGS.items()):
+        copy = tmp_path / path.name
+        copy.write_bytes(path.read_bytes())
+        monkeypatch.setitem(catalog.CATALOGS, key, copy)
+
+    headers = admin_user["headers"]
+    url = "/api/v1/admin/curriculum"
+    assert len(client.get(url, headers=headers).json()) == 24
+    assert client.post(url, headers=headers, json={"id": "missing-editor"}).status_code == 422
+    custom = dict(id="ID_22", category="Identity", title="Example", cwe="CWE-798", cvss=5,
+                  description="Example", task="Use environment variables", skill="defense",
+                  file_context="settings.js", starter="const secret = 'HARDCODED_SECRET_VALUE';")
+    assert client.post(url, headers=headers, json=custom).status_code == 200
+    assert catalog.find_lab("ID_22")["file_context"] == "settings.js"
+    cid = "APPSEC_NVD_001"
+    toggle = f"{url}/{cid}/toggle"
+    assert client.post(toggle, headers=headers, json={"enabled": False}).status_code == 200
+    assert catalog.find_lab(cid) is None and len(load_appsec_curriculum()) == 23
+    assert catalog.find_lab("ID_22")
+    assert client.post(toggle, headers=headers, json={"enabled": True}).status_code == 200
+    assert catalog.find_lab(cid) and len(load_appsec_curriculum()) == 24
+
+
+def test_admin_measures_submissions_not_opens(client, admin_user, normal_user):
+    url = "/api/v1/admin/intelligence"
+    cid = "APPSEC_NVD_001"
+    client.post("/api/v1/arena/open", headers=normal_user["headers"], json={"challenge_id": cid})
+    assert client.get(url, headers=admin_user["headers"]).json()["summary"]["total_events"] == 0
+    for code in ["invalid", 'cursor.execute("SELECT name FROM users WHERE id = ?", (uid,))']:
+        client.post("/api/v1/arena/verify", headers=normal_user["headers"], json={"challenge_id": cid, "code": code})
+    measured = client.get(url, headers=admin_user["headers"]).json()
+    assert measured["summary"]["total_events"] == 2
+    assert measured["summary"]["total_solved"] == 1
+    assert measured["friction"][0]["friction_score"] == 50
+    assert measured["replays"] == []
+    stats = client.get("/api/v1/admin/analytics", headers=admin_user["headers"]).json()
+    assert stats["stats"]["active_labs"] == 0
+
+
+def test_session_kick_revokes_token_without_banning(client, normal_user, admin_user):
+    user = normal_user["user"]
+    response = client.post(f"/api/v1/admin/sessions/{user.id}/kick", headers=admin_user["headers"])
+    assert response.status_code == 200 and user.is_active
+    assert client.get("/api/v1/users/me", headers=normal_user["headers"]).status_code == 401

@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 
 from app import schemas
 from app.api import deps
-from app.models.user import User, ChallengeAttempt
+from app.crud import user as users_crud
+from app.models.user import User, ChallengeAttempt, AIMentorQuota
+from app.core.sandbox import sandbox_manager
 from app.api.v1.endpoints.admin.shared import get_current_admin_user, add_audit_log
 
 logger = logging.getLogger(__name__)
@@ -76,7 +78,9 @@ def bulk_user_action(
     if req.action == "deactivate":
         for u in users:
             if u.id != current_admin.id:
+                u.session_version += 1
                 u.is_active = False
+                sandbox_manager.remove_user_labs(u.id)
                 affected_count += 1
     elif req.action == "activate":
         for u in users:
@@ -98,17 +102,19 @@ def bulk_user_action(
             
             affected_count += 1
     elif req.action == "reset_password":
-        from app.core.security import get_password_hash
-        default_hash = get_password_hash("Securithon2026!")
+        from app.core.email import issue_code
         for u in users:
-            u.hashed_password = default_hash
-            affected_count += 1
+            if issue_code(db, u, "reset"):
+                affected_count += 1
+        if not affected_count:
+            raise HTTPException(503, "No reset codes could be delivered")
     elif req.action == "broadcast":
         # Log notification / message broadcast
         affected_count = len(users)
     else:
         raise HTTPException(status_code=400, detail=f"Invalid bulk action '{req.action}'")
 
+    users_crud.update_ranks(db)
     db.commit()
     msg = f"Bulk action '{req.action}' applied to {affected_count} operatives."
     add_audit_log(current_admin.id, "BULK_USER_ACTION", msg)
@@ -151,7 +157,11 @@ def user_action(
     if action not in action_map:
         raise HTTPException(status_code=400, detail=f"Invalid action '{action}'")
 
+    if action in {"ban", "promote", "demote"}:
+        user.session_version += 1
+        sandbox_manager.remove_user_labs(user.id)
     action_map[action](user)
+    users_crud.update_ranks(db)
     db.commit()
     db.refresh(user)
 
@@ -181,7 +191,11 @@ def delete_user(
         raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
 
     username = user.username
+    sandbox_manager.remove_user_labs(user_id)
+    for model in (AIMentorQuota, ChallengeAttempt):
+        db.query(model).filter_by(user_id=user_id).delete(synchronize_session=False)
     db.delete(user)
+    users_crud.update_ranks(db)
     db.commit()
 
     add_audit_log(current_admin.id, "USER_DELETE", f"Operative {username} (ID: {user_id}) permanently removed.")

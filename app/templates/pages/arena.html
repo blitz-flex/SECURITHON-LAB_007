@@ -112,39 +112,6 @@
 {% block content %}
 <div class="noise-bg"></div>
 
-<!-- Immersive Offline Vector Overlay -->
-<div id="noActiveTrackOverlay" class="no-track-overlay hidden">
-    <div class="no-track-content">
-        <div class="warning-icon"><i class="fas fa-exclamation-triangle"></i></div>
-        <h2>VECTOR OFFLINE</h2>
-        <p>No active tactical simulation detected. Please select a specialization vector from the Dashboard to initialize the arena.</p>
-        <a href="/dashboard" class="btn-start">Go to Dashboard</a>
-    </div>
-</div>
-
-<script>
-(function() {
-    const username = localStorage.getItem('username') || 'guest';
-    const urlParams = new URLSearchParams(window.location.search);
-    const isInitializing = urlParams.get('initialize') === 'true';
-    
-    if (isInitializing) {
-        const currentTrack = window.location.pathname.includes('/appsec') ? 'appsec' : 'infrasec';
-        localStorage.setItem(`selected_track_${username}`, currentTrack);
-    }
-    
-    const hasActiveChallenge = !!localStorage.getItem(`lab_challenge_id_${username}`);
-    const isMobileOrTablet = window.innerWidth < 992;
-    
-    if (!isInitializing && !hasActiveChallenge && isMobileOrTablet) {
-        document.addEventListener('DOMContentLoaded', () => {
-            const overlay = document.getElementById('noActiveTrackOverlay');
-            if (overlay) overlay.classList.remove('hidden');
-        });
-    }
-})();
-</script>
-
 <div class="arena-mobile-tabs">
     <button class="arena-tab-btn active" data-target="sidebar">Specs</button>
     <button class="arena-tab-btn" data-target="editor">Editor</button>
@@ -183,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </main>
 
 <!-- MODAL 1: TRACK INITIALIZATION & GUIDANCE MODAL -->
-<div id="arenaCurriculumModal" class="arena-curriculum-modal">
+<div id="arenaCurriculumModal" class="arena-curriculum-modal" role="dialog" aria-labelledby="arenaCurriculumModalTitle" aria-hidden="true">
     <div class="arena-curriculum-modal__veil"></div>
     <div class="arena-curriculum-modal__panel elegant-onboarding-panel">
         <!-- Header -->
@@ -197,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <h2 class="elegant-title" id="arenaCurriculumModalTitle">APPSEC FORTRESS</h2>
                 </div>
             </div>
-            <button class="elegant-close-btn" onclick="closeHackerModal('arenaCurriculumModal')" aria-label="Close Onboarding Modal">
+            <button class="elegant-close-btn" id="arenaCurriculumModalClose" aria-label="Close Onboarding Modal">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -209,9 +176,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="elegant-hero-icon"><i class="fas fa-bullseye"></i></div>
                 <div class="elegant-hero-text">
                     <span id="arenaCurriculumModalSubtitle" style="display: block; font-weight: 700; color: #fff; margin-bottom: 4px;">
-                        24 Curated Application Security Labs
+                        Application Security Labs
                     </span>
-                    <p style="margin: 0; font-size: 0.84rem; color: rgba(240, 246, 252, 0.75); line-height: 1.55;">
+                    <p id="arenaCurriculumModalMessage" role="status" style="margin: 0; font-size: 0.84rem; color: rgba(240, 246, 252, 0.75); line-height: 1.55;">
                         Welcome to the AppSec Fortress. This interactive workspace is engineered for hands-on code hardening, vulnerability audit, and secure remediation. Explore the core security pillars below to initialize your tactical environment.
                     </p>
                 </div>
@@ -252,23 +219,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <!-- Footer -->
         <div class="elegant-onboarding-footer">
-            <button id="arenaCurriculumModalContinue" class="elegant-cta-btn" onclick="closeHackerModal('arenaCurriculumModal')">
+            <button id="arenaCurriculumModalRetry" class="elegant-cta-btn" hidden>Retry sync</button>
+            <button id="arenaCurriculumModalContinue" class="elegant-cta-btn" hidden>
                 <span>ENTER TACTICAL ARENA</span>
                 <i class="fas fa-arrow-right" style="margin-left: 6px;"></i>
             </button>
         </div>
     </div>
 </div>
-<script>
-    (function() {
-        try {
-            if (window.location.pathname.includes('/appsec') && new URLSearchParams(window.location.search).get('initialize') === 'true') {
-                var m = document.getElementById('arenaCurriculumModal');
-                if (m) m.classList.add('active');
-            }
-        } catch (e) {}
-    })();
-</script>
 
 <!-- DEVSECOPS THREAT INTEL DEEP INSPECTOR MODAL (TACTICAL ARENA MODAL) -->
 <div id="appsecIntelModal" class="appsec-intel-modal">

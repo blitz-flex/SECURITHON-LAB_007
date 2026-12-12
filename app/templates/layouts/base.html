@@ -60,8 +60,7 @@
             window.location.replace('/login');
         }
         (function () {
-            const isAdmin = localStorage.getItem('is_admin') === 'true'
-                || localStorage.getItem('username') === 'admin';
+            const isAdmin = localStorage.getItem('is_admin') === 'true';
             if (isAdmin) {
                 document.documentElement.classList.add('is-admin-mode');
                 document.addEventListener('DOMContentLoaded', function () {
@@ -190,7 +189,7 @@
             const userDropdown = document.getElementById('userDropdown');
 
             function isAdminUser(u) {
-                return u && (u.username === 'admin' || !!u.is_superuser);
+                return u && (!!u.is_superuser);
             }
 
             // 1. Unified UI Update Function
@@ -205,13 +204,13 @@
                 if (u.username) localStorage.setItem('username', u.username);
                 if (name) localStorage.setItem('full_name', name);
                 localStorage.setItem('user_xp', String(points));
-                if (u.solved_labs) {
+                if ('solved_labs' in u) {
+                    let solved = [];
                     try {
-                        const solved = JSON.parse(u.solved_labs);
-                        if (Array.isArray(solved)) {
-                            localStorage.setItem('solved_challenges', JSON.stringify(solved));
-                        }
-                    } catch (e) {}
+                        const ids = typeof u.solved_labs === 'string' ? JSON.parse(u.solved_labs) : u.solved_labs;
+                        if (Array.isArray(ids)) solved = ids;
+                    } catch {}
+                    localStorage.setItem('solved_challenges', JSON.stringify(solved));
                 }
 
                 document.documentElement.classList.toggle('is-admin-mode', admin);
@@ -256,7 +255,7 @@
                 points: cachedXP,
                 username: cachedName,
                 full_name: cachedFull,
-                is_superuser: cachedAdmin || cachedName === 'admin',
+                is_superuser: cachedAdmin,
             });
 
             // 3. Confirm / correct with server
@@ -265,19 +264,14 @@
                     const res = await fetch('/api/v1/users/me', {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
-                    if (res.status === 401) {
-                        localStorage.removeItem('token');
+                    if (res.status === 401 || res.status === 403) {
+                        localStorage.clear();
                         window.location.href = '/login';
                         return;
                     }
                     if (res.ok) {
                         const data = await res.json();
-                        const serverAdmin = data.username === 'admin' || !!data.is_superuser;
-                        if ((data.points || 0) !== cachedXP
-                            || data.username !== cachedName
-                            || serverAdmin !== cachedAdmin) {
-                            updateUI(data);
-                        }
+                        if (token === localStorage.getItem('token')) updateUI(data);
                     }
                 } catch (e) { }
             }
@@ -372,7 +366,7 @@
                         headers: { 'Authorization': `Bearer ${currentToken}` },
                         cache: 'no-store',
                     });
-                    if (res.status === 401) {
+                    if (res.status === 401 || res.status === 403) {
                         logout();
                         return;
                     }
@@ -516,8 +510,14 @@
             setInterval(refreshTelemetry, 5000);
         });
 
-        function logout() {
+        async function logout() {
+            const token = localStorage.getItem('token');
             localStorage.clear();
+            if (token) {
+                await fetch('/api/v1/auth/logout', {
+                    method: 'POST', headers: { Authorization: 'Bearer ' + token }, keepalive: true
+                }).catch(() => {});
+            }
             window.location.href = '/';
         }
     </script>

@@ -21,116 +21,46 @@
             <div class="term-head-right">
                 <div class="term-connection-status scifi-con-status" id="terminalStatusContainer">
                     <span class="scifi-pulse-cyan" id="terminalConnectionPulse"></span>
-                    <span id="terminalConnectionLabel">BOOTING</span>
+                    <span id="terminalConnectionLabel">STATIC CHECKS</span>
                 </div>
             </div>
         </div>
 
         <!-- Terminal body wrapper -->
         <div id="terminalWrapper">
-            <!-- Retro Amber CRT Boot Loader -->
-            <div id="terminalCloudSpinner" class="terminal-cloud-spinner" style="display: none;">
-                <!-- CRT effects overlays -->
-                <div class="crt-scanlines"></div>
-                <div class="crt-vignette"></div>
-
-                <!-- Top header bar -->
-                <div class="crt-header">
-                    <span class="crt-header-tag">[ SECURITHON TERMINAL ]</span>
-                    <span class="crt-header-sep">──────────────────────────────────────────────────</span>
-                    <span class="crt-header-tag">[ 0.102652 I ]</span>
-                </div>
-
-                <!-- Main content row -->
-                <div class="crt-main-row">
-                    <!-- Left: Boot sequence text -->
-                    <div class="crt-boot-panel">
-                        <!-- System identity block -->
-                        <div class="crt-sys-title crt-boot-item">▶ SECURITHON LAB CONSOLE</div>
-                        <div class="crt-sys-sub crt-boot-item">Shell Env 0.102652 I · Build 1142</div>
-                        <div class="crt-divider crt-boot-item"></div>
-
-                        <!-- Environment specs table -->
-                        <div class="crt-spec-row crt-boot-item">
-                            <span class="crt-spec-key">CONTAINER</span>
-                            <span class="crt-spec-dots">·············</span>
-                            <span class="crt-spec-val">1 ACTIVE</span>
-                        </div>
-                        <div class="crt-spec-row crt-boot-item">
-                            <span class="crt-spec-key">NET BRIDGE</span>
-                            <span class="crt-spec-dots">···········</span>
-                            <span class="crt-spec-val crt-ok">■ ONLINE</span>
-                        </div>
-                        <div class="crt-spec-row crt-boot-item">
-                            <span class="crt-spec-key">PTY STREAMS</span>
-                            <span class="crt-spec-dots">··········</span>
-                            <span class="crt-spec-val">2 BOUND</span>
-                        </div>
-                        <div class="crt-spec-row crt-boot-item">
-                            <span class="crt-spec-key">MEMORY</span>
-                            <span class="crt-spec-dots">···············</span>
-                            <span class="crt-spec-val">2048 KB</span>
-                        </div>
-                        <div class="crt-spec-row crt-boot-item">
-                            <span class="crt-spec-key">CIPHER</span>
-                            <span class="crt-spec-dots">···············</span>
-                            <span class="crt-spec-val">AES-256-GCM</span>
-                        </div>
-
-                        <div class="crt-divider crt-boot-item"></div>
-
-                        <!-- Command listing -->
-                        <div class="crt-cmd-label crt-boot-item">Available :</div>
-                        <div class="crt-commands crt-boot-item">
-                            <span class="crt-cmd">SHELL<span class="crt-ext"> SYS</span></span>
-                            <span class="crt-cmd">NETCAT<span class="crt-ext"> CMD</span></span>
-                            <span class="crt-cmd">EXPLOIT<span class="crt-ext"> CMD</span></span>
-                            <span class="crt-cmd">RECON<span class="crt-ext"> CMD</span></span>
-                        </div>
-
-                        <div class="crt-divider crt-boot-item"></div>
-                        <div class="crt-prompt-line crt-boot-item">SECLABS&gt;&nbsp;<span class="crt-cursor">_</span></div>
-                    </div>
-
-                    <!-- Right: Geometric amber grid -->
-                    <div class="crt-grid-panel">
-                        <div class="crt-grid">
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell crt-fill" style="--gd:0.2s"></div>
-                            <div class="crt-cell"></div>
-
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell crt-fill" style="--gd:0.6s"></div>
-                            <div class="crt-cell"></div>
-
-                            <div class="crt-cell crt-fill" style="--gd:1.0s"></div>
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell"></div>
-
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell crt-fill" style="--gd:1.5s"></div>
-
-                            <div class="crt-cell crt-fill" style="--gd:2.0s"></div>
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell crt-fill" style="--gd:2.4s"></div>
-
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell"></div>
-                            <div class="crt-cell crt-fill" style="--gd:2.9s"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Bottom status bar -->
-                <div class="crt-footer">
-                    <span class="crt-footer-label">LOADING</span>
-                    <div class="crt-progress-track">
-                        <div class="crt-progress-fill"></div>
-                    </div>
-                </div>
+            <div class="patch-console">
+                <svg class="patch-chip" viewBox="0 0 320 172" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+                    <g id="chip-traces" opacity=".45">
+                        <path id="chip-bus" d="M103 78 68 58H24M98 89H42L22 101H0M110 101 67 126H36M129 113 81 141V157"/>
+                        <path opacity=".56" d="M116 62 74 38V18M95 83H71L44 68H8M99 98H67L40 114H16"/>
+                        <circle cx="24" cy="58" r="2.5"/><circle cx="36" cy="126" r="2.5"/><circle cx="81" cy="157" r="2"/>
+                    </g>
+                    <use href="#chip-traces" transform="translate(320 0) scale(-1 1)"/>
+                    <g class="chip-signals" stroke-width="2" stroke-linecap="round">
+                        <use href="#chip-bus"/>
+                        <use href="#chip-bus" transform="translate(320 0) scale(-1 1)"/>
+                    </g>
+                    <defs><g id="chip-layer">
+                        <path fill="#11171f" d="M90 63 160 23 230 63V75L160 115 90 75Z"/>
+                        <path fill="currentColor" fill-opacity=".08" d="M90 63 160 23 230 63 160 103Z"/>
+                        <path d="M90 63 160 103 230 63M160 103V115"/>
+                        <path stroke-width="3" stroke-dasharray="3 4" d="m101 76 23 13m72 0 23-13"/>
+                    </g></defs>
+                    <use href="#chip-layer" y="32" opacity=".38"/>
+                    <use class="chip-middle" href="#chip-layer" y="16" opacity=".7"/>
+                    <g class="chip-top">
+                        <use href="#chip-layer"/>
+                        <g class="chip-symbol" stroke-width="5" stroke-linecap="round">
+                            <path class="chip-prompt" d="m145 49 10 16-28 5m30 7 22-13"/>
+                            <path class="chip-check" d="m139 62 16 10 26-20"/>
+                            <path class="chip-alert" d="M160 49v16m0 10v1"/>
+                        </g>
+                    </g>
+                </svg>
+                <div id="verificationStatus" role="status"></div>
+                <button type="button" id="consoleFile" title="Open patch editor"></button>
             </div>
-            <div id="terminalContainer" style="flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative;"></div>
+            <div id="terminalContainer" hidden></div>
         </div>
         {% include "components/arena/assistant_window.html" %}
     </div>

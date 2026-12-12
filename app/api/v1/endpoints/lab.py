@@ -10,9 +10,12 @@ GET  /api/v1/lab/challenges    → list of available challenges
 """
 import uuid
 import logging
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from app.api.deps import get_current_user
+from app.core.sandbox import sandbox_manager
+from app.models.user import User
 from pydantic import BaseModel
-from typing import Optional
+
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -198,7 +201,6 @@ CHALLENGE_REGISTRY = {
 # ─────────────────────────────────────────────────────────────
 class StartLabRequest(BaseModel):
     challenge_id: str
-    session_id: Optional[str] = None    # client may supply own ID
 
 
 class StopLabRequest(BaseModel):
@@ -216,49 +218,30 @@ class LabStatusResponse(BaseModel):
 # ─────────────────────────────────────────────────────────────
 # Routes
 # ─────────────────────────────────────────────────────────────
+_TERMINAL_LABS = ("sqli_basic", "cmdi_basic")
+
+
 @router.get("/challenges")
 async def list_challenges():
     """List all available lab challenges."""
-    return list(CHALLENGE_REGISTRY.values())
+    return [CHALLENGE_REGISTRY[key] for key in _TERMINAL_LABS]
 
 
 @router.post("/start", response_model=LabStatusResponse)
-async def start_lab(req: StartLabRequest):
+def start_lab(req: StartLabRequest, user: User = Depends(get_current_user)):
     """
     Start a dual-container lab.
     Returns session_id that the client uses to connect its terminal.
     """
-    if req.challenge_id not in CHALLENGE_REGISTRY:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Challenge '{req.challenge_id}' not found. "
-                   f"Available: {list(CHALLENGE_REGISTRY)}"
-        )
+    if req.challenge_id not in _TERMINAL_LABS:
+        raise HTTPException(404, "No terminal environment for this exercise")
 
-    from app.core.sandbox import sandbox_manager, LabSession
-
-    session_id = req.session_id or str(uuid.uuid4())
-
-    if not sandbox_manager.is_available():
-        logger.info(f"Docker not available. Creating mock lab session for {session_id[:8]}")
-        lab = LabSession(session_id, req.challenge_id)
-        lab.status = "online"
-        sandbox_manager._labs[session_id] = lab
-        challenge = CHALLENGE_REGISTRY[req.challenge_id]
-        return LabStatusResponse(
-            session_id=session_id,
-            challenge_id=req.challenge_id,
-            status="online",
-            target_host=f"target:{challenge['target_port']}",
-            attackbox_id="mock-attackbox",
-        )
-
-    # Remove existing lab for this session if any
-    existing = sandbox_manager.get_lab(session_id)
-    if existing:
-        sandbox_manager.remove_lab(session_id)
-
-    lab = sandbox_manager.create_lab(session_id, req.challenge_id)
+    session_id = str(uuid.uuid4())
+    with sandbox_manager.provision_lock:
+        if not sandbox_manager.is_available():
+            raise HTTPException(503, "Isolated terminal unavailable")
+        sandbox_manager.remove_user_labs(user.id)
+        lab = sandbox_manager.create_lab(session_id, req.challenge_id, user.id)
     if not lab:
         raise HTTPException(
             status_code=500,
@@ -278,28 +261,20 @@ async def start_lab(req: StartLabRequest):
 
 
 @router.post("/stop")
-async def stop_lab(req: StopLabRequest):
+def stop_lab(req: StopLabRequest, user: User = Depends(get_current_user)):
     """Stop and remove a lab session."""
-    from app.core.sandbox import sandbox_manager
+    if not sandbox_manager.owns_lab(req.session_id, user.id):
+        raise HTTPException(404, "Lab not found")
     sandbox_manager.remove_lab(req.session_id)
     return {"status": "stopped", "session_id": req.session_id}
 
 
 @router.get("/status/{session_id}", response_model=LabStatusResponse)
-async def lab_status(session_id: str):
+def lab_status(session_id: str, user: User = Depends(get_current_user)):
     """Get the current status of a lab session."""
-    from app.core.sandbox import sandbox_manager
-
+    if not sandbox_manager.owns_lab(session_id, user.id):
+        raise HTTPException(404, "Lab not found")
     lab = sandbox_manager.get_lab(session_id)
-    if not lab:
-        return LabStatusResponse(
-            session_id=session_id,
-            challenge_id="",
-            status="offline",
-            target_host="",
-            attackbox_id="",
-        )
-
     status_info = sandbox_manager.get_lab_status(session_id)
 
     return LabStatusResponse(

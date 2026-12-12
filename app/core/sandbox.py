@@ -11,13 +11,13 @@ Architecture:
   - Target is NOT exposed to the internet or other sessions
   - All containers are cleaned up when a session is explicitly removed
 
-Lifecycle:
-  - Lab sessions stay available until explicitly stopped or application shutdown
+Sessions are owned by a user and expire after a bounded lifetime.
 """
 import asyncio
 import logging
 import os
-import uuid
+import time
+from threading import Lock
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -37,11 +37,15 @@ LAB_LABEL = "seclab-managed"
 ATTACKBOX_LIMITS = {
     "mem_limit": "256m",
     "auto_remove": False,
+    "pids_limit": 128,
+    "nano_cpus": 500_000_000,
 }
 
 TARGET_LIMITS = {
     "mem_limit": "128m",
     "auto_remove": False,
+    "pids_limit": 128,
+    "nano_cpus": 500_000_000,
     "read_only": False,
 }
 
@@ -52,6 +56,8 @@ TARGET_LIMITS = {
 class LabSession:
     """Holds references to all Docker objects for one user lab."""
     def __init__(self, session_id: str, challenge_id: str = ""):
+        self.owner_id = None
+        self.expires_at = time.monotonic() + 3600
         self.session_id   = session_id
         self.network      = None   # docker.models.networks.Network
         self.attackbox    = None   # docker.models.containers.Container
@@ -69,7 +75,7 @@ class SandboxManager:
     """
     Central manager for all Docker-based lab sessions.
     Provides:
-      - create_lab(session_id, challenge_id) → LabSession
+      - create_lab(session_id, challenge_id, owner_id) → LabSession
       - remove_lab(session_id)
       - get_lab(session_id) → LabSession | None
       - cleanup_all()
@@ -79,45 +85,19 @@ class SandboxManager:
 
     def __init__(self):
         self._client = None
+        self.provision_lock = Lock()
         self._labs: dict[str, LabSession] = {}
         self._cleanup_task: Optional[asyncio.Task] = None
 
     # ── Docker client ──────────────────────────────────────────
     def _get_client(self):
-        """
-        Lazily initialise the Docker client.
-        Automatically detects Docker Desktop (Linux) vs. system Docker with fallback.
-        """
-        if self._client is not None:
-            return self._client
-
         import docker
-
-        # Try from environment/active context first
-        try:
-            client = docker.from_env()
-            client.ping()
-            self._client = client
-            return self._client
-        except Exception as e:
-            logger.info(f"docker.from_env() failed: {e}. Trying desktop socket.")
-
-        # Fallback to Docker Desktop on Linux socket if it exists
-        desktop_sock = os.path.expanduser("~/.docker/desktop/docker.sock")
-        if os.path.exists(desktop_sock):
-            try:
-                client = docker.DockerClient(base_url=f"unix://{desktop_sock}")
-                client.ping()
-                self._client = client
-                return self._client
-            except Exception as e:
-                logger.warning(f"Docker Desktop socket exists but is unresponsive: {e}")
-
-        # Final fallback to standard socket/from_env
-        self._client = docker.from_env()
+        if self._client is None:
+            if not os.getenv("DOCKER_HOST"):
+                raise RuntimeError("No isolated Docker endpoint configured")
+            self._client = docker.from_env(timeout=10)
         return self._client
 
-    # Keep the old name for backwards-compat with terminal.py
     def _get_docker(self):
         return self._get_client()
 
@@ -130,7 +110,7 @@ class SandboxManager:
             return False
 
     # ── Lab lifecycle ──────────────────────────────────────────
-    def create_lab(self, session_id: str, challenge_id: str = "") -> Optional[LabSession]:
+    def create_lab(self, session_id: str, challenge_id: str, owner_id: int) -> Optional[LabSession]:
         """
         Spin up a full two-container lab:
           1. Create an isolated bridge network
@@ -140,6 +120,7 @@ class SandboxManager:
         """
         client = self._get_client()
         lab    = LabSession(session_id, challenge_id)
+        lab.owner_id = owner_id
         sid = session_id[:8]
 
         try:
@@ -203,15 +184,18 @@ class SandboxManager:
             self._cleanup_lab_objects(lab)
             return None
 
-    def create_container(self, session_id: str, challenge_id: str = "") -> Optional[object]:
-        """
-        Backward-compat: creates a lab and returns the attackbox container.
-        Used by the existing terminal.py without changes.
-        """
-        lab = self.create_lab(session_id, challenge_id)
-        if lab is None:
-            return None
-        return lab.attackbox
+    @property
+    def active_count(self) -> int:
+        return len(self._labs)
+
+    def owns_lab(self, session_id: str, owner_id: int) -> bool:
+        lab = self.get_lab(session_id)
+        return bool(lab and lab.owner_id == owner_id and lab.expires_at > time.monotonic())
+
+    def remove_user_labs(self, owner_id: int):
+        for sid, lab in list(self._labs.items()):
+            if lab.owner_id == owner_id:
+                self.remove_lab(sid)
 
     def get_lab(self, session_id: str) -> Optional[LabSession]:
         return self._labs.get(session_id)
@@ -253,39 +237,20 @@ class SandboxManager:
             self._cleanup_lab_objects(lab)
             logger.info(f"Lab removed: {session_id[:8]}")
 
-    # Backward-compat alias
-    def remove_container(self, session_id: str):
-        self.remove_lab(session_id)
-
     def cleanup_all(self):
-        """Remove every container/network bearing our label (called on shutdown)."""
-        try:
-            client = self._get_client()
-            containers = client.containers.list(
-                all=True, filters={"label": LAB_LABEL}
-            )
-            for c in containers:
-                try:
-                    c.stop(timeout=1)
-                    c.remove(force=True)
-                except Exception:
-                    pass
+        for sid in list(self._labs):
+            self.remove_lab(sid)
 
-            networks = client.networks.list(filters={"label": LAB_LABEL})
-            for n in networks:
-                try:
-                    n.remove()
-                except Exception:
-                    pass
-
-            self._labs.clear()
-            logger.info(f"Cleaned up {len(containers)} containers, {len(networks)} networks")
-        except Exception as e:
-            logger.error(f"Cleanup error: {e}")
+    async def _cleanup_expired(self):
+        while True:
+            await asyncio.sleep(30)
+            for sid, lab in list(self._labs.items()):
+                if lab.expires_at <= time.monotonic():
+                    await asyncio.to_thread(self.remove_lab, sid)
 
     def start_cleanup_worker(self):
-        """No-op: labs are no longer time-expired in the background."""
-        return None
+        if not self._cleanup_task or self._cleanup_task.done():
+            self._cleanup_task = asyncio.create_task(self._cleanup_expired())
 
     def stop_cleanup_worker(self):
         """Cancel any legacy cleanup task if one exists."""

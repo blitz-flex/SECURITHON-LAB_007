@@ -699,6 +699,7 @@ export async function saveSettings(event) {
             };
             if (settings.email) {
                 payload.email = settings.email;
+                payload.current_password = $('#email-confirm-password')?.value || '';
             }
             if (pass1 && pass1.value) {
                 payload.password = pass1.value;
@@ -720,7 +721,13 @@ export async function saveSettings(event) {
                     const eInput = $('#email-input');
                     if (eInput) eInput.value = data.email;
                 }
-                document.dispatchEvent(new CustomEvent('userLoaded', { detail: data }));
+                if (payload.password) {
+                    localStorage.clear();
+                    window.location.replace('/login');
+                    return;
+                }
+                if ($('#email-confirm-password')) $('#email-confirm-password').value = '';
+                window.updateUI(data);
                 showToast('PROFILE_UPDATED_SUCCESSFULLY', 'success');
             } else {
 
@@ -980,14 +987,19 @@ export async function disableMfa() {
     const token = localStorage.getItem('token');
     if (!token) return;
 
-    if (!confirm('Disable two-factor authentication for this account?')) return;
+    const password = $('#current-password-input')?.value;
+    if (!password) {
+        showToast('Enter your current password above to disable two-factor authentication.', 'error');
+        $('#current-password-input')?.focus();
+        return;
+    }
 
     setMfaToggleLoading(true);
     try {
         const res = await fetch('/api/v1/users/me/mfa-email', {
             method: 'PUT',
             headers: authHeaders(),
-            body: JSON.stringify({ enabled: false }),
+            body: JSON.stringify({ enabled: false, current_password: password }),
         });
         const data = await res.json();
         if (res.ok) {
