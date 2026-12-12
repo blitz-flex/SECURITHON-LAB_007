@@ -1,0 +1,14 @@
+**
+!app/
+!app/**
+!requirements.txt
+!scripts/
+scripts/*
+!scripts/create_admin.py
+**/.env*
+**/*.db*
+**/*.sqlite*
+**/__pycache__/
+**/*.pyc
+**/*.log
+**/backups/
