@@ -15,13 +15,11 @@
                 </div>
             </div>
             <div class="mentor-header-actions">
-                <button type="button" id="ai-quota-ring-wrap" class="quota-ring-wrap" title="{{ tr['questions_quota_click_for_details'] }}" aria-controls="ai-quota-popover" aria-expanded="false" aria-label="{{ tr['quota_status'] }}">
-                    <svg class="quota-ring-svg" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-                        <circle class="quota-ring-bg" cx="16" cy="16" r="12"/>
-                        <circle id="ai-quota-ring-arc" class="quota-ring-arc" cx="16" cy="16" r="12"/>
-                    </svg>
-                    <svg class="quota-ring-icon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                        <path d="M9.5 1 2 9h5l-.5 6L14 7H9z"/>
+                <button type="button" id="ai-quota-trigger" class="mentor-icon-btn quota-trigger" title="{{ tr['questions_quota_click_for_details'] }}" aria-label="{{ tr['weekly_quota'] }}" aria-describedby="quota-balance" aria-controls="ai-quota-popover" aria-expanded="false">
+                    <svg viewBox="0 0 32 32" width="16" height="16" aria-hidden="true">
+                        <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="2"/>
+                        <circle id="quota-arc" cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" pathLength="100" stroke-dasharray="100" transform="rotate(-90 16 16)"/>
+                        <path fill="currentColor" d="M16 16V8a8 8 0 0 1 8 8z"/>
                     </svg>
                 </button>
 
@@ -34,25 +32,13 @@
                         <button id="ai-quota-popover-close" class="popover-close-btn" type="button" aria-label="{{ tr['close_quota'] }}">&times;</button>
                     </div>
                     <div class="popover-body">
-                        <div class="popover-metrics">
-                            <div class="popover-row metric-card">
-                                <span class="label">{{ tr['used'] }}</span>
-                                <span id="popover-used" class="value">0 / {{ mentor_limit }}</span>
-                            </div>
-                            <div class="popover-row metric-card">
-                                <span class="label">{{ tr['remaining'] }}</span>
-                                <span id="popover-left" class="value status-ok">{{ mentor_limit }}</span>
-                            </div>
+                        <div id="quota-balance" class="quota-balance">
+                            <strong id="popover-left">100%</strong>
+                            <span>{{ tr['remaining'] }}</span>
                         </div>
-                        <div class="popover-progress-block">
-                            <div class="popover-progress-meta">
-                                <span id="popover-reset">{{ tr['resets_on_monday'] }}</span>
-                                <span id="popover-percent">0%</span>
-                            </div>
-                            <div class="popover-progress-container">
-                                <div id="popover-progress-bar" class="popover-progress-bar"></div>
-                            </div>
-                        </div>
+                        <div class="quota-track" aria-hidden="true"><div id="popover-progress-bar"></div></div>
+                        <div class="quota-usage"><span>{{ tr['used'] }}</span><strong id="popover-used">0%</strong></div>
+                        <div class="quota-reset"><i class="far fa-clock" aria-hidden="true"></i><span id="popover-reset">{{ tr['resets_on_monday'] }}</span></div>
                     </div>
                 </div>
 

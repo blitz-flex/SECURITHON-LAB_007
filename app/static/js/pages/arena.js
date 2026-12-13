@@ -701,46 +701,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         function updateQuotaUI(challengeId, quotaData = null) {
             const quota = quotaData ? setQuotaState(challengeId, quotaData) : getQuotaState(challengeId);
-            const count = quota.used;
             const effLimit = quota.limit;
             const overQuota = quota.remaining <= 0;
             const remaining = quota.remaining;
 
-            // ── SVG Ring ──
-            const ringArc = document.getElementById('ai-quota-ring-arc');
-            const ringWrap = document.getElementById('ai-quota-ring-wrap');
-
-            if (ringArc) {
-                const CIRC = 75.4;  // 2 * π * 12
-                const progress = Math.min(count / effLimit, 1);
-                ringArc.style.strokeDashoffset = CIRC * (1 - progress);
-            }
-            if (ringWrap) ringWrap.classList.toggle('over-quota', overQuota);
-
-            // ── Popover Indicators ──
-            const popoverUsed = document.getElementById('popover-used');
-            const popoverLeft = document.getElementById('popover-left');
-            const popoverProgressBar = document.getElementById('popover-progress-bar');
-            const popoverPercent = document.getElementById('popover-percent');
-            const popoverReset = document.getElementById('popover-reset');
-            const quotaPopover = document.getElementById('ai-quota-popover');
-            const pct = Math.min((count / effLimit) * 100, 100);
-
-            if (popoverUsed) popoverUsed.textContent = `${count} / ${effLimit}`;
-            if (popoverReset) popoverReset.textContent = getQuotaResetLabel(quota);
-            if (popoverLeft) {
-                popoverLeft.textContent = remaining;
-                popoverLeft.className = 'value ' + (overQuota ? 'status-error' : remaining <= 3 ? 'status-warn' : 'status-ok');
-            }
-            if (popoverPercent) popoverPercent.textContent = `${Number(pct.toFixed(1))}%`;
-            if (quotaPopover) {
-                quotaPopover.classList.toggle('quota-state-error', overQuota);
-                quotaPopover.classList.toggle('quota-state-warn', !overQuota && remaining <= 3);
-            }
-            if (popoverProgressBar) {
-                popoverProgressBar.style.width = `${pct}%`;
-                popoverProgressBar.classList.toggle('warning-progress', overQuota || remaining <= 3);
-            }
+            const state = overQuota ? 'empty' : remaining <= 3 ? 'low' : 'available';
+            document.getElementById('ai-quota-trigger').dataset.quotaState = state;
+            document.getElementById('ai-quota-popover').dataset.quotaState = state;
+            const fraction = effLimit > 0 ? Math.min(remaining / effLimit, 1) : 0;
+            document.getElementById('quota-arc').style.strokeDashoffset = 100 * (1 - fraction);
+            const remainingPercent = Math.round(fraction * 1000) / 10;
+            document.getElementById('popover-left').textContent = `${remainingPercent}%`;
+            document.getElementById('popover-used').textContent = `${(100 - remainingPercent).toFixed(1).replace(/\.0$/, "")}%`;
+            document.getElementById('popover-reset').textContent = getQuotaResetLabel(quota);
+            document.getElementById('popover-progress-bar').style.width = `${fraction * 100}%`;
 
             // ── Disable/Enable Input when limit is reached ──
             if (input) {
@@ -1011,22 +985,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         // ─── Popover & Quota Purchase Actions ─────────────────────
-        const quotaRingWrap = document.getElementById('ai-quota-ring-wrap');
+        const quotaTrigger = document.getElementById('ai-quota-trigger');
         const quotaPopover = document.getElementById('ai-quota-popover');
         const popoverClose = document.getElementById('ai-quota-popover-close');
 
         function showQuota(open) {
             quotaPopover.classList.toggle('hidden', !open);
-            quotaRingWrap.setAttribute('aria-expanded', String(open));
+            quotaTrigger.setAttribute('aria-expanded', String(open));
         }
 
-        quotaRingWrap.addEventListener('click', () => showQuota(quotaPopover.classList.contains('hidden')));
+        quotaTrigger.addEventListener('click', () => showQuota(quotaPopover.classList.contains('hidden')));
         popoverClose.addEventListener('click', () => {
             showQuota(false);
-            quotaRingWrap.focus();
+            quotaTrigger.focus();
         });
         document.addEventListener('click', (event) => {
-            if (!quotaPopover.classList.contains('hidden') && !event.target.closest('#ai-quota-ring-wrap, #ai-quota-popover')) showQuota(false);
+            if (!quotaPopover.classList.contains('hidden') && !event.target.closest('#ai-quota-trigger, #ai-quota-popover')) showQuota(false);
         });
         chatWindow.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !quotaPopover.classList.contains('hidden')) {
