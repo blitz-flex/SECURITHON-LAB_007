@@ -8,7 +8,9 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.api.deps import ReportLanguage
 from app.api.v1.endpoints.infrasec import live_labs
+from app.services.lab_translation import localized_labs
 from app.services.arena.registry import get_validator
 from app.services.challenge_metadata_service import CATALOGS, ChallengeMetadata, local_labs
 
@@ -67,8 +69,11 @@ def _change(lab_id: str, changes: dict | None) -> None:
 
 
 @router.get("/curriculum")
-def get_curriculum(category: str = "", search: str = "", disabled_only: bool = False):
-    labs = local_labs() + live_labs()
+def get_curriculum(
+    category: str = "", search: str = "", disabled_only: bool = False,
+    language: ReportLanguage = "en",
+):
+    labs = localized_labs(local_labs(), language) + live_labs(language)
     return [lab for lab in labs
             if (not disabled_only or lab.get("disabled"))
             and (not category or lab["category"].casefold() == category.casefold())

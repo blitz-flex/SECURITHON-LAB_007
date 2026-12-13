@@ -271,10 +271,10 @@
         <div class="ai-stat-card" style="--aic: #a855f7; --aic-rgb: 168,85,247;">
             <div class="ai-stat-top">
                 <div class="ai-stat-icon"><i class="fas fa-brain"></i></div>
-                <span class="ai-stat-badge">LIVE ANALYTICS</span>
+                <span class="ai-stat-badge">{{ tr['live_analytics'] }}</span>
             </div>
             <div>
-                <div class="ai-stat-label">Total Prompts Handled</div>
+                <div class="ai-stat-label">{{ tr['total_prompts_handled'] }}</div>
                 <div class="ai-stat-value" id="ai-stat-total-prompts">0</div>
             </div>
         </div>
@@ -282,10 +282,10 @@
         <div class="ai-stat-card" style="--aic: #00e59b; --aic-rgb: 0,229,155;">
             <div class="ai-stat-top">
                 <div class="ai-stat-icon"><i class="fas fa-microchip"></i></div>
-                <span class="ai-stat-badge">OPTIMAL</span>
+                <span class="ai-stat-badge">{{ tr['optimal'] }}</span>
             </div>
             <div>
-                <div class="ai-stat-label">Tokens Consumed</div>
+                <div class="ai-stat-label">{{ tr['tokens_consumed'] }}</div>
                 <div class="ai-stat-value" id="ai-stat-tokens">0k</div>
             </div>
         </div>
@@ -293,10 +293,10 @@
         <div class="ai-stat-card" style="--aic: #3b82f6; --aic-rgb: 59,130,246;">
             <div class="ai-stat-top">
                 <div class="ai-stat-icon"><i class="fas fa-bolt"></i></div>
-                <span class="ai-stat-badge">FAST</span>
+                <span class="ai-stat-badge">{{ tr['fast'] }}</span>
             </div>
             <div>
-                <div class="ai-stat-label">Avg Response Time</div>
+                <div class="ai-stat-label">{{ tr['avg_response_time'] }}</div>
                 <div class="ai-stat-value" id="ai-stat-avg-time">-</div>
             </div>
         </div>
@@ -304,10 +304,10 @@
         <div class="ai-stat-card" style="--aic: #f59e0b; --aic-rgb: 245,158,11;">
             <div class="ai-stat-top">
                 <div class="ai-stat-icon"><i class="fas fa-thumbs-up"></i></div>
-                <span class="ai-stat-badge">HIGH RATING</span>
+                <span class="ai-stat-badge">{{ tr['high_rating'] }}</span>
             </div>
             <div>
-                <div class="ai-stat-label">Helpfulness Score</div>
+                <div class="ai-stat-label">{{ tr['helpfulness_score'] }}</div>
                 <div class="ai-stat-value" id="ai-stat-helpfulness">-</div>
             </div>
         </div>
@@ -319,26 +319,26 @@
         <div class="ai-panel">
             <div class="ai-panel-head">
                 <div class="ai-panel-title">
-                    <i class="fas fa-satellite-dish" style="color:var(--primary);"></i> Live AI Query Feed
+                    <i class="fas fa-satellite-dish" style="color:var(--primary);"></i> {{ tr['live_ai_query_feed'] }}
                 </div>
                 <span class="ai-live-badge" style="color:var(--primary); background:rgba(0,229,155,0.08); border:1px solid rgba(0,229,155,0.18);">
-                    REALTIME STREAM
+                    {{ tr['realtime_stream'] }}
                 </span>
             </div>
             <div style="max-height:360px; overflow-y:auto;">
                 <table class="ai-table">
                     <thead>
                         <tr>
-                            <th>Student</th>
-                            <th>Category</th>
-                            <th>Prompt Summary</th>
+                            <th>{{ tr['student'] }}</th>
+                            <th>{{ tr['category'] }}</th>
+                            <th>{{ tr['prompt_summary'] }}</th>
                             <th style="width:30px;"></th>
                         </tr>
                     </thead>
                     <tbody id="aiQueryFeedBody">
                         <tr>
                             <td colspan="4" style="text-align:center; color:var(--text-muted); padding:35px; font-size:0.75rem;">
-                                <i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i> Loading live AI database analytics...
+                                <i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i> {{ tr['loading_live_ai_database_analytics'] }}
                             </td>
                         </tr>
                     </tbody>
@@ -350,10 +350,10 @@
         <div class="ai-panel">
             <div class="ai-panel-head">
                 <div class="ai-panel-title">
-                    <i class="fas fa-fire-alt" style="color:#a855f7;"></i> Trending Cyber Topics
+                    <i class="fas fa-fire-alt" style="color:#a855f7;"></i> {{ tr['trending_cyber_topics'] }}
                 </div>
                 <span class="ai-live-badge" style="color:#a855f7; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.18);">
-                    TOPIC ANALYTICS
+                    {{ tr['topic_analytics'] }}
                 </span>
             </div>
             <div id="aiTopicContainer" style="padding:20px; display:flex; flex-direction:column; gap:16px;">

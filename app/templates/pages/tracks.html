@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-{% block title %}Securithon Lab | Initialize Vector{% endblock %}
+{% block title %}{{ tr['securithon_lab_initialize_vector'] }}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_static('css/pages/tracks.css') }}">
@@ -10,10 +10,10 @@
     <div class="tracks-intro">
         <div class="system-status">
             <span class="pulse-dot"></span>
-            Operational Intelligence / Mission Vectors
+            {{ tr['operational_intelligence_mission_vectors'] }}
         </div>
-        <h1>Initialize <span class="text-gradient">Vector</span></h1>
-        <p class="hero-desc">Select a tactical specialization to begin your operational simulation. Each vector contains specialized training modules and live-fire simulations.</p>
+        <h1>{{ tr['choose_track'] }} <span class="text-gradient">{{ tr['vector'] }}</span></h1>
+        <p class="hero-desc">{{ tr['select_a_tactical_specialization_to_begin_your'] }}</p>
     </div>
 
     <div class="tracks-grid">
@@ -23,14 +23,14 @@
                 <div class="track-icon"><i class="fas fa-code" style="color: var(--primary-app); font-size: 1.5rem;"></i></div>
                 <div class="track-title-block">
                     <h3 style="font-size: 1.25rem; font-weight: 700; color: #fff; margin: 0 0 4px;">AppSec</h3>
-                    <span class="track-badge">Application Security</span>
+                    <span class="track-badge">{{ tr['application_security'] }}</span>
                 </div>
             </div>
-            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1rem;">Secure the core logic. You'll deal with Python/Node.js backends where middleware flaws allow unauthorized data access.</p>
+            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1rem;">{{ tr['secure_the_core_logic_you_ll_deal'] }}</p>
             <ul class="track-objectives">
-                <li><i class="fas fa-bullseye"></i> Fix Broken Authentication</li>
-                <li><i class="fas fa-bullseye"></i> Prevent SQL Injection</li>
-                <li><i class="fas fa-bullseye"></i> Secure API Design</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['fix_broken_authentication'] }}</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['prevent_sql_injection'] }}</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['secure_api_design'] }}</li>
             </ul>
             <div class="tech-stack">
                 <span class="tech-tag">Python</span>
@@ -38,7 +38,7 @@
                 <span class="tech-tag">OAuth2</span>
                 <span class="tech-tag">FastAPI</span>
             </div>
-            <a href="/arena?track=appsec" class="btn-start">Initialize Vector</a>
+            <a href="/arena?track=appsec" class="btn-start">{{ tr['initialize_vector'] }}</a>
         </div>
 
         <!-- InfraSec Track -->
@@ -47,14 +47,14 @@
                 <div class="track-icon"><i class="fas fa-server" style="color: var(--primary-infra); font-size: 1.5rem;"></i></div>
                 <div class="track-title-block">
                     <h3 style="font-size: 1.25rem; font-weight: 700; color: #fff; margin: 0 0 4px;">InfraSec</h3>
-                    <span class="track-badge">Infrastructure Security</span>
+                    <span class="track-badge">{{ tr['infrastructure_security'] }}</span>
                 </div>
             </div>
-            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1rem;">Hardening the perimeter. Reconfigure distributed systems to ensure minimal privilege and strict network isolation.</p>
+            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1rem;">{{ tr['hardening_the_perimeter_reconfigure_distributed_systems_to'] }}</p>
             <ul class="track-objectives">
-                <li><i class="fas fa-bullseye"></i> Network Segregation</li>
-                <li><i class="fas fa-bullseye"></i> Container Security</li>
-                <li><i class="fas fa-bullseye"></i> Web Server Hardening</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['network_segregation'] }}</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['container_security'] }}</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['web_server_hardening'] }}</li>
             </ul>
             <div class="tech-stack">
                 <span class="tech-tag">Nginx</span>
@@ -62,7 +62,7 @@
                 <span class="tech-tag">K8s</span>
                 <span class="tech-tag">Terraform</span>
             </div>
-            <a href="/arena?track=infrasec" class="btn-start">Initialize Vector</a>
+            <a href="/arena?track=infrasec" class="btn-start">{{ tr['initialize_vector'] }}</a>
         </div>
 
         <!-- PromptSec Track -->
@@ -71,14 +71,14 @@
                 <div class="track-icon"><i class="fas fa-robot" style="color: var(--primary-prompt); font-size: 1.5rem;"></i></div>
                 <div class="track-title-block">
                     <h3 style="font-size: 1.25rem; font-weight: 700; color: #fff; margin: 0 0 4px;">PromptSec</h3>
-                    <span class="track-badge">AI & LLM Security</span>
+                    <span class="track-badge">{{ tr['ai_llm_security'] }}</span>
                 </div>
             </div>
-            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1rem;">The new frontier. Secure Large Language Models against manipulation and data leakage from RAG systems.</p>
+            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1rem;">{{ tr['the_new_frontier_secure_large_language_models'] }}</p>
             <ul class="track-objectives">
-                <li><i class="fas fa-bullseye"></i> Prompt Injection Vectors</li>
-                <li><i class="fas fa-bullseye"></i> RAG Poisoning</li>
-                <li><i class="fas fa-bullseye"></i> Defensive Filtering</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['prompt_injection_vectors'] }}</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['rag_poisoning'] }}</li>
+                <li><i class="fas fa-bullseye"></i> {{ tr['defensive_filtering'] }}</li>
             </ul>
             <div class="tech-stack">
                 <span class="tech-tag">LLM</span>
@@ -86,7 +86,7 @@
                 <span class="tech-tag">Vector DB</span>
                 <span class="tech-tag">Gemini</span>
             </div>
-            <a href="/arena?track=promptsec" class="btn-start">Initialize Vector</a>
+            <a href="/arena?track=promptsec" class="btn-start">{{ tr['initialize_vector'] }}</a>
         </div>
     </div>
 </div>

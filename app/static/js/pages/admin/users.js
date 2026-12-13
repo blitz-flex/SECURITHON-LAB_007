@@ -28,6 +28,10 @@ export async function loadFleet() {
     renderFleetTable(getFilteredAndSortedUsers());
 }
 
+function fleetRank(user) {
+    return user.is_superuser ? 'admin' : (user.points > 1000 ? 'elite' : 'recruit');
+}
+
 function getFilteredAndSortedUsers() {
     let result = [...allUsers];
 
@@ -36,11 +40,11 @@ function getFilteredAndSortedUsers() {
     const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
     if (query) {
         result = result.filter(u => {
-            const rank = u.is_superuser ? 'admin' : (u.points > 1000 ? 'elite' : 'recruit');
+            const rank = fleetRank(u);
             const status = u.is_active ? 'active' : 'banned';
             return u.username.toLowerCase().includes(query) || 
-                   rank.includes(query) || 
-                   status.includes(query) ||
+                   rank.includes(query) || ui[rank].toLowerCase().includes(query) ||
+                   status.includes(query) || (u.is_active ? ui.active : ui.user_banned).toLowerCase().includes(query) ||
                    String(u.points).includes(query);
         });
     }
@@ -110,15 +114,16 @@ export function initFleetSearch() {
     });
 }
 
+const relativeTime = new Intl.RelativeTimeFormat(document.documentElement.lang);
+
 function formatTimeAgo(isoString) {
-    if (!isoString) return 'Never';
+    if (!isoString) return ui.never_seen;
     const date = new Date(isoString.endsWith('Z') ? isoString : isoString + 'Z');
     const now = new Date();
     const diffSec = Math.floor((now - date) / 1000);
-    if (diffSec < 60) return 'Just now';
-    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} mins ago`;
-    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} hours ago`;
-    return `${Math.floor(diffSec / 86400)} days ago`;
+    if (diffSec < 60) return ui.just_now;
+    const [unit, seconds] = diffSec < 3600 ? ['minute', 60] : diffSec < 86400 ? ['hour', 3600] : ['day', 86400];
+    return relativeTime.format(-Math.floor(diffSec / seconds), unit);
 }
 
 function renderFleetTable(users) {
@@ -133,8 +138,8 @@ function renderFleetTable(users) {
         listContainer.innerHTML = `
             <div class="fleet-empty" style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
                 <i class="fas fa-user-slash" style="font-size: 2rem; color: rgba(255,255,255,0.2); margin-bottom: 12px; display: block;"></i>
-                <div style="font-size: 0.95rem; font-weight: 600; color: #e5e7eb; margin-bottom: 4px;">No Operatives Found</div>
-                <div style="font-size: 0.8rem; color: var(--text-muted);">No operatives match your search query or filter criteria.</div>
+                <div style="font-size: 0.95rem; font-weight: 600; color: #e5e7eb; margin-bottom: 4px;">${ui.no_users}</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">${ui.users_filter}</div>
             </div>`;
         return;
     }
@@ -142,7 +147,7 @@ function renderFleetTable(users) {
     const now = new Date();
 
     listContainer.innerHTML = users.map(u => {
-        const rank     = u.is_superuser ? 'ADMIN' : (u.points > 1000 ? 'ELITE' : 'RECRUIT');
+        const rank = fleetRank(u);
         const initial  = (u.username[0] || '?').toUpperCase();
         
         // Calculate live online status (active in last 5 mins)
@@ -160,24 +165,24 @@ function renderFleetTable(users) {
                 <span class="fleet-avatar">${initial}</span>
                 <span class="fleet-name-cell${u.username.length > 10 ? ' is-truncated' : ''}"${u.username.length > 10 ? ` data-tooltip="${u.username}"` : ''}>${u.username.length > 10 ? u.username.slice(0, 10) + '\u2026' : u.username}</span>
             </div>
-            <div><span class="badge ${rank.toLowerCase()}">${rank}</span></div>
+            <div><span class="badge ${rank}">${ui[rank]}</span></div>
             <div style="font-family:var(--font-data);color:var(--text-main);">${(u.points||0).toLocaleString()}</div>
             <div style="display:flex;align-items:center;justify-content:center;gap:7px;">
                 <span class="status-indicator ${isOnline ? 'online' : 'offline'}"></span>
                 <span style="font-size:0.75rem;font-family:var(--font-data);color:${u.is_active ? 'var(--primary)' : 'var(--danger)'};"
-                >${u.is_active ? (isOnline ? 'ONLINE' : 'ACTIVE') : 'BANNED'}</span>
+                >${u.is_active ? (isOnline ? ui.user_online : ui.active_status) : ui.user_banned}</span>
             </div>
             <div style="font-size:0.75rem;font-family:var(--font-data);color:var(--text-muted);justify-content:center;">${lastActiveFormatted}</div>
             <div style="display:flex;align-items:center;gap:5px;">
                 <button class="btn btn-sm"
                     onclick="openOperativeModal(${u.id})"
                     style="padding:3px 9px;font-size:0.7rem;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);color:#60a5fa;cursor:pointer;"
-                    title="View profile"
+                    title="${ui.view_profile}"
                 ><i class="fas fa-eye"></i></button>
                 <button class="btn btn-sm btn-danger"
                     onclick="deleteOperative(${u.id})"
                     style="padding:3px 9px;font-size:0.7rem;"
-                    title="Delete operative"
+                    title="${ui.delete_user}"
                 ><i class="fas fa-trash-alt"></i></button>
             </div>
         </div>`;
@@ -255,7 +260,7 @@ document.addEventListener('click', () => {
 export function exportFleetData(format) {
     document.getElementById('fleetExportMenu')?.classList.remove('show');
     if (!allUsers.length) {
-        showToast('NO_DATA_TO_EXPORT', 'error');
+        showToast(ui.no_export, 'error');
         return;
     }
 
@@ -286,7 +291,7 @@ function downloadFile(content, filename) {
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
-    showToast('EXPORT_DOWNLOAD_STARTED', 'info');
+    showToast(ui.export_started, 'info');
 }
 
 export function openOperativeModal(uid) {
@@ -299,14 +304,13 @@ export function openOperativeModal(uid) {
     document.getElementById('modal-xp').innerText       = (user.points || 0).toLocaleString();
 
     // Rank
-    const rank = user.is_superuser ? 'Admin' : (user.points > 1000 ? 'Elite' : 'Recruit');
-    document.getElementById('modal-rank').innerText = rank;
+    document.getElementById('modal-rank').innerText = ui[fleetRank(user)];
 
     // Status dot + label
     const isActive = user.is_active;
     const dot = document.getElementById('modal-status-dot');
     const statusEl = document.getElementById('modal-status');
-    statusEl.innerText = isActive ? 'Active' : 'Banned';
+    statusEl.innerText = isActive ? ui.active : ui.user_banned;
     statusEl.style.color = isActive ? 'var(--primary)' : 'var(--danger, #ef4444)';
     dot.style.background = isActive ? 'var(--primary)' : '#ef4444';
     dot.style.boxShadow  = isActive ? '0 0 6px var(--primary)' : '0 0 6px #ef4444';
@@ -426,10 +430,10 @@ if (typeof window !== 'undefined') {
 }
 
 export async function deleteOperative(uid) {
-    if (!confirm('PERMANENTLY DELETE OPERATIVE? This action cannot be undone!')) return;
+    if (!confirm(ui.confirm_delete_user)) return;
     const res = await fetchWithAuth(`/api/v1/admin/users/${uid}`, { method: 'DELETE' });
     if (res.ok) {
-        showToast('OPERATIVE_REMOVED_PERMANENTLY', 'error');
+        showToast(ui.user_removed, 'error');
         loadFleet();
         document.getElementById('operativeModal')?.classList.remove('show');
     } else {

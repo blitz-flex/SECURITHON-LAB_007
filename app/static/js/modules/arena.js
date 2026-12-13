@@ -110,10 +110,10 @@ export class Arena {
         if (key === 'expert' || key === 'extreme') key = 'critical';
 
         const labels = {
-            easy: 'EASY',
-            medium: 'MEDIUM',
-            hard: 'HARD',
-            critical: 'CRITICAL'
+            easy: ui.easy,
+            medium: ui.medium,
+            hard: ui.hard,
+            critical: ui.critical
         };
 
         if (!labels[key]) key = 'medium';
@@ -184,7 +184,7 @@ export class Arena {
         const solvedClass = isSolved ? 'solved' : '';
         const lockedClass = isLocked ? 'locked' : '';
         const liveClass = entry.isLive ? 'live-item' : '';
-        const category = this.escapeHtml(entry.category || '');
+        const category = this.escapeHtml(ui.categories[entry.category] || entry.category || '');
         const file = this.escapeHtml(entry.file || entry.file_context || '');
         const stage = entry.stage ? entry.stage.toUpperCase() : '';
         const rawTitle = entry.label || entry.display_title || entry.targetLabel || entry.title || entry.id;
@@ -195,11 +195,11 @@ export class Arena {
                 <button class="ch-item ${lockedClass} ${liveClass}" data-challenge="${this.escapeHtml(entry.id)}" data-locked="true" data-prev="${this.escapeHtml(prevChallengeTitle)}">
                     <div class="ch-item-top">
                          <span class="diff-badge diff-${diff.key}" style="opacity:0.4;">${diff.label}</span>
-                         <span class="ch-lock-badge"><i class="fas fa-lock"></i> LOCKED</span>
+                         <span class="ch-lock-badge"><i class="fas fa-lock"></i> ${ui.locked}</span>
                     </div>
                     <div class="ch-name" style="opacity:0.65;"><i class="fas fa-lock" style="font-size:0.72rem; margin-right:6px; color:#f85149;"></i>${this.escapeHtml(String(listTitle))}</div>
                     <div class="ch-meta">
-                        <span class="ch-cat" style="color:rgba(248,81,73,0.8);"><i class="fas fa-key"></i> REQUIRES UNLOCK</span>
+                        <span class="ch-cat" style="color:rgba(248,81,73,0.8);"><i class="fas fa-key"></i> ${ui.requires}</span>
                     </div>
                 </button>
             `;
@@ -213,7 +213,7 @@ export class Arena {
                      <span class="diff-badge diff-${diff.key}" title="CVSS ${entry.cvss ?? 'N/A'}">${diff.label}</span>
                      ${stage ? `<span class="intel-stage-badge stage-${entry.stage}" style="font-size:0.5rem; padding:1px 5px; margin-left:4px;">${stage}</span>` : ''}
                      ${apiTag}
-                     ${isSolved ? '<i class="fas fa-check-circle ch-solved-icon" title="Solved"></i>' : ''}
+                     ${isSolved ? `<i class="fas fa-check-circle ch-solved-icon" title="${ui.solved}"></i>` : ''}
                 </div>
                 <div class="ch-name">${this.escapeHtml(String(listTitle))}</div>
                 <div class="ch-meta">
@@ -252,7 +252,7 @@ export class Arena {
             document.body.appendChild(noticeContainer);
         }
 
-        const requiredMsg = prevTitle ? `Complete <strong style="color: #6ee7b7;">${this.escapeHtml(prevTitle)}</strong> first to unlock.` : 'Complete the previous lab to unlock.';
+        const requiredMsg = prevTitle && document.documentElement.lang === 'en' ? `Complete <strong style="color: #6ee7b7;">${this.escapeHtml(prevTitle)}</strong> first to unlock.` : ui.complete_the_previous_lab_to_unlock;
 
         noticeContainer.innerHTML = `
             <div style="display: flex; align-items: flex-start; gap: 12px;">
@@ -261,7 +261,7 @@ export class Arena {
                 </div>
                 <div>
                     <div style="font-weight: 800; font-size: 0.88rem; color: #fff; letter-spacing: 0.5px; font-family: var(--font-mono, monospace);">
-                        MISSION LOCKED 🔒
+                        ${ui.locked} 🔒
                     </div>
                     <div style="font-size: 0.78rem; color: rgba(255,255,255,0.75); margin-top: 4px; line-height: 1.4;">
                         ${requiredMsg}
@@ -296,8 +296,8 @@ export class Arena {
             const yearLimit = Number(group.items[0]?.yearLimit || group.items.length);
             const groupTitle = group.isMonth
                 ? `${group.label} CVE`
-                : group.isYear ? `${group.label} INFRASEC TOP ${yearLimit}` : group.label;
-            const groupMeta = group.isYear ? `${group.items.length}/${yearLimit} TASKS` : `${group.items.length} TASKS`;
+                : group.isYear ? `${group.label} INFRASEC TOP ${yearLimit}` : (ui.categories[group.label] || group.label);
+            const groupMeta = group.isYear ? `${group.items.length}/${yearLimit} ${ui.tasks}` : `${group.items.length} ${ui.tasks}`;
 
             let isPrevSolvedInGroup = true;
 
@@ -353,6 +353,26 @@ export class Arena {
         }
     }
 
+    renderBriefing(challenge) {
+        if (!challenge) return;
+        const rawTitle = challenge.label || challenge.display_title || challenge.title || challenge.id;
+        this.elements.instLabel.textContent = this.cleanChallengeTitle(rawTitle);
+        this.elements.cweBadge.textContent = challenge.cwe || 'CWE';
+        this.elements.instText.textContent = challenge.task || challenge.inst || '';
+
+        // Reset scroll to top
+        const briefingPane = document.getElementById('briefingPane');
+        if (briefingPane) {
+            briefingPane.scrollTop = 0;
+        }
+
+        // Typewriter effect for briefing / situation report
+        this.typeWriter(
+            challenge.situationReport || challenge.briefing,
+            this.elements.briefingText
+        );
+    }
+
     selectChallenge(id) {
         const btn = this.elements.list?.querySelector(`[data-challenge="${CSS.escape(id)}"]`);
         if (btn && btn.dataset.locked === 'true') {
@@ -374,25 +394,7 @@ export class Arena {
         
         this.renderCode(id);
         
-        const challenge = this.challenges[id];
-        if (challenge) {
-            const rawTitle = challenge.label || challenge.display_title || challenge.title || id;
-            this.elements.instLabel.textContent = this.cleanChallengeTitle(rawTitle);
-            this.elements.cweBadge.textContent = challenge.cwe || 'CWE';
-            this.elements.instText.textContent = challenge.task || challenge.inst || '';
-
-            // Reset scroll to top
-            const briefingPane = document.getElementById('briefingPane');
-            if (briefingPane) {
-                briefingPane.scrollTop = 0;
-            }
-
-            // Typewriter effect for briefing / situation report
-            this.typeWriter(
-                challenge.situationReport || challenge.briefing,
-                this.elements.briefingText
-            );
-        }
+        this.renderBriefing(this.challenges[id]);
 
         if (!isSameChallenge || this.state.activeTab !== 'code') {
             this.switchTab('briefing');
@@ -577,7 +579,7 @@ export class Arena {
         if (this.isChallengeSolved(id)) {
             this.updateResetState(id);
             if (this.terminal) {
-                this.terminal.log('Completed challenge is locked. Reset is disabled after reward is granted.', 'SYS', '#d29922');
+                this.terminal.log(ui.completed_challenge_is_locked_reset_is, 'SYS', '#d29922');
             }
             return;
         }
@@ -610,8 +612,8 @@ export class Arena {
         this.elements.resetBtn.disabled = solved;
         this.elements.resetBtn.classList.toggle('is-disabled', solved);
         this.elements.resetBtn.title = solved
-            ? 'Challenge completed. Reset is disabled after reward is granted.'
-            : 'Reset the current unsolved draft to the original vulnerable code.';
+            ? ui.challenge_completed_reset_is_disabled_after
+            : ui.reset_the_current_unsolved_draft_to;
     }
 
     async executeAttack() {
@@ -630,7 +632,7 @@ export class Arena {
                 animation.currentTime = 0;
             }
         };
-        showStatus('checking', 'Checking your patch…');
+        showStatus('checking', ui.checking_your_patch);
         try {
             const response = await fetch('/api/v1/arena/verify', {
                 method: 'POST',
@@ -646,12 +648,21 @@ export class Arena {
                 window.updateUI({ ...window.currentUser, points: result.points, solved_labs: JSON.stringify([...solved]) });
             }
             if (this.state.currentChallenge !== id) return;
-            const error = typeof result.detail === 'string' ? result.detail : 'Check your submission and try again.';
-            const message = response.ok ? result.message + (result.reward ? '  +' + result.reward + ' XP' : '') : error;
+            const challenge = this.challenges[id];
+            const raw = response.ok ? result.message : result.detail;
+            let message = typeof raw === 'string' ? ui.errors[raw] || raw : ui.check_your_submission_and_try_again;
+            if (response.ok && document.documentElement.lang === 'ka') {
+                if (raw === 'Static checks passed.') message = ui.passed;
+                else if (raw === challenge.sourceTask) message = challenge.task;
+                else if (raw?.startsWith('Check the file syntax and requirements.')) {
+                    message = [ui.syntax_check, challenge.hint].filter(Boolean).join(' ');
+                }
+            }
+            if (result.reward) message += `  +${result.reward} XP`;
             showStatus(result.success ? 'pass' : 'fail', message);
         } catch {
             if (this.state.currentChallenge === id) {
-                showStatus('error', 'Verification unavailable. Please retry.');
+                showStatus('error', ui.verification_unavailable_please_retry);
             }
         } finally {
             this.elements.attackBtn.disabled = false;
@@ -695,7 +706,7 @@ export class Arena {
             scoreBar.style.boxShadow = 'none';
             scoreStatus.style.color = 'var(--text-muted)';
             if (footerDesc) {
-                footerDesc.textContent = 'LOADING CHALLENGE MATRIX...';
+                footerDesc.textContent = ui.loading_challenge_matrix;
                 footerDesc.style.color = 'var(--text-muted)';
             }
             return;
@@ -712,7 +723,7 @@ export class Arena {
             scoreBar.style.boxShadow = '0 0 10px rgba(63, 185, 80, 0.5)';
             scoreStatus.style.color = 'var(--primary-app)';
             if (footerDesc) {
-                footerDesc.textContent = 'SYSTEM SECURE: ALL PATCHES APPLIED';
+                footerDesc.textContent = ui.system_secure_all_patches_applied;
                 footerDesc.style.color = 'var(--primary-app)';
             }
         } else if (percent > 0) {
@@ -728,14 +739,20 @@ export class Arena {
             scoreBar.style.boxShadow = '0 0 10px rgba(248, 81, 115, 0.5)';
             scoreStatus.style.color = 'var(--error)';
             if (footerDesc) {
-                footerDesc.textContent = 'SYSTEM VULNERABLE: URGENT ACTION REQUIRED';
+                footerDesc.textContent = ui.system_vulnerable_urgent_action_required;
                 footerDesc.style.color = 'var(--error)';
             }
         }
     }
     
     refreshChallenges(challenges) {
+        const id = this.state.currentChallenge;
+        const previous = this.challenges[id];
         this.challenges = challenges;
+        const current = challenges[id];
+        if (current && ['situationReport', 'label', 'task'].some(key => previous?.[key] !== current[key])) {
+            this.renderBriefing(current);
+        }
         if (!this.elements.list) {
             this.elements.list = document.getElementById('challengeList');
         }

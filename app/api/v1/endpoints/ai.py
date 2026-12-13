@@ -5,9 +5,8 @@ Provides a Socratic cybersecurity mentor powered by the Gemini API.
 import json
 import logging
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel
@@ -26,14 +25,10 @@ from app.services.ai_mentor_quota_service import (
     increment_quota_after_success,
 )
 from app.services.challenge_metadata_service import get_challenge_metadata
+from app.services.gemini import MENTOR_MODELS, generate_text
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-_GEMINI_MODELS = [
-    "gemini-3.1-flash-lite",
-    "gemini-3.5-flash-lite",
-]
 
 _SYSTEM_PROMPT = (
     "You are a Socratic Cybersecurity Mentor in the Securithon Lab Arena.\n"
@@ -41,7 +36,7 @@ _SYSTEM_PROMPT = (
     "STRICT GLOBAL DIRECTIVE:\n"
     "Under NO circumstances should you EVER provide ready-made solutions, complete working code, or copy-pasteable fixes.\n\n"
     "Rules:\n"
-    "1. Respond in the exact same language as the student's latest question.\n"
+    "1. Respond in {language}.\n"
     "2. Answer exactly what the student is asking. Do not drift into unrelated topics.\n"
     "3. NEVER output correct code snippets, fixed solutions, or copy-pasteable patches.\n"
     "4. Guide step-by-step using hints, targeted questions, or concept explanations.\n"
@@ -75,7 +70,7 @@ _STEP_BY_STEP_PROMPT = (
     "   Provide ONLY ONE focused micro-step or diagnostic question per response. "
     "Format it clearly as `[Step X/Y]: <Step Title>`.\n\n"
     "6. LANGUAGE MATCHING:\n"
-    "   Respond in the exact same language used by the student (e.g. Georgian, English, etc.).\n\n"
+    "   Respond in {language}.\n\n"
     "7. INTERACTIVE LOCK:\n"
     "   Require the student to answer your diagnostic question or modify their editor code "
     "before unlocking the next micro-step."
@@ -98,7 +93,7 @@ _ANALYZE_CODE_PROMPT = (
     "   Provide a single, targeted hint that steers the student toward formulating the fix independently, "
     "without revealing the fix itself.\n\n"
     "5. LANGUAGE MATCHING:\n"
-    "   Respond in the exact same language used by the student."
+    "   Respond in {language}."
 )
 
 
@@ -114,6 +109,7 @@ class ChatRequest(BaseModel):
     user_code: str
     messages: list[ChatMessage]
     mode: str | None = "socratic"
+    language: Literal["en", "ka"] | None = None
 
 
 class QuotaInfo(BaseModel):
@@ -209,6 +205,8 @@ async def _call_gemini(api_key: str, contents: list[dict], context: dict, mode: 
     elif mode == "analyze_code":
         base_prompt = _ANALYZE_CODE_PROMPT
 
+    language = {"ka": "Georgian", "en": "English"}.get(context.get("language"), "the language of the student's latest question")
+    base_prompt = base_prompt.replace("{language}", language)
     system_instruction = (
         f"{base_prompt}\n\nCurrent Challenge Context:\n"
         f"- Challenge: {context['title']} ({context['cwe']})\n"
@@ -221,20 +219,7 @@ async def _call_gemini(api_key: str, contents: list[dict], context: dict, mode: 
         "systemInstruction": {"parts": [{"text": system_instruction}]},
         "generationConfig": {"temperature": 0.3, "maxOutputTokens": 1024},
     }
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        last_status = 500
-        for model in _GEMINI_MODELS:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-            resp = await client.post(url, json=payload)
-            if resp.status_code == 200:
-                data = resp.json()
-                try:
-                    return data["candidates"][0]["content"]["parts"][0]["text"]
-                except (KeyError, IndexError):
-                    raise RuntimeError("AI service returned an empty response")
-            last_status = resp.status_code
-            logger.warning("Gemini model %s error %d: %s", model, resp.status_code, resp.text[:200])
-        raise RuntimeError(f"AI service returned status {last_status}")
+    return await generate_text(api_key, payload, models=MENTOR_MODELS)
 
 
 # ── Route ───────────────────────────────────────────────────────────────────────
@@ -269,18 +254,18 @@ async def chat_with_mentor(
 
     if not api_key:
         return ChatResponse(
-            reply="⚠️ AI Mentor is offline. Server Gemini API key is not configured.",
+            reply="AI მენტორი გამორთულია. Gemini-ის გასაღები არ არის მითითებული." if request.language == "ka" else "⚠️ AI Mentor is offline. Server Gemini API key is not configured.",
             points=points,
             quota=quota_info,
         )
 
     try:
         contents = _build_gemini_contents(request.messages, request.user_code)
-        reply = await _call_gemini(api_key, contents, context, mode=request.mode)
+        reply = await _call_gemini(api_key, contents, {**context, "language": request.language}, mode=request.mode)
     except Exception as e:
         logger.error("AI mentor request failed: %s", type(e).__name__)
         return ChatResponse(
-            reply="AI Mentor is temporarily unavailable. Please try again.",
+            reply="AI მენტორი დროებით მიუწვდომელია. სცადეთ მოგვიანებით." if request.language == "ka" else "AI Mentor is temporarily unavailable. Please try again.",
             points=points,
             quota=quota_info,
         )

@@ -1603,7 +1603,7 @@ body.settings-modal-open {
 
 @media (max-width: 768px) {
     .settings-bento--2, .settings-bento {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: minmax(0, 1fr) !important;
         gap: 16px !important;
     }
     
@@ -1621,6 +1621,9 @@ body.settings-modal-open {
         align-items: flex-start !important;
         gap: 10px !important;
     }
+    .settings-layout .panel-header { flex-wrap: wrap; gap: 8px; }
+    .settings-layout :is(.panel-header, .panel-content) { padding-inline: 16px; }
+    .profile-avatar-info { min-width: 0; overflow-wrap: anywhere; }
     .settings-container {
         padding: 10px !important;
     }

@@ -4,11 +4,11 @@
 import { $ } from '../utils/dom.js';
 
 const sections = {
-    'profile': { title: 'Public Profile', desc: 'Manage how you appear in the Securithon ecosystem.' },
-    'security': { title: 'Security & Access', desc: 'Password and multi-factor authentication.' },
-    'notifications': { title: 'Notifications & Alerts', desc: 'Manage your email and in-app alert preferences.' },
-    'editor': { title: 'Code Editor', desc: 'Arena editor theme and typography.' },
-    'terminal': { title: 'Terminal UI', desc: 'Terminal display and cursor preferences.' }
+    'profile': { title: ui.public_profile, desc: ui.manage_how_you_appear_in_the },
+    'security': { title: ui.security_access, desc: ui.password_and_multi_factor_authentication },
+    'notifications': { title: ui.notifications_alerts, desc: ui.manage_your_email_and_in_app },
+    'editor': { title: ui.code_editor, desc: ui.arena_editor_theme_and_typography },
+    'terminal': { title: ui.terminal_ui, desc: ui.terminal_display_and_cursor_preferences }
 };
 const tabRoutes = {
     profile: '/settings/profile',
@@ -24,8 +24,8 @@ let settingsBaseline = null;
 let suppressDirtyCheck = false;
 
 const RANK_MAP = {
-    1: 'Recruit', 2: 'Rookie', 3: 'Scout', 4: 'Analyst', 5: 'Specialist',
-    6: 'Expert', 7: 'Senior', 8: 'Principal', 9: 'Elite', 10: 'Master',
+    1: ui.recruit, 2: ui.rookie, 3: ui.scout, 4: ui.analyst, 5: ui.specialist,
+    6: ui.expert, 7: ui.senior, 8: ui.principal, 9: ui.elite, 10: ui.master,
 };
 
 function collectFormState() {
@@ -77,7 +77,7 @@ function runWithoutDirtyTracking(fn) {
 function updateProgressPanel(points) {
     const pts = Math.max(0, Number(points) || 0);
     const lvl = Math.floor(pts / 1000) + 1;
-    const rank = (RANK_MAP[Math.min(lvl, 10)] || 'Recruit').toUpperCase();
+    const rank = (RANK_MAP[Math.min(lvl, 10)] || ui.recruit).toUpperCase();
     const xpIntoLevel = pts % 1000;
     const pct = xpIntoLevel / 10;
     const toNext = 1000 - xpIntoLevel;
@@ -85,17 +85,17 @@ function updateProgressPanel(points) {
     const rankEl = $('#profile-rank');
     if (rankEl) rankEl.textContent = rank;
     const xpEl = $('#profile-xp');
-    if (xpEl) xpEl.textContent = pts.toLocaleString();
+    if (xpEl) xpEl.textContent = pts.toLocaleString(document.documentElement.lang);
     const fillEl = document.getElementById('xp-bar-fill');
     if (fillEl) fillEl.style.width = pct + '%';
 
     const intoEl = $('#profile-xp-into');
-    if (intoEl) intoEl.textContent = `${xpIntoLevel.toLocaleString()} / 1,000 XP`;
+    if (intoEl) intoEl.textContent = `${xpIntoLevel.toLocaleString(document.documentElement.lang)} / ${(1000).toLocaleString(document.documentElement.lang)} XP`;
     const nextEl = $('#profile-xp-next');
     if (nextEl) {
         nextEl.textContent = toNext > 0
-            ? `${toNext.toLocaleString()} XP to next rank`
-            : 'Rank tier cap reached';
+            ? `${toNext.toLocaleString(document.documentElement.lang)} XP ${ui.next_rank}`
+            : ui.rank_tier_cap_reached;
     }
 }
 
@@ -106,7 +106,7 @@ function initSettingsDirtyTracking() {
             markSettingsDirty();
             if (sel === '#display-name-input') {
                 const avatarName = document.getElementById('profile-avatar-name-display');
-                if (avatarName) avatarName.textContent = el.value.trim() || 'Operative';
+                if (avatarName) avatarName.textContent = el.value.trim() || ui.operative;
             }
         });
         el?.addEventListener('change', markSettingsDirty);
@@ -168,13 +168,13 @@ function updatePasswordStrengthUI() {
             hint.textContent = '';
             hint.className = 'form-hint';
         } else if (!pass2?.value) {
-            hint.textContent = 'Re-enter your new password below.';
+            hint.textContent = ui.re_enter_your_new_password_below;
             hint.className = 'form-hint';
         } else if (value === pass2.value) {
-            hint.textContent = 'Passwords match.';
+            hint.textContent = ui.passwords_match;
             hint.className = 'form-hint is-match';
         } else {
-            hint.textContent = 'Passwords do not match.';
+            hint.textContent = ui.passwords_do_not_match;
             hint.className = 'form-hint is-mismatch';
         }
     }
@@ -213,23 +213,23 @@ function validatePasswordForm() {
 
     if (isSecuritySection) {
         if (!c) {
-            return { ok: false, message: 'Current password is required.' };
+            return { ok: false, message: ui.current_password_is_required };
         }
         if (!a && !b) {
-            return { ok: false, message: 'Password fields are required on this tab.' };
+            return { ok: false, message: ui.password_fields_are_required_on_this };
         }
     } else {
         if (!c && !a && !b) return { ok: true };
     }
 
     if ((a && !b) || (!a && b)) {
-        return { ok: false, message: 'Enter and confirm your new password.' };
+        return { ok: false, message: ui.enter_and_confirm_your_new_password };
     }
     if (a !== b) {
-        return { ok: false, message: 'Passwords do not match.' };
+        return { ok: false, message: ui.passwords_do_not_match };
     }
     if (!evaluatePassword(a).valid) {
-        return { ok: false, message: 'Password must be at least 8 characters and include a letter and a number.' };
+        return { ok: false, message: ui.password_must_be_at_least_8 };
     }
     return { ok: true };
 }
@@ -254,7 +254,7 @@ function bindPasswordVisibility(inputId, buttonId) {
     btn.addEventListener('click', () => {
         const show = input.type === 'password';
         input.type = show ? 'text' : 'password';
-        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        btn.setAttribute('aria-label', show ? ui.hide_password : ui.show_password);
         const icon = btn.querySelector('i');
         if (icon) icon.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
     });
@@ -331,10 +331,10 @@ function showMfaModalError(message) {
     el.hidden = !message;
 }
 
-function parseApiDetail(data, fallback = 'Request failed') {
+function parseApiDetail(data, fallback = ui.request_failed) {
     if (!data?.detail) return fallback;
     const d = data.detail;
-    if (typeof d === 'string') return d;
+    if (typeof d === 'string') return ui.errors[d] || d;
     if (Array.isArray(d)) return d.map((x) => x.msg || String(x)).join(', ');
     return fallback;
 }
@@ -446,11 +446,11 @@ function initMfaFlow() {
             const btn = document.getElementById('mfa-copy-secret');
             if (btn) {
                 const prev = btn.textContent;
-                btn.textContent = 'Copied';
+                btn.textContent = ui.copied;
                 setTimeout(() => { btn.textContent = prev; }, 2000);
             }
         } catch {
-            showMfaModalError('Could not copy. Select the key and copy manually.');
+            showMfaModalError(ui.could_not_copy_select_the_key);
         }
     });
 
@@ -651,7 +651,7 @@ export function switchTab(tabId, element, options = {}) {
 export async function saveSettings(event) {
     const btn = event.target;
     const originalText = btn.innerText;
-    btn.innerText = 'SAVING...';
+    btn.innerText = ui.saving;
     btn.disabled = true;
     
     // Gather all settings
@@ -674,7 +674,7 @@ export async function saveSettings(event) {
     if (!passwordCheck.ok) {
         showPasswordFormError(passwordCheck.message);
         updatePasswordStrengthUI();
-        btn.innerText = 'CHECK PASSWORD';
+        btn.innerText = ui.check_password;
         btn.style.background = 'var(--error)';
         setTimeout(() => {
             btn.innerText = originalText;
@@ -728,20 +728,20 @@ export async function saveSettings(event) {
                 }
                 if ($('#email-confirm-password')) $('#email-confirm-password').value = '';
                 window.updateUI(data);
-                showToast('PROFILE_UPDATED_SUCCESSFULLY', 'success');
+                showToast(ui.profile_updated_successfully, 'success');
             } else {
 
-                let detail = 'Could not save profile changes.';
+                let detail = ui.could_not_save_profile_changes;
                 try {
                     const err = await res.json();
-                    if (err.detail) detail = typeof err.detail === 'string' ? err.detail : detail;
+                    detail = parseApiDetail(err, detail);
                 } catch { /* ignore */ }
                 if (pass1?.value) {
                     showPasswordFormError(detail);
                 } else {
                     showToast(detail, 'error');
                 }
-                btn.innerText = 'UPDATE FAILED';
+                btn.innerText = ui.update_failed;
                 btn.style.background = 'var(--error)';
                 setTimeout(() => {
                     btn.innerText = originalText;
@@ -774,7 +774,7 @@ export async function saveSettings(event) {
     });
 
     setTimeout(() => {
-        btn.innerText = 'CHANGES APPLIED';
+        btn.innerText = ui.changes_applied;
         btn.style.background = 'linear-gradient(135deg, #58a6ff, #388bfd)';
         setTimeout(() => {
             btn.innerText = originalText;
@@ -787,7 +787,7 @@ export async function saveSettings(event) {
 export function discardChanges(event) {
     const btn = event.target;
     const originalText = btn.innerText;
-    btn.innerText = 'DISCARDING...';
+    btn.innerText = ui.discarding;
     btn.disabled = true;
 
     const saved = JSON.parse(localStorage.getItem('seclab_settings') || '{}');
@@ -817,7 +817,7 @@ export function discardChanges(event) {
     });
 
     setTimeout(() => {
-        btn.innerText = 'DISCARDED';
+        btn.innerText = ui.discarded;
         btn.style.background = 'var(--border-dim)';
         setTimeout(() => {
             btn.innerText = originalText;
@@ -838,30 +838,30 @@ export function updateMfaUI(enabled) {
     const headerBadge = document.getElementById('mfa-header-badge');
 
     if (enabled) {
-        if (desc) desc.textContent = 'Your account requires a 6-digit OTP verification code sent to your Email at sign-in.';
+        if (desc) desc.textContent = ui.your_account_requires_a_6_digit;
         if (btn) {
-            btn.innerHTML = '<i class="fas fa-shield-slash"></i> Disable Email 2FA';
+            btn.innerHTML = '<i class="fas fa-shield-slash"></i> ' + ui.disable_email;
             btn.classList.remove('btn-primary');
             btn.classList.add('btn-danger', 'mfa-toggle-btn--disable');
         }
         badge?.setAttribute('data-state', 'active');
-        if (text) text.textContent = 'Active';
+        if (text) text.textContent = ui.active;
         if (headerBadge) {
-            headerBadge.textContent = 'ON';
+            headerBadge.textContent = ui.on;
             headerBadge.classList.add('is-on');
         }
     } else {
-        if (desc) desc.textContent = 'Secure your account by sending a 6-digit verification OTP code to your registered Email upon sign-in.';
+        if (desc) desc.textContent = ui.secure_your_account_by_sending_a;
         if (btn) {
-            btn.innerHTML = '<i class="fas fa-shield-virus"></i> Enable Email 2FA';
+            btn.innerHTML = '<i class="fas fa-shield-virus"></i> ' + ui.enable_email;
             btn.classList.remove('btn-danger', 'mfa-toggle-btn--disable');
             btn.classList.add('btn-primary');
         }
         badge?.setAttribute('data-state', 'inactive');
 
-        if (text) text.textContent = 'Inactive';
+        if (text) text.textContent = ui.inactive;
         if (headerBadge) {
-            headerBadge.textContent = 'OFF';
+            headerBadge.textContent = ui.off;
             headerBadge.classList.remove('is-on');
         }
     }
@@ -873,7 +873,7 @@ export async function openMfaSetup() {
     const token = localStorage.getItem('token');
 
     if (!document.getElementById('mfa-setup-modal') || !token) {
-        showMfaModalError('You must be logged in to enable MFA.');
+        showMfaModalError(ui.you_must_be_logged_in_to);
         return;
     }
 
@@ -894,14 +894,14 @@ export async function openMfaSetup() {
         });
         const data = await res.json();
         if (!res.ok) {
-            throw new Error(parseApiDetail(data, 'Could not start MFA setup'));
+            throw new Error(parseApiDetail(data, ui.could_not_start_mfa_setup));
         }
 
         setMfaSetupPhase('ready');
         if (codeInput) setTimeout(() => codeInput.focus(), 150);
     } catch (err) {
         console.error('Error setting up MFA:', err);
-        showMfaModalError(err.message || 'Could not start MFA setup. Try again.');
+        showMfaModalError(err.message || ui.could_not_start_mfa_setup_try);
         setMfaSetupPhase('idle');
     } finally {
         setMfaToggleLoading(false);
@@ -911,7 +911,7 @@ export async function openMfaSetup() {
 
 export function closeMfaModal(force = false) {
     if (!force && mfaSetupInProgress) {
-        if (!confirm('Close without finishing setup?')) return;
+        if (!confirm(ui.close_without_finishing_setup)) return;
     }
     setMfaModalOpen(false);
     showMfaModalError('');
@@ -934,7 +934,7 @@ export async function verifyMfaCode() {
     const code = getMfaCodeValue();
 
     if (code.length !== 6) {
-        showMfaModalError('Enter the 6-digit code from your authenticator app.');
+        showMfaModalError(ui.enter_the_6_digit_code_from);
         return;
     }
 
@@ -959,7 +959,7 @@ export async function verifyMfaCode() {
             setMfaSetupPhase('success');
             setTimeout(() => closeMfaModal(true), 2000);
         } else {
-            showMfaModalError(parseApiDetail(data, 'Invalid code. Check the app and try again.'));
+            showMfaModalError(parseApiDetail(data, ui.invalid_code_check_the_app_and));
             if (codeInput) {
                 codeInput.value = '';
                 codeInput.disabled = false;
@@ -969,7 +969,7 @@ export async function verifyMfaCode() {
         }
     } catch (e) {
         console.error('Error verifying MFA:', e);
-        showMfaModalError('Network error. Please try again.');
+        showMfaModalError(ui.network_error_please_try_again);
         if (codeInput) {
             codeInput.disabled = false;
             codeInput.removeAttribute('aria-busy');
@@ -989,7 +989,7 @@ export async function disableMfa() {
 
     const password = $('#current-password-input')?.value;
     if (!password) {
-        showToast('Enter your current password above to disable two-factor authentication.', 'error');
+        showToast(ui.enter_your_current_password_above_to, 'error');
         $('#current-password-input')?.focus();
         return;
     }
@@ -1005,11 +1005,11 @@ export async function disableMfa() {
         if (res.ok) {
             await refreshMfaStatusFromServer();
         } else {
-            alert(parseApiDetail(data, 'Could not disable MFA.'));
+            alert(parseApiDetail(data, ui.could_not_disable_mfa));
         }
     } catch (e) {
         console.error('Error disabling MFA:', e);
-        alert('Network error while disabling MFA.');
+        alert(ui.network_error_while_disabling_mfa);
     } finally {
         setMfaToggleLoading(false);
     }
@@ -1061,11 +1061,11 @@ async function updateNotificationPreference() {
         });
         if (res.ok) {
             if (typeof showToast === 'function') {
-                showToast('Notification preferences updated', 'success');
+                showToast(ui.notification_preferences_updated, 'success');
             }
         } else {
             if (typeof showToast === 'function') {
-                showToast('Failed to update preferences', 'error');
+                showToast(ui.failed_to_update_preferences, 'error');
             }
         }
     } catch (e) {

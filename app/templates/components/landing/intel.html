@@ -2,24 +2,24 @@
 <section id="intel" class="intel-section mesh-bg">
     <div class="intel-container">
         <div class="section-title">
-            <h2>Three Threat Surfaces. <span style="color:var(--primary-app);">One Platform.</span></h2>
-            <p class="t-mono" style="color:var(--text-muted);">Choose your defense track and start closing security gaps today.</p>
+            <h2>{{ tr['three_threat_surfaces'] }} <span style="color:var(--primary-app);">{{ tr['one_platform'] }}</span></h2>
+            <p class="t-mono" style="color:var(--text-muted);">{{ tr['choose_your_defense_track_and_start_closing'] }}</p>
         </div>
 
         <div class="intel-grid">
             <div class="intel-card glow-border">
                 <div class="intel-icon ic-app"><i class="fas fa-shield-halved"></i></div>
-                <h3>Web & App Security</h3>
-                <p>Find SQL injections, broken logins, and XSS flaws in real applications. Write the code patch. Watch it stop the attack.</p>
+                <h3>{{ tr['web_app_security'] }}</h3>
+                <p>{{ tr['find_sql_injections_broken_logins_and_xss'] }}</p>
                 <div class="intel-tag" style="color:var(--primary-app);font-size:0.7rem;margin-top:1.5rem;font-family:var(--font-mono);letter-spacing:1px;">
-                    <i class="fas fa-arrow-right" style="margin-right:6px;"></i> OWASP Top 10 · JWT Attacks · CSRF
+                    <i class="fas fa-arrow-right" style="margin-right:6px;"></i> {{ tr['owasp_top_10_jwt_attacks_csrf'] }}
                 </div>
             </div>
 
             <div class="intel-card glow-border">
                 <div class="intel-icon ic-infra"><i class="fas fa-network-wired"></i></div>
                 <h3>Infrasec Forge</h3>
-                <p>Defend against active 2025/2026 CISA KEV threats. Harden Cloud-Native configurations, manage IAM secrets, and secure Terraform states.</p>
+                <p>{{ tr['defend_against_active_2025_2026_cisa_kev'] }}</p>
                 <div class="intel-tag" style="color:var(--primary-infra);font-size:0.7rem;margin-top:1.5rem;font-family:var(--font-mono);letter-spacing:1px;">
                     <i class="fas fa-arrow-right" style="margin-right:6px;"></i> CISA KEV · IAM · Terraform · Zero-Trust
                 </div>
@@ -27,10 +27,10 @@
 
             <div class="intel-card glow-border">
                 <div class="intel-icon ic-prompt"><i class="fas fa-robot"></i></div>
-                <h3>AI &amp; PromptSec</h3>
-                <p>The new frontier. Defend Large Language Models (LLMs) against prompt injection, RAG data poisoning, and unauthorized system prompt manipulation.</p>
+                <h3>{{ tr['ai_promptsec'] }}</h3>
+                <p>{{ tr['the_new_frontier_defend_large_language_models'] }}</p>
                 <div class="intel-tag" style="color:var(--primary-prompt);font-size:0.7rem;margin-top:1.5rem;font-family:var(--font-mono);letter-spacing:1px;">
-                    <i class="fas fa-arrow-right" style="margin-right:6px;"></i> Prompt Injection · RAG Defense · LLM Guardrails
+                    <i class="fas fa-arrow-right" style="margin-right:6px;"></i> {{ tr['prompt_injection_rag_defense_llm_guardrails'] }}
                 </div>
             </div>
         </div>

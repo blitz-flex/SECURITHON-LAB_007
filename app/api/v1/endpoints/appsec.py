@@ -9,7 +9,9 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from app.api.deps import ReportLanguage
 from app.services.challenge_metadata_service import local_labs
+from app.services.lab_translation import localized_labs
 from app.services.appsec_intel_service import (
     fetch_artifact_hub_policies,
     fetch_github_advisory,
@@ -63,8 +65,8 @@ async def _enrich_lab(lab: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("/curriculum")
-async def get_appsec_curriculum() -> list[dict]:
+async def get_appsec_curriculum(language: ReportLanguage = "en") -> list[dict]:
     """Return the live-enriched AppSec Fortress lab catalog."""
     base_labs = load_appsec_curriculum()
     enriched_labs = await asyncio.gather(*[_enrich_lab(lab) for lab in base_labs])
-    return list(enriched_labs)
+    return localized_labs(enriched_labs, language)

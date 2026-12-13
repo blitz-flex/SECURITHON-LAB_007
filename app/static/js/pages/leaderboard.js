@@ -6,7 +6,7 @@
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 10;
 const MAX_RANKS = 100;
-const numberFormat = new Intl.NumberFormat();
+const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -57,9 +57,9 @@ function rowMarkup(entry, { sticky = false } = {}) {
 
     const name = entry.full_name || entry.username;
     const handle = escapeHtml(entry.username);
-    const meTag = entry.is_me ? '<span class="lb-you">YOU</span>' : '';
+    const meTag = entry.is_me ? `<span class="lb-you">${ui.you_alt}</span>` : '';
     return `
-        <div class="${classes.join(' ')}" role="row"${sticky ? ' aria-label="Your ranking"' : ''}>
+        <div class="${classes.join(' ')}" role="row"${sticky ? ` aria-label="${ui.your_ranking}"` : ''}>
             <span class="lb-col-rank" role="cell">${rankCell(entry.rank)}</span>
             <span class="lb-col-player" role="cell">
                 ${avatarMarkup(name)}
@@ -69,15 +69,15 @@ function rowMarkup(entry, { sticky = false } = {}) {
                 </span>
             </span>
             <span class="lb-col-num lb-col-security" role="cell">
-                <span class="lb-metric-label">Completion</span>
+                <span class="lb-metric-label">${ui.completion}</span>
                 <span class="lb-sec ${securityClass(entry.security)}">${Number(entry.security)}%</span>
             </span>
             <span class="lb-col-num lb-col-efficiency" role="cell">
-                <span class="lb-metric-label">Efficiency</span>
+                <span class="lb-metric-label">${ui.efficiency}</span>
                 ${metricMarkup(entry.efficiency)}
             </span>
             <span class="lb-col-num lb-col-quality" role="cell">
-                <span class="lb-metric-label">Clean code</span>
+                <span class="lb-metric-label">${ui.clean_code}</span>
                 ${metricMarkup(entry.clean_code)}
             </span>
             <span class="lb-col-num lb-col-total" role="cell">
@@ -85,7 +85,7 @@ function rowMarkup(entry, { sticky = false } = {}) {
                 <span class="lb-xp">${numberFormat.format(entry.total ?? entry.points)}</span>
             </span>
             <span class="lb-col-num lb-col-delta" role="cell">
-                <span class="lb-metric-label">Change</span>
+                <span class="lb-metric-label">${ui.change}</span>
                 ${deltaMarkup(entry.delta)}
             </span>
         </div>
@@ -119,14 +119,14 @@ function renderPagination(totalPages) {
 
     pagination.hidden = totalPages <= 1;
     pagination.innerHTML = pagination.hidden ? '' : `
-        <button class="lb-control lb-page-btn" type="button" data-page="${currentPage - 1}" aria-label="Previous page"${currentPage === 1 ? ' disabled' : ''}>
+        <button class="lb-control lb-page-btn" type="button" data-page="${currentPage - 1}" aria-label="${ui.previous_page}"${currentPage === 1 ? ' disabled' : ''}>
             <i class="fas fa-chevron-left" aria-hidden="true"></i>
         </button>
         ${pages.map(page => page === null
             ? '<span class="lb-page-dots" aria-hidden="true">…</span>'
             : `<button class="lb-control lb-page-btn" type="button" data-page="${page}"${page === currentPage ? ' aria-current="page"' : ''}>${page}</button>`
         ).join('')}
-        <button class="lb-control lb-page-btn" type="button" data-page="${currentPage + 1}" aria-label="Next page"${currentPage === totalPages ? ' disabled' : ''}>
+        <button class="lb-control lb-page-btn" type="button" data-page="${currentPage + 1}" aria-label="${ui.next_page}"${currentPage === totalPages ? ' disabled' : ''}>
             <i class="fas fa-chevron-right" aria-hidden="true"></i>
         </button>
     `;
@@ -136,7 +136,7 @@ function renderPagination(totalPages) {
 }
 
 function renderPodium(leaders) {
-    const places = ['1st place', '2nd place', '3rd place'];
+    const places = [ui.n_1st_place, ui.n_2nd_place, ui.n_3rd_place];
     podiumSection.hidden = leaders.length === 0;
     podium.dataset.count = String(leaders.length);
     podium.innerHTML = leaders.map(entry => {
@@ -176,7 +176,7 @@ function renderPage(data, totalPages) {
     tableHead.hidden = top.length === 0 && !showPinned;
     status.hidden = !tableHead.hidden;
     status.classList.remove('lb-error');
-    status.textContent = status.hidden ? '' : 'No ranked players yet.';
+    status.textContent = status.hidden ? '' : ui.no_ranked_players_yet;
     renderPagination(totalPages);
 }
 
@@ -207,7 +207,7 @@ async function loadLeaderboard(page = currentPage) {
             window.location.assign('/login');
             return;
         }
-        if (!res.ok) throw new Error('Leaderboard request failed');
+        if (!res.ok) throw new Error(ui.leaderboard_request_failed);
 
         const data = await res.json();
         if (request.signal.aborted) return;
@@ -224,7 +224,7 @@ async function loadLeaderboard(page = currentPage) {
         console.error('Leaderboard load failed:', error);
         status.classList.add('lb-error');
         status.hidden = false;
-        status.textContent = 'Could not load the rankings. Select Refresh to try again.';
+        status.textContent = ui.could_not_load_the_rankings_select;
     } finally {
         if (activeRequest === request) {
             activeRequest = undefined;

@@ -10,12 +10,17 @@ from fastapi.templating import Jinja2Templates
 
 from app.api import deps
 from app.core.config import settings
+from app.web.i18n import CATALOGS
 from app.db.session import SessionLocal
 from app.services.ai_mentor_quota_service import get_quota_limit
 
 
 def _render(templates: Jinja2Templates, template: str, request: Request, **ctx) -> HTMLResponse:
-    return templates.TemplateResponse(request, template, {"version": settings.VERSION, "mentor_limit": get_quota_limit(), **ctx})
+    lang = "ka" if request.cookies.get("language") == "ka" else "en"
+    return templates.TemplateResponse(request, template, {
+        "version": settings.VERSION, "mentor_limit": get_quota_limit(),
+        "lang": lang, "tr": CATALOGS[lang], **ctx,
+    }, headers={"Cache-Control": "private, no-cache", "Vary": "Cookie"})
 
 
 def _request_bearer_token(request: Request) -> str | None:

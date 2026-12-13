@@ -197,10 +197,10 @@
         <div class="infra-stat-card" style="--isc: #00e59b; --isc-rgb: 0,229,155;">
             <div class="infra-stat-top">
                 <div class="infra-stat-icon"><i class="fas fa-server"></i></div>
-                <span class="infra-stat-badge">NOMINAL</span>
+                <span class="infra-stat-badge">{{ tr['nominal'] }}</span>
             </div>
             <div>
-                <div class="infra-stat-label">Cluster Nodes</div>
+                <div class="infra-stat-label">{{ tr['cluster_nodes'] }}</div>
                 <div class="infra-stat-value" id="infra-total-nodes">5 / 5</div>
             </div>
             <div class="infra-progress-bar">
@@ -211,10 +211,10 @@
         <div class="infra-stat-card" style="--isc: #3b82f6; --isc-rgb: 59,130,246;">
             <div class="infra-stat-top">
                 <div class="infra-stat-icon"><i class="fas fa-tachometer-alt"></i></div>
-                <span class="infra-stat-badge">OPTIMAL</span>
+                <span class="infra-stat-badge">{{ tr['optimal'] }}</span>
             </div>
             <div>
-                <div class="infra-stat-label">Avg Network Latency</div>
+                <div class="infra-stat-label">{{ tr['avg_network_latency'] }}</div>
                 <div class="infra-stat-value" id="infra-avg-latency">24ms</div>
             </div>
             <div class="infra-progress-bar">
@@ -225,11 +225,11 @@
         <div class="infra-stat-card" style="--isc: #f59e0b; --isc-rgb: 245,158,11;">
             <div class="infra-stat-top">
                 <div class="infra-stat-icon"><i class="fas fa-shield-alt"></i></div>
-                <span class="infra-stat-badge">WAF ON</span>
+                <span class="infra-stat-badge">{{ tr['waf_on'] }}</span>
             </div>
             <div>
-                <div class="infra-stat-label">Global Firewalls</div>
-                <div class="infra-stat-value" id="infra-firewalls">ACTIVE</div>
+                <div class="infra-stat-label">{{ tr['global_firewalls'] }}</div>
+                <div class="infra-stat-value" id="infra-firewalls">{{ tr['active'] }}</div>
             </div>
             <div class="infra-progress-bar">
                 <div class="infra-progress-fill" style="width: 100%;"></div>
@@ -239,11 +239,11 @@
         <div class="infra-stat-card" style="--isc: #a855f7; --isc-rgb: 168,85,247;">
             <div class="infra-stat-top">
                 <div class="infra-stat-icon"><i class="fas fa-cubes"></i></div>
-                <span class="infra-stat-badge">AUTOSCALED</span>
+                <span class="infra-stat-badge">{{ tr['autoscaled'] }}</span>
             </div>
             <div>
-                <div class="infra-stat-label">Gateway Orchestration</div>
-                <div class="infra-stat-value" style="font-size: 1.25rem;">K8S Cluster</div>
+                <div class="infra-stat-label">{{ tr['gateway_orchestration'] }}</div>
+                <div class="infra-stat-value" style="font-size: 1.25rem;">{{ tr['k8s_cluster'] }}</div>
             </div>
             <div class="infra-progress-bar">
                 <div class="infra-progress-fill" style="width: 90%;"></div>
@@ -255,14 +255,14 @@
     <div class="infra-section-head">
         <div class="infra-title">
             <i class="fas fa-network-wired"></i> 
-            Simulated Infrastructure Node Cluster
+            {{ tr['simulated_infrastructure_node_cluster'] }}
         </div>
         <div style="display: flex; gap: 10px;">
             <button class="btn-infra-action" id="btn-sync-all-nodes" onclick="syncAllInfraNodes()">
-                <i class="fas fa-sync-alt"></i> Sync Nodes
+                <i class="fas fa-sync-alt"></i> {{ tr['sync_nodes'] }}
             </button>
             <button class="btn-infra-action" id="btn-restart-load-balancer" onclick="restartLoadBalancer()">
-                <i class="fas fa-redo-alt"></i> Restart LB
+                <i class="fas fa-redo-alt"></i> {{ tr['restart_lb'] }}
             </button>
         </div>
     </div>
@@ -274,30 +274,30 @@
     <div class="infra-log-panel">
         <div class="infra-log-head">
             <div class="infra-log-title">
-                <i class="fas fa-history" style="color:var(--primary);"></i> Infrastructure Change Log
+                <i class="fas fa-history" style="color:var(--primary);"></i> {{ tr['infrastructure_change_log'] }}
             </div>
             <span style="font-size: 0.62rem; font-family: var(--font-data); color: var(--primary); background: rgba(0,229,155,0.1); padding: 2px 8px; border-radius: 12px; border: 1px solid rgba(0,229,155,0.2);">
-                AUDIT ACTIVE
+                {{ tr['audit_active'] }}
             </span>
         </div>
         <div style="max-height: 220px; overflow-y: auto;">
             <table class="infra-log-table">
                 <thead>
                     <tr>
-                        <th>Event</th>
-                        <th>Node</th>
-                        <th>Details</th>
-                        <th>Time</th>
-                        <th>Status</th>
+                        <th>{{ tr['event'] }}</th>
+                        <th>{{ tr['node'] }}</th>
+                        <th>{{ tr['details'] }}</th>
+                        <th>{{ tr['time'] }}</th>
+                        <th>{{ tr['status'] }}</th>
                     </tr>
                 </thead>
                 <tbody id="infraLogBody">
                     <tr>
-                        <td><span class="badge" style="background: rgba(59, 130, 246, 0.12); color: #60a5fa; border: 1px solid rgba(59,130,246,0.25); font-family: var(--font-data); font-size: 0.65rem; padding: 2px 7px; border-radius: 4px;">CONFIG_SYNC</span></td>
-                        <td style="font-family: var(--font-data); font-weight: 700; color: #fff;">AUTH_GATEWAY</td>
-                        <td style="color: var(--text-muted);">Security compliance policies synchronized</td>
+                        <td><span class="badge" style="background: rgba(59, 130, 246, 0.12); color: #60a5fa; border: 1px solid rgba(59,130,246,0.25); font-family: var(--font-data); font-size: 0.65rem; padding: 2px 7px; border-radius: 4px;">{{ tr['config_sync'] }}</span></td>
+                        <td style="font-family: var(--font-data); font-weight: 700; color: #fff;">{{ tr['auth_gateway'] }}</td>
+                        <td style="color: var(--text-muted);">{{ tr['security_compliance_policies_synchronized'] }}</td>
                         <td style="font-family: var(--font-data); color: var(--text-muted); font-size: 0.72rem;">19:42:05</td>
-                        <td style="font-family: var(--font-data); color: var(--primary); font-weight: 700; font-size: 0.72rem;"><i class="fas fa-check-circle" style="margin-right: 4px;"></i> SUCCESS</td>
+                        <td style="font-family: var(--font-data); color: var(--primary); font-weight: 700; font-size: 0.72rem;"><i class="fas fa-check-circle" style="margin-right: 4px;"></i> {{ tr['success'] }}</td>
                     </tr>
                 </tbody>
             </table>

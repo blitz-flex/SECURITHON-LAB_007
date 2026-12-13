@@ -86,30 +86,30 @@ document.addEventListener('DOMContentLoaded', () => {
                     showMfaStep();
 
                     const mfaLabel = mfaGroup ? mfaGroup.querySelector('label') : null;
-                    if (mfaLabel) mfaLabel.textContent = 'Email OTP 2FA Code';
+                    if (mfaLabel) mfaLabel.textContent = ui.email_otp_2fa_code;
                     if (mfaInput) {
-                        mfaInput.placeholder = '6-digit OTP code sent to your Email';
+                        mfaInput.placeholder = ui.n_6_digit_otp_code_sent_to;
                         mfaInput.value = '';
                         mfaInput.focus();
                     }
-                    if (submitBtn) submitBtn.innerHTML = 'Verify OTP Code <i class="fas fa-shield-cat"></i>';
+                    if (submitBtn) submitBtn.innerHTML = ui.otp + ' <i class="fas fa-shield-cat"></i>';
 
-                    showInfoHint('📩 Check your Email inbox and enter the 6-digit OTP code.');
+                    showInfoHint(ui.check_your_email_inbox_and_enter);
 
                 // Email OTP Code Invalid
                 } else if (detail.startsWith('INVALID_MFA_CODE')) {
-                    errorDiv.textContent = '❌ Invalid OTP code. Please check your Email and try again.';
+                    errorDiv.textContent = ui.invalid_otp_code_please_check_your;
                     errorDiv.style.display = 'block';
                     if (mfaInput) { mfaInput.value = ''; mfaInput.focus(); }
-                    showInfoHint('📩 Enter the latest 6-digit OTP code sent to your Email.');
+                    showInfoHint(ui.enter_the_latest_6_digit_otp);
                 }
  else {
-                    errorDiv.textContent = detail || 'Access denied. Check credentials.';
+                    errorDiv.textContent = ui.errors[detail] || detail || ui.access_denied_check_credentials;
                     errorDiv.style.display = 'block';
                 }
             }
         } catch (err) {
-            errorDiv.textContent = 'Telemetry link failure. Try again.';
+            errorDiv.textContent = ui.telemetry_link_failure_try_again;
             errorDiv.style.display = 'block';
         }
     });
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mfaInput) { mfaInput.required = false; mfaInput.value = ''; }
         if (usernameInput) usernameInput.required = true;
         if (passwordInput) passwordInput.required = true;
-        if (submitBtn) submitBtn.innerHTML = 'Initialize Login <i class="fas fa-bolt"></i>';
+        if (submitBtn) submitBtn.innerHTML = ui.initialize_login + ' <i class="fas fa-bolt"></i>';
         removeHint();
     }
 
@@ -223,11 +223,11 @@ document.addEventListener('DOMContentLoaded', () => {
     sendResetOtpBtn?.addEventListener('click', async () => {
         const account = resetAccountInput?.value?.trim();
         if (!account) {
-            showResetMsg('Please enter your username or email.');
+            showResetMsg(ui.please_enter_your_username_or_email);
             return;
         }
         sendResetOtpBtn.disabled = true;
-        sendResetOtpBtn.innerText = 'Sending...';
+        sendResetOtpBtn.innerText = ui.sending;
 
         try {
             const res = await fetch('/api/v1/auth/password-reset/request', {
@@ -237,17 +237,17 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (res.ok) {
-                showResetMsg(data.message, 'success');
+                showResetMsg(ui.reset_sent, 'success');
                 if (resetStep1) resetStep1.hidden = true;
                 if (resetStep2) resetStep2.hidden = false;
             } else {
-                showResetMsg(data.detail || 'Could not send reset OTP.');
+                showResetMsg(ui.errors[data.detail] || data.detail || ui.could_not_send_reset_otp);
             }
         } catch {
-            showResetMsg('Network error. Try again.');
+            showResetMsg(ui.network_error_try_again);
         } finally {
             sendResetOtpBtn.disabled = false;
-            sendResetOtpBtn.innerHTML = 'Send Reset OTP <i class="fas fa-paper-plane"></i>';
+            sendResetOtpBtn.innerHTML = ui.send_reset_otp + ' <i class="fas fa-paper-plane"></i>';
         }
     });
 
@@ -257,16 +257,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const newPassword = newPasswordInput?.value;
 
         if (!code || code.length !== 6) {
-            showResetMsg('Enter a valid 6-digit OTP code.');
+            showResetMsg(ui.enter_a_valid_6_digit_otp);
             return;
         }
         if (!newPassword || newPassword.length < 6) {
-            showResetMsg('Password must be at least 6 characters long.');
+            showResetMsg(ui.password_must_be_at_least_6);
             return;
         }
 
         confirmResetBtn.disabled = true;
-        confirmResetBtn.innerText = 'Resetting...';
+        confirmResetBtn.innerText = ui.resetting;
 
         try {
             const res = await fetch('/api/v1/auth/password-reset/confirm', {
@@ -276,19 +276,19 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (res.ok) {
-                showResetMsg('✅ Password reset successfully! Closing...', 'success');
+                showResetMsg(ui.password_reset_successfully_closing, 'success');
                 setTimeout(() => {
                     resetModal.hidden = true;
                     if (passwordInput) passwordInput.value = newPassword;
                 }, 1500);
             } else {
-                showResetMsg(data.detail || 'Failed to reset password.');
+                showResetMsg(ui.errors[data.detail] || data.detail || ui.failed_to_reset_password);
             }
         } catch {
-            showResetMsg('Network error. Try again.');
+            showResetMsg(ui.network_error_try_again);
         } finally {
             confirmResetBtn.disabled = false;
-            confirmResetBtn.innerHTML = 'Confirm Reset <i class="fas fa-check-circle"></i>';
+            confirmResetBtn.innerHTML = ui.confirm_reset + ' <i class="fas fa-check-circle"></i>';
         }
     });
 });

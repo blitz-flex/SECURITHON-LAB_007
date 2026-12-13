@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 
-{% block title %}Securithon Lab | Tactical Arena{% endblock %}
+{% block title %}{{ tr['securithon_lab_tactical_arena'] }}{% endblock %}
 
 {% block extra_css %}
 <!-- CodeMirror CSS -->
@@ -113,9 +113,9 @@
 <div class="noise-bg"></div>
 
 <div class="arena-mobile-tabs">
-    <button class="arena-tab-btn active" data-target="sidebar">Specs</button>
-    <button class="arena-tab-btn" data-target="editor">Editor</button>
-    <button class="arena-tab-btn" data-target="terminal">Terminal</button>
+    <button class="arena-tab-btn active" data-target="sidebar">{{ tr['specs'] }}</button>
+    <button class="arena-tab-btn" data-target="editor">{{ tr['editor'] }}</button>
+    <button class="arena-tab-btn" data-target="terminal">{{ tr['terminal'] }}</button>
 </div>
 
 <script>
@@ -160,11 +160,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     <i class="fas fa-shield-halved"></i>
                 </div>
                 <div>
-                    <div class="elegant-kicker">TACTICAL ARENA VECTOR</div>
+                    <div class="elegant-kicker">{{ tr['tactical_arena_vector'] }}</div>
                     <h2 class="elegant-title" id="arenaCurriculumModalTitle">APPSEC FORTRESS</h2>
                 </div>
             </div>
-            <button class="elegant-close-btn" id="arenaCurriculumModalClose" aria-label="Close Onboarding Modal">
+            <button class="elegant-close-btn" id="arenaCurriculumModalClose" aria-label="{{ tr['close_onboarding_modal'] }}">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -176,10 +176,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="elegant-hero-icon"><i class="fas fa-bullseye"></i></div>
                 <div class="elegant-hero-text">
                     <span id="arenaCurriculumModalSubtitle" style="display: block; font-weight: 700; color: #fff; margin-bottom: 4px;">
-                        Application Security Labs
+                        {{ tr['application_security_labs'] }}
                     </span>
                     <p id="arenaCurriculumModalMessage" role="status" style="margin: 0; font-size: 0.84rem; color: rgba(240, 246, 252, 0.75); line-height: 1.55;">
-                        Welcome to the AppSec Fortress. This interactive workspace is engineered for hands-on code hardening, vulnerability audit, and secure remediation. Explore the core security pillars below to initialize your tactical environment.
+                        {{ tr['welcome_to_the_appsec_fortress_this_interactive'] }}
                     </p>
                 </div>
             </div>
@@ -189,29 +189,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="elegant-card sast">
                     <div class="card-icon"><i class="fas fa-code-branch"></i></div>
                     <div class="card-body">
-                        <h4>1. SAST &amp; Code Auditing</h4>
-                        <p>Inspect source code for injection flaws, memory leaks, and input sanitization gaps.</p>
+                        <h4>{{ tr['1_sast_code_auditing'] }}</h4>
+                        <p>{{ tr['inspect_source_code_for_injection_flaws_memory'] }}</p>
                     </div>
                 </div>
                 <div class="elegant-card auth">
                     <div class="card-icon"><i class="fas fa-key"></i></div>
                     <div class="card-body">
-                        <h4>2. API &amp; Auth Hardening</h4>
-                        <p>Remediate broken access controls, IDORs, JWT flaws, and unauthenticated endpoints.</p>
+                        <h4>{{ tr['2_api_auth_hardening'] }}</h4>
+                        <p>{{ tr['remediate_broken_access_controls_idors_jwt_flaws'] }}</p>
                     </div>
                 </div>
                 <div class="elegant-card supply">
                     <div class="card-icon"><i class="fas fa-boxes-packing"></i></div>
                     <div class="card-body">
-                        <h4>3. Supply-Chain Security</h4>
-                        <p>Detect vulnerable third-party dependencies, typosquatting, and poison packages.</p>
+                        <h4>{{ tr['3_supply_chain_security'] }}</h4>
+                        <p>{{ tr['detect_vulnerable_third_party_dependencies_typosquatting_and'] }}</p>
                     </div>
                 </div>
                 <div class="elegant-card k8s">
                     <div class="card-icon"><i class="fas fa-cubes"></i></div>
                     <div class="card-body">
-                        <h4>4. K8s &amp; Cloud Hardening</h4>
-                        <p>Enforce pod security standards, RBAC permissions, and container privilege isolation.</p>
+                        <h4>{{ tr['4_k8s_cloud_hardening'] }}</h4>
+                        <p>{{ tr['enforce_pod_security_standards_rbac_permissions_and'] }}</p>
                     </div>
                 </div>
             </div>
@@ -219,9 +219,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <!-- Footer -->
         <div class="elegant-onboarding-footer">
-            <button id="arenaCurriculumModalRetry" class="elegant-cta-btn" hidden>Retry sync</button>
+            <button id="arenaCurriculumModalRetry" class="elegant-cta-btn" hidden>{{ tr['retry_sync'] }}</button>
             <button id="arenaCurriculumModalContinue" class="elegant-cta-btn" hidden>
-                <span>ENTER TACTICAL ARENA</span>
+                <span>{{ tr['enter_tactical_arena'] }}</span>
                 <i class="fas fa-arrow-right" style="margin-left: 6px;"></i>
             </button>
         </div>
@@ -245,18 +245,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     <i class="fas fa-satellite-dish"></i>
                 </div>
                 <div class="appsec-intel-modal__header-text">
-                    <span class="appsec-intel-modal__header-kicker">TACTICAL INTEL SYSTEM</span>
-                    <span class="appsec-intel-modal__header-title">DEVSECOPS // ADVISORY DEEP INSPECTOR</span>
+                    <span class="appsec-intel-modal__header-kicker">{{ tr['tactical_intel_system'] }}</span>
+                    <span class="appsec-intel-modal__header-title">{{ tr['devsecops_advisory_deep_inspector'] }}</span>
                 </div>
             </div>
             <div class="appsec-intel-modal__header-right">
                 <span class="appsec-intel-modal__live-badge">
                     <span class="appsec-intel-modal__live-dot"></span>
-                    LIVE INTEL
+                    {{ tr['live_intel'] }}
                 </span>
                 <button class="appsec-intel-modal__close" id="closeAppsecIntelModalBtn"
                     onclick="closeHackerModal('appsecIntelModal')"
-                    aria-label="Close Inspector">
+                    aria-label="{{ tr['close_inspector'] }}">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -274,12 +274,12 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="appsec-intel-modal__footer">
             <div class="appsec-intel-modal__footer-meta">
                 <i class="fas fa-shield-halved"></i>
-                <span>AppSec Threat Intelligence & Compliance Feed</span>
+                <span>{{ tr['appsec_threat_intelligence_compliance_feed'] }}</span>
             </div>
             <button class="appsec-intel-modal__close-btn"
                 onclick="closeHackerModal('appsecIntelModal')">
                 <i class="fas fa-times-circle"></i>
-                CLOSE INSPECTOR
+                {{ tr['close_inspector_alt'] }}
             </button>
         </div>
     </div>

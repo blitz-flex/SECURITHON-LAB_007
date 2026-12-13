@@ -20,27 +20,27 @@ document.addEventListener('DOMContentLoaded', () => {
         const password = document.getElementById('password').value;
 
         if (!username) {
-            errorDiv.textContent = 'Operator ID (Username) is required.';
+            errorDiv.textContent = ui.operator_id_username_is_required;
             errorDiv.style.display = 'block';
             return;
         }
         if (!/^[a-zA-Z0-9_-]+$/.test(username)) {
-            errorDiv.textContent = 'Operator ID cannot contain spaces or special characters (letters, numbers, _ and - only).';
+            errorDiv.textContent = ui.operator_id_cannot_contain_spaces_or;
             errorDiv.style.display = 'block';
             return;
         }
         if (username.length < 3 || username.length > 30) {
-            errorDiv.textContent = 'Operator ID must be between 3 and 30 characters long.';
+            errorDiv.textContent = ui.operator_id_must_be_between_3;
             errorDiv.style.display = 'block';
             return;
         }
         if (!email || email.includes(' ')) {
-            errorDiv.textContent = 'A valid email address without spaces is required.';
+            errorDiv.textContent = ui.a_valid_email_address_without_spaces;
             errorDiv.style.display = 'block';
             return;
         }
         if (!password || password.trim().length < 6) {
-            errorDiv.textContent = 'Security Key (Password) must be at least 6 characters long and cannot consist purely of whitespace.';
+            errorDiv.textContent = ui.security_key_password_must_be_at;
             errorDiv.style.display = 'block';
             return;
         }
@@ -65,11 +65,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 registerBox.style.display = 'none';
                 successBox.style.display = 'block';
             } else {
-                errorDiv.textContent = data.detail || 'Registration failure.';
+                errorDiv.textContent = ui.errors[data.detail] || (typeof data.detail === 'string' ? data.detail : ui.registration_failure);
                 errorDiv.style.display = 'block';
             }
         } catch (err) {
-            errorDiv.textContent = 'Telemetry link failure.';
+            errorDiv.textContent = ui.telemetry_link_failure;
             errorDiv.style.display = 'block';
         }
     });

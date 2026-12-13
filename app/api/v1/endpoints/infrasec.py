@@ -15,6 +15,10 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, BackgroundTasks
 
+from app.api.deps import ReportLanguage
+from app.services.lab_translation import localized_labs
+from app.web.i18n import georgian_situation_report
+
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
@@ -759,14 +763,23 @@ def _select_top_live_threats(vulnerabilities: list[dict]) -> list[dict]:
     return selected
 
 
-def live_labs() -> list[dict]:
+def live_labs(language: str = "en") -> list[dict]:
     """Reuse generated exercises until the feed snapshot is replaced."""
     items = _cisa_kev_cache["items"]
     if _cisa_kev_cache.get("snapshot") is not items:
         labs = [_build_live_challenge(item, n) for n, item in enumerate(items, 100)]
         _cisa_kev_cache.update(snapshot=items, labs=labs)
+    else:
+        labs = _cisa_kev_cache["labs"]
+    if language != "ka":
         return labs
-    return _cisa_kev_cache["labs"]
+
+    # Keep the shared English snapshot intact for other users and the mentor.
+    localized = []
+    for lab, item in zip(labs, items, strict=True):
+        report = georgian_situation_report(lab, item)
+        localized.append({**lab, "briefing": report, "situation_report": report})
+    return localized
 
 
 def _build_live_challenge(cve: dict, challenge_id: int) -> dict:
@@ -949,16 +962,17 @@ async def run_cisa_kev_weekly_refresh_worker() -> None:
 async def _build_infrasec_curriculum(
     background_tasks: BackgroundTasks | None = None,
     refresh: bool = False,
+    language: str = "en",
 ) -> list[dict[str, Any]]:
     """Return local labs combined with yearly grouped CISA KEV threat intelligence."""
     from app.services.challenge_metadata_service import local_labs
-    labs = [lab for lab in local_labs("infra") if not lab.get("disabled")]
+    labs = localized_labs([lab for lab in local_labs("infra") if not lab.get("disabled")], language)
     try:
         if refresh:
             await refresh_cisa_kev_cache(force=True)
         else:
             await get_cached_cisa_kev(background_tasks)
-        labs.extend(live_labs())
+        labs.extend(live_labs(language))
     except Exception as e:
         logger.error("Failed to integrate live CISA threats: %s", e)
         
@@ -972,18 +986,23 @@ async def _build_infrasec_curriculum(
 async def get_infrasec_curriculum(
     background_tasks: BackgroundTasks,
     refresh: bool = False,
+    language: ReportLanguage = "en",
 ) -> list[dict[str, Any]]:
-    return await _build_infrasec_curriculum(background_tasks, refresh)
+    return await _build_infrasec_curriculum(background_tasks, refresh, language)
 
 
 @router.get("/live-feed-status")
-async def get_live_feed_status() -> dict[str, Any]:
+async def get_live_feed_status(language: ReportLanguage = "en") -> dict[str, Any]:
     """Lightweight status for UI polling — detects weekly CISA KEV cache updates."""
     import hashlib
 
     items = _cisa_kev_cache.get("items", [])
     cve_ids = sorted(str(item.get("cveID", "")) for item in items if item.get("cveID"))
     revision = hashlib.sha256("\n".join(cve_ids).encode()).hexdigest()[:16] if cve_ids else "empty"
+    if language == "ka":
+        # A corrected description can keep the same CVE ID.
+        descriptions = [str(item.get("shortDescription") or item.get("vulnerabilityName") or "") for item in items]
+        revision += "-" + hashlib.sha256("\n".join(descriptions).encode()).hexdigest()[:16]
     live_2026 = sum(1 for cve_id in cve_ids if cve_id.startswith("CVE-2026-"))
 
     return {
@@ -1029,9 +1048,9 @@ async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
 
 
 @router.get("/level/{level_id}", response_model=dict)
-async def get_infrasec_level(level_id: int) -> dict[str, Any]:
+async def get_infrasec_level(level_id: int, language: ReportLanguage = "en") -> dict[str, Any]:
     """Return details for a specific InfraSec level by its numeric ID."""
-    curriculum = await _build_infrasec_curriculum()
+    curriculum = await _build_infrasec_curriculum(language=language)
     for challenge in curriculum:
         if challenge["level"] == level_id:
             return challenge

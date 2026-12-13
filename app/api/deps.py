@@ -2,7 +2,9 @@
 FastAPI Dependency Injection helpers.
 Uses CRUDUser repository for user look-ups — no raw db.query() here.
 """
-from fastapi import Depends, HTTPException, Request, status
+from typing import Annotated
+
+from fastapi import Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer, SecurityScopes
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -10,8 +12,19 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import get_db, utc_now
 from app.models.user import User
+from app.services.lab_translation import translation_revision
 
 reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login/access-token")
+
+
+def _report_language(response: Response, language: Annotated[str, Cookie()] = "en") -> str:
+    response.headers.append("Vary", "Cookie")
+    if language == "ka":
+        response.headers["X-Translation-Revision"] = translation_revision()
+    return language
+
+
+ReportLanguage = Annotated[str, Depends(_report_language)]
 
 
 # ── Current user ─────────────────────────────────────────────────────────────

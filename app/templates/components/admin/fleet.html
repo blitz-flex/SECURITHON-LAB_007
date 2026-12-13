@@ -46,7 +46,7 @@
         color: var(--fsc, var(--primary));
         flex-shrink: 0;
     }
-    .fleet-stat-info {}
+    .fleet-stat-info { min-width: 0; overflow-wrap: anywhere; }
     .fleet-stat-label {
         font-size: 0.65rem;
         color: var(--text-muted);
@@ -424,6 +424,7 @@
 
     /* Session Card */
     .session-card {
+        flex-shrink: 0;
         position: relative;
         padding: 10px 12px;
         border-radius: 12px;
@@ -580,6 +581,24 @@
         opacity: 0.5;
     }
     .sessions-empty i { font-size: 1.8rem; opacity: 0.4; }
+    @media (max-width: 1360px) {
+        .fleet-main-grid { grid-template-columns: minmax(0, 1fr); height: auto; }
+        .fleet-panel, .sessions-panel { height: auto; max-height: max(380px, 60dvh); }
+    }
+    @media (max-width: 900px) {
+        .fleet-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .fleet-stat-card { padding: 14px; }
+        .fleet-panel { overflow-x: auto; }
+        .fleet-panel-head { position: sticky; left: 0; z-index: 1; padding: 12px; }
+        .fleet-table-head, .fleet-table-body { min-width: 740px; }
+        .fleet-actions-bar, .sessions-panel-head { flex-wrap: wrap; gap: 8px; }
+        .fleet-export-menu { left: 0; right: auto; }
+    }
+    @media (max-width: 520px) {
+        .fleet-stat-icon { display: none; }
+        .fleet-stat-label { letter-spacing: normal; }
+        .fleet-stat-value { font-size: 1.25rem; }
+    }
     </style>
 
 
@@ -589,7 +608,7 @@
     <div class="fleet-stat-card" style="--fsc: var(--primary, #00e59b);">
         <div class="fleet-stat-icon"><i class="fas fa-users-cog"></i></div>
         <div class="fleet-stat-info">
-            <div class="fleet-stat-label">Total Operatives</div>
+            <div class="fleet-stat-label">{{ tr['total_operatives'] }}</div>
             <div class="fleet-stat-value" id="stat-total-operatives">0</div>
         </div>
     </div>
@@ -599,7 +618,7 @@
             <i class="fas fa-satellite-dish"></i>
         </div>
         <div class="fleet-stat-info">
-            <div class="fleet-stat-label">Active Sessions</div>
+            <div class="fleet-stat-label">{{ tr['active_sessions'] }}</div>
             <div class="fleet-stat-value" id="stat-active-sessions">0</div>
         </div>
     </div>
@@ -609,7 +628,7 @@
             <i class="fas fa-trophy"></i>
         </div>
         <div class="fleet-stat-info">
-            <div class="fleet-stat-label">Total XP</div>
+            <div class="fleet-stat-label">{{ tr['total_xp'] }}</div>
             <div class="fleet-stat-value" id="stat-total-xp" style="color: #f59e0b;">0</div>
         </div>
     </div>
@@ -619,7 +638,7 @@
             <i class="fas fa-chart-line"></i>
         </div>
         <div class="fleet-stat-info">
-            <div class="fleet-stat-label">Average XP</div>
+            <div class="fleet-stat-label">{{ tr['average_xp'] }}</div>
             <div class="fleet-stat-value" id="stat-avg-xp" style="color: #a855f7;">0</div>
         </div>
     </div>
@@ -633,27 +652,27 @@
     <div class="fleet-panel">
         <div class="fleet-panel-head">
             <div class="fleet-panel-title">
-                <i class="fas fa-users"></i> Fleet Operatives
+                <i class="fas fa-users"></i> {{ tr['fleet_operatives'] }}
             </div>
 
             <div class="fleet-actions-bar">
                 <!-- Search -->
                 <div class="fleet-search-wrap">
                     <i class="fas fa-search"></i>
-                    <input type="text" id="fleetSearch" placeholder="Search name, rank, status…">
+                    <input type="text" id="fleetSearch" placeholder="{{ tr['search_name_rank_status'] }}">
                 </div>
 
                 <!-- Export Dropdown -->
                 <div class="fleet-export-dropdown">
                     <button class="btn-fleet-tool" id="btnExportFleet" onclick="toggleExportMenu(event)">
-                        <i class="fas fa-download"></i> Export <i class="fas fa-chevron-down" style="font-size:0.6rem;"></i>
+                        <i class="fas fa-download"></i> {{ tr['export'] }} <i class="fas fa-chevron-down" style="font-size:0.6rem;"></i>
                     </button>
                     <div class="fleet-export-menu" id="fleetExportMenu">
                         <div class="fleet-export-item" onclick="exportFleetData('csv')">
-                            <i class="fas fa-file-csv" style="color:#00e59b;"></i> Export CSV
+                            <i class="fas fa-file-csv" style="color:#00e59b;"></i> {{ tr['export_csv'] }}
                         </div>
                         <div class="fleet-export-item" onclick="exportFleetData('json')">
-                            <i class="fas fa-file-code" style="color:#3b82f6;"></i> Export JSON
+                            <i class="fas fa-file-code" style="color:#3b82f6;"></i> {{ tr['export_json'] }}
                         </div>
                     </div>
                 </div>
@@ -663,21 +682,21 @@
         <!-- Column Headers -->
         <div class="fleet-table-head">
             <div class="fleet-sort-col" onclick="sortFleet('username')">
-                Name <span id="sort-username-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
+                {{ tr['name'] }} <span id="sort-username-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
             <div class="fleet-sort-col" onclick="sortFleet('rank')">
-                Rank <span id="sort-rank-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
+                {{ tr['rank'] }} <span id="sort-rank-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
             <div class="fleet-sort-col" onclick="sortFleet('points')">
                 XP <span id="sort-points-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
             <div class="fleet-sort-col" onclick="sortFleet('is_active')">
-                Status <span id="sort-is_active-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
+                {{ tr['status'] }} <span id="sort-is_active-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
             <div class="fleet-sort-col" onclick="sortFleet('last_active')">
-                Last Active <span id="sort-last_active-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
+                {{ tr['last_active'] }} <span id="sort-last_active-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
-            <div>Actions</div>
+            <div>{{ tr['actions'] }}</div>
         </div>
 
 
@@ -748,10 +767,10 @@
     <div class="sessions-panel">
         <div class="sessions-panel-head">
             <div class="sessions-panel-title">
-                <i class="fas fa-satellite-dish"></i> Active Sessions
+                <i class="fas fa-satellite-dish"></i> {{ tr['active_sessions'] }}
             </div>
             <button class="btn btn-sm btn-danger" onclick="kickAllSessions()">
-                <i class="fas fa-users-slash"></i> KICK ALL
+                <i class="fas fa-users-slash"></i> {{ tr['kick_all'] }}
             </button>
         </div>
         <div id="sessionList"></div>
@@ -769,7 +788,7 @@
             <div style="font-size: 0.85rem; font-weight: 700; color: #00ff9d; letter-spacing: 1px; display: flex; align-items: center; gap: 8px;">
                 <span style="color: #00ff9d;">[SYS_AUDIT]</span>
                 <span style="color: #64748b;">//</span>
-                <span style="color: #f8fafc;">SESSION_INTELLIGENCE</span>
+                <span style="color: #f8fafc;">{{ tr['session_intelligence'] }}</span>
             </div>
             <button class="close-modal" onclick="closeModal('sessionGeoModal')" style="color: #94a3b8; font-size: 1.2rem; cursor: pointer; background: none; border: none;">&times;</button>
         </div>
@@ -781,44 +800,44 @@
             <div style="display: flex; flex-direction: column; gap: 12px; background: rgba(0,0,0,0.4); padding: 18px 20px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); font-size: 0.85rem;">
                 
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 10px;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">OPERATIVE</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['operative_alt'] }}</span>
                     <strong id="geoModalUser" style="color: #00ff9d; font-size: 0.95rem;">-</strong>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 10px;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">RISK_ASSESSMENT</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['risk_assessment'] }}</span>
                     <span id="geoModalRiskBadge" style="color: #38bdf8; font-weight: 700; font-size: 0.78rem;">
-                        [LOW_RISK // TRUSTED]
+                        {{ tr['low_risk_trusted'] }}
                     </span>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 10px;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">IP_ADDRESS</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['ip_address'] }}</span>
                     <strong id="geoModalIP" style="color: #38bdf8;">-</strong>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 10px;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">LOCATION</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['location'] }}</span>
                     <strong id="geoModalLoc" style="color: #f1f5f9;">-</strong>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 10px;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">OS_ENV</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['os_env'] }}</span>
                     <strong id="geoModalOS" style="color: #f1f5f9;">Linux x86_64</strong>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 10px;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">BROWSER</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['browser'] }}</span>
                     <strong id="geoModalBrowser" style="color: #f1f5f9;">Chrome 125.0</strong>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 10px;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">LAST_ACTIVE</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['last_active'] }}</span>
                     <strong id="geoModalLastActive" style="color: #00ff9d;">-</strong>
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: space-between;">
-                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">SECURITY_PROTO</span>
+                    <span style="color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.75rem;">{{ tr['security_proto'] }}</span>
                     <strong style="color: #94a3b8; font-size: 0.78rem;">TLS 1.3 // BEARER_JWT</strong>
                 </div>
 
@@ -826,7 +845,7 @@
 
             <!-- Terminal Action Button -->
             <button id="geoModalKickBtn" style="width: 100%; padding: 12px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; font-family: var(--font-data); font-weight: 700; font-size: 0.8rem; letter-spacing: 1px; border-radius: 6px; cursor: pointer; transition: all 0.2s ease;">
-                &gt; TERMINATE_SESSION
+                {{ tr['terminate_session'] }}
             </button>
 
         </div>

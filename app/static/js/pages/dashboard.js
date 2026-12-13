@@ -11,12 +11,12 @@ const MODAL_CONFIGS = {
     'LLM Security Hub': {
         subtitle: '',
         badges: [],
-        lead: '<strong><i class="fas fa-rocket"></i> Preparing for deployment.</strong> This module is currently being finalized. Upcoming scenarios include:',
+        lead: `<strong><i class="fas fa-rocket"></i> ${ui.llm_lead}</strong> ${ui.llm_details}`,
         vectors: [
-            { icon: 'fas fa-bolt',       color: '#58a6ff', label: 'Prompt Injection',   detail: 'Direct & indirect instruction overrides' },
-            { icon: 'fas fa-brain',      color: '#a371f7', label: 'RAG Corpus Poisoning', detail: 'Vector DB embedding manipulation' },
-            { icon: 'fas fa-shield-alt', color: '#3fb950', label: 'Guardrail Bypass',   detail: 'Safety alignment & output sanitization flaws' },
-            { icon: 'fas fa-code',       color: '#f0883e', label: 'Tool / Function Abuse', detail: 'Malicious tool calls via chain-of-thought hijacking' },
+            { icon: 'fas fa-bolt',       color: '#58a6ff', label: 'Prompt Injection',   detail: ui.direct_indirect_instruction_overrides },
+            { icon: 'fas fa-brain',      color: '#a371f7', label: ui.rag_corpus_poisoning, detail: ui.vector_db_embedding_manipulation },
+            { icon: 'fas fa-shield-alt', color: '#3fb950', label: ui.guardrail_bypass,   detail: ui.safety_alignment_output_sanitization_flaws },
+            { icon: 'fas fa-code',       color: '#f0883e', label: ui.tool_function_abuse, detail: ui.malicious_tool_calls_via_chain_of },
         ],
     },
 };
@@ -35,14 +35,14 @@ window.showComingSoonModal = (title, desc) => {
     const cfg = MODAL_CONFIGS[title] || null;
 
     // Title
-    titleEl.innerHTML = `<i class="fas fa-lock"></i> ${title.toUpperCase()}`;
+    titleEl.innerHTML = `<i class="fas fa-lock"></i> ${(title === 'LLM Security Hub' ? ui.llm : title).toUpperCase()}`;
 
     // Subtitle
     if (subEl) {
         if (cfg && !cfg.subtitle) {
             subEl.style.display = 'none';
         } else {
-            subEl.textContent = cfg ? cfg.subtitle : 'IN DEVELOPMENT';
+            subEl.textContent = cfg ? cfg.subtitle : ui.in_development;
             subEl.style.display = '';
         }
     }
@@ -136,10 +136,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const name = u.full_name || u.username || '';
         const initials = name.trim().substring(0, 2).toUpperCase();
         const rankMap = {
-            1: 'Recruit', 2: 'Rookie', 3: 'Scout', 4: 'Analyst', 5: 'Specialist',
-            6: 'Expert', 7: 'Senior', 8: 'Principal', 9: 'Elite', 10: 'Master'
+            1: ui.recruit, 2: ui.rookie, 3: ui.scout, 4: ui.analyst, 5: ui.specialist,
+            6: ui.expert, 7: ui.senior, 8: ui.principal, 9: ui.elite, 10: ui.master
         };
-        const rank = rankMap[Math.min(level, 10)] || 'Recruit';
+        const rank = rankMap[Math.min(level, 10)] || ui.recruit;
 
         const initialsEl = $('#user-initials');
         const fullNameEl = $('#user-fullname');
@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (initialsEl) initialsEl.innerText = initials;
         if (fullNameEl) fullNameEl.innerText = name;
-        if (rankEl) rankEl.innerText = `RANK: ${rank.toUpperCase()}`;
+        if (rankEl) rankEl.innerText = `${ui.rank_label} ${rank.toUpperCase()}`;
 
         // Dynamic Level Progress Ring around avatar
         const progress = Math.round((points % 1000) / 10);
@@ -163,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!stats) return;
 
         const secSub = document.getElementById('security-node-sublabel');
-        if (secSub) secSub.textContent = stats.security_node_label || '';
+        if (secSub) secSub.textContent = document.documentElement.lang === 'ka' ? `${stats.labs_solved}/${stats.labs_total} ამოცანა` : stats.security_node_label || '';
 
         // Security node ring — color-coded by posture
         const nodeVal = stats.security_node || 0;
@@ -199,9 +199,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const sources = stats.metric_sources || {};
         const sourceTitles = {
-            completed_labs_by_skill: 'Completed labs as a share of active labs in this skill.',
-            measured_static_patch_quality: 'Real metric: average static clean-code score from successful submissions.',
-            not_enough_data: 'No measured clean-code submissions yet.',
+            completed_labs_by_skill: ui.completed_labs_as_a_share_of,
+            measured_static_patch_quality: ui.real_metric_average_static_clean_code,
+            not_enough_data: ui.no_measured_clean_code_submissions_yet,
         };
         Object.entries({
             exploitation: 'skill-exploitation-pct',

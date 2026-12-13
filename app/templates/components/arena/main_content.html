@@ -11,32 +11,32 @@
 
         <!-- Title & Subtitle -->
         <h2 class="appsec-standby-title">
-            APPSEC FORTRESS <span>READY</span>
+            APPSEC FORTRESS <span>{{ tr['ready'] }}</span>
         </h2>
         <p class="appsec-standby-desc">
-            Select an exercise from the left curriculum list to initialize your interactive code patching arena. Review vulnerable patterns, apply secure fixes, and validate remediations.
+            {{ tr['select_an_exercise_from_the_left_curriculum'] }}
         </p>
 
         <!-- Feature Chips -->
         <div class="appsec-standby-chips">
             <div class="appsec-chip chip-green">
                 <i class="fas fa-layer-group"></i>
-                <span>24 CURATED LABS</span>
+                <span>{{ tr['24_curated_labs'] }}</span>
             </div>
             <div class="appsec-chip chip-blue">
                 <i class="fas fa-bug"></i>
-                <span>OWASP &amp; CWE ALIGNED</span>
+                <span>{{ tr['owasp_cwe_aligned'] }}</span>
             </div>
             <div class="appsec-chip chip-purple">
                 <i class="fas fa-check-circle"></i>
-                <span>DETERMINISTIC VALIDATION</span>
+                <span>{{ tr['deterministic_validation'] }}</span>
             </div>
         </div>
 
         <!-- Prompt Hint -->
         <div class="appsec-standby-hint">
             <i class="fas fa-arrow-left"></i>
-            <span>CHOOSE A LAB FROM THE LEFT PANEL TO BEGIN</span>
+            <span>{{ tr['choose_a_lab_from_the_left_panel'] }}</span>
         </div>
 
     </div>
@@ -67,18 +67,18 @@
         <!-- Status Indicator Badge -->
         <div class="arena-standby-status">
             <span style="width: 6px; height: 6px; background: #58a6ff; border-radius: 50%; display: inline-block; animation: blink-target 1.2s infinite alternate; box-shadow: 0 0 6px #58a6ff;"></span>
-            <span class="t-mono" style="font-size: 0.6rem; color: #58a6ff; letter-spacing: 1.5px; font-weight: 700; text-transform: uppercase;">System: Standby</span>
+            <span class="t-mono" style="font-size: 0.6rem; color: #58a6ff; letter-spacing: 1.5px; font-weight: 700; text-transform: uppercase;">{{ tr['system_standby'] }}</span>
         </div>
 
         <!-- Title and Description -->
-        <h3 class="t-header arena-standby-title">Awaiting Sector Allocation</h3>
+        <h3 class="t-header arena-standby-title">{{ tr['awaiting_sector_allocation'] }}</h3>
         <p class="t-mono arena-standby-copy">
-            Establish secure connection by selecting a target node from the active network matrix on the left.
+            {{ tr['establish_secure_connection_by_selecting_a_target'] }}
         </p>
         <div class="arena-standby-hints" aria-hidden="true">
-            <span><i class="fas fa-list-check"></i> Choose mission</span>
-            <span><i class="fas fa-satellite-dish"></i> Read brief</span>
-            <span><i class="fas fa-terminal"></i> Patch</span>
+            <span><i class="fas fa-list-check"></i> {{ tr['choose_mission'] }}</span>
+            <span><i class="fas fa-satellite-dish"></i> {{ tr['read_brief'] }}</span>
+            <span><i class="fas fa-terminal"></i> {{ tr['patch'] }}</span>
         </div>
     </div>
     {% endif %}
@@ -86,8 +86,8 @@
     <!-- Active Academy Content -->
     <div id="arenaActiveContent" class="arena-active-content" style="display: none;">
         <div class="instr-tabs">
-            <button class="instr-tab active" data-tab="briefing"><i class="fas fa-satellite-dish"></i> INTELLIGENCE BRIEF</button>
-            <button class="instr-tab" data-tab="code"><i class="fas fa-terminal"></i> PATCH INTERFACE</button>
+            <button class="instr-tab active" data-tab="briefing"><i class="fas fa-satellite-dish"></i> {{ tr['intelligence_brief'] }}</button>
+            <button class="instr-tab" data-tab="code"><i class="fas fa-terminal"></i> {{ tr['patch_interface'] }}</button>
             {% include "components/arena/assistant.html" %}
         </div>
 
@@ -98,20 +98,20 @@
                     <div class="mission-meta-row">
                         <span id="cweBadge" class="cvss-badge cvss-high">CWE-???</span>
                         <span class="mission-ref">REF: OPS-BRAVO-9</span>
-                        <span class="mission-live"><span class="live-blinker"></span> ACTIVE BRIEF</span>
+                        <span class="mission-live"><span class="live-blinker"></span> {{ tr['active_brief'] }}</span>
                     </div>
-                    <h4 id="challengeLabel">SELECT A MISSION</h4>
-                    <p class="mission-summary">Review the vulnerable implementation, harden the affected surface, then deploy the patch through the verification pipeline.</p>
+                    <h4 id="challengeLabel">{{ tr['select_a_mission'] }}</h4>
+                    <p class="mission-summary">{{ tr['review_the_vulnerable_implementation_harden_the_affected'] }}</p>
                 </div>
                 
                 <div class="brief-section">
-                    <h5 class="brief-title">SITUATION REPORT</h5>
-                    <p id="briefingText">Choose a mission from the list on the left. The situation report will explain what happened, what is at risk, what to review, and what you need to fix.</p>
+                    <h5 class="brief-title">{{ tr['situation_report'] }}</h5>
+                    <p id="briefingText">{{ tr['choose_a_mission_from_the_list_on'] }}</p>
                 </div>
                 
                 <div class="brief-section">
-                    <h5 class="brief-title">PRIMARY OBJECTIVE</h5>
-                    <p id="instText">No objective assigned.</p>
+                    <h5 class="brief-title">{{ tr['primary_objective'] }}</h5>
+                    <p id="instText">{{ tr['no_objective_assigned'] }}</p>
                 </div>
 
 
@@ -119,10 +119,10 @@
                 <div class="briefing-actions" style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px;">
                     {% if active_track == 'appsec' %}
                     <button class="btn-secondary" id="deepThreatIntelBtn" onclick="if(window.openCurrentChallengeIntel) window.openCurrentChallengeIntel();" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: rgba(88, 166, 255, 0.1); border: 1px solid rgba(88, 166, 255, 0.3); color: #58a6ff; font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700; border-radius: 8px; cursor: pointer; transition: 0.2s;">
-                        <i class="fas fa-microscope"></i> VIEW THREAT INTELLIGENCE
+                        <i class="fas fa-microscope"></i> {{ tr['view_threat_intelligence'] }}
                     </button>
                     {% endif %}
-                    <button class="btn-primary" id="startCodeBtn">OPEN PATCH INTERFACE <i class="fas fa-chevron-right" style="margin-left: 8px;"></i></button>
+                    <button class="btn-primary" id="startCodeBtn">{{ tr['open_patch_interface'] }} <i class="fas fa-chevron-right" style="margin-left: 8px;"></i></button>
                 </div>
             </div>
 
@@ -133,11 +133,11 @@
                         <i class="fab fa-python" style="font-size: 1rem; color: #3776ab;"></i>
                         <span id="fileName">main.py</span>
                         <span style="opacity: 0.2; margin: 0 10px;">|</span>
-                        <span class="editor-live-flag">LIVE_PATCH_ENABLED</span>
+                        <span class="editor-live-flag">{{ tr['live_patch_enabled'] }}</span>
                     </div>
                     <div class="editor-actions">
-                        <button class="btn-action" id="resetBtn">RESET</button>
-                        <button class="btn-launch" id="attackBtn">VALIDATE PATCH</button>
+                        <button class="btn-action" id="resetBtn">{{ tr['reset'] }}</button>
+                        <button class="btn-launch" id="attackBtn">{{ tr['validate_patch'] }}</button>
                     </div>
                 </div>
                 <div class="editor-shell">

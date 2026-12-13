@@ -430,19 +430,19 @@
             <div>
                 <h2 class="intel-header-title">
                     <span class="title-icon"><i class="fas fa-brain"></i></span>
-                    Threat Intelligence &amp; Realtime Security Audit
+                    {{ tr['threat_intelligence_realtime_security_audit'] }}
                 </h2>
                 <div class="intel-header-sub">
                     <span class="hs-dot"></span>
-                    Live telemetry stream
+                    {{ tr['live_telemetry_stream'] }}
                     <span class="sep">·</span>
-                    SQL Security Engine
+                    {{ tr['sql_security_engine'] }}
                     <span class="sep">·</span>
-                    Automated CWE Threat Vectors
+                    {{ tr['automated_cwe_threat_vectors'] }}
                 </div>
             </div>
             <div class="intel-live-badge">
-                <span class="pulse-dot">LIVE DB SYNC</span>
+                <span class="pulse-dot">{{ tr['live_db_sync'] }}</span>
             </div>
         </div>
 
@@ -452,41 +452,41 @@
             <!-- Total Submissions -->
             <div class="intel-stat-card" style="--ic: #3b82f6;">
                 <div class="ic-row">
-                    <span class="ic-label">Total Submissions</span>
+                    <span class="ic-label">{{ tr['total_submissions'] }}</span>
                     <span class="ic-icon"><i class="fas fa-shield-halved"></i></span>
                 </div>
                 <div class="ic-value" id="intelStatEvents">0</div>
-                <div class="ic-sub">Includes retries</div>
+                <div class="ic-sub">{{ tr['includes_retries'] }}</div>
             </div>
 
             <!-- Labs Solved -->
             <div class="intel-stat-card" style="--ic: #10b981;">
                 <div class="ic-row">
-                    <span class="ic-label">Labs Solved</span>
+                    <span class="ic-label">{{ tr['labs_solved'] }}</span>
                     <span class="ic-icon"><i class="fas fa-check-double"></i></span>
                 </div>
                 <div class="ic-value" id="intelStatSolved">0</div>
-                <div class="ic-sub">First passes per student</div>
+                <div class="ic-sub">{{ tr['first_passes_per_student'] }}</div>
             </div>
 
             <!-- Active Operatives -->
             <div class="intel-stat-card" style="--ic: #8b5cf6;">
                 <div class="ic-row">
-                    <span class="ic-label">Active Operatives</span>
+                    <span class="ic-label">{{ tr['active_operatives'] }}</span>
                     <span class="ic-icon"><i class="fas fa-users"></i></span>
                 </div>
                 <div class="ic-value" id="intelStatOps">0</div>
-                <div class="ic-sub">Last five minutes</div>
+                <div class="ic-sub">{{ tr['last_five_minutes'] }}</div>
             </div>
 
             <!-- Labs Attempted -->
             <div class="intel-stat-card" style="--ic: #ef4444;">
                 <div class="ic-row">
-                    <span class="ic-label">Labs Attempted</span>
+                    <span class="ic-label">{{ tr['labs_attempted'] }}</span>
                     <span class="ic-icon"><i class="fas fa-exclamation-triangle"></i></span>
                 </div>
                 <div class="ic-value" id="intelStatThreat" style="font-size: 1.15rem; padding-top: 4px;">—</div>
-                <div class="ic-sub">Distinct challenges</div>
+                <div class="ic-sub">{{ tr['distinct_challenges'] }}</div>
             </div>
 
         </div>
@@ -499,25 +499,25 @@
                 <div class="intel-panel-head">
                     <h3 class="intel-panel-title">
                         <i class="fas fa-fire-alt" style="color:#ef4444; filter: drop-shadow(0 0 6px rgba(239,68,68,0.4));"></i>
-                        Submissions without a new solve
+                        {{ tr['submissions_without_a_new_solve'] }}
                     </h3>
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <span class="badge" style="background:rgba(239,68,68,0.12);color:#ef4444;border:1px solid rgba(239,68,68,0.25);font-size:0.6rem;font-family:var(--font-data);padding:3px 8px;">LIVE BOTTLENECKS</span>
+                        <span class="badge" style="background:rgba(239,68,68,0.12);color:#ef4444;border:1px solid rgba(239,68,68,0.25);font-size:0.6rem;font-family:var(--font-data);padding:3px 8px;">{{ tr['live_bottlenecks'] }}</span>
                     </div>
                 </div>
                 <div class="intel-panel-body" style="padding: 16px;">
                     <!-- Filter & Sort Header Bar -->
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; background: rgba(0,0,0,0.25); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
                         <div style="font-size: 0.72rem; color: #9ca3af; font-family: var(--font-data); display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-chart-pie" style="color:var(--primary);"></i> Filter by category
+                            <i class="fas fa-chart-pie" style="color:var(--primary);"></i> {{ tr['filter_by_category'] }}
                         </div>
                         <div style="display:flex; gap:8px; align-items:center;">
                             <select id="frictionCategoryFilter" style="background: rgba(15,18,28,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: #fff; font-size: 0.72rem; padding: 4px 10px; font-family: var(--font-ui); outline: none; cursor: pointer;">
-                                <option value="ALL">All Categories</option>
-                                <option value="Web Security">Web Security</option>
-                                <option value="Infrastructure">Infrastructure</option>
-                                <option value="Identity & Access">Identity &amp; Access</option>
-                                <option value="Cloud Security">Cloud Security</option>
+                                <option value="ALL">{{ tr['all_categories'] }}</option>
+                                <option value="Web Security">{{ tr['web_security'] }}</option>
+                                <option value="Infrastructure">{{ tr['infrastructure'] }}</option>
+                                <option value="Identity & Access">{{ tr['identity_access'] }}</option>
+                                <option value="Cloud Security">{{ tr['cloud_security'] }}</option>
                             </select>
                         </div>
                     </div>
@@ -526,7 +526,7 @@
                     <div id="frictionHeatmapContainer">
                         <div class="intel-empty">
                             <i class="fas fa-fire-alt"></i>
-                            Calculating student friction metrics...
+                            {{ tr['calculating_student_friction_metrics'] }}
                         </div>
                     </div>
                 </div>
@@ -542,14 +542,14 @@
                 <div class="intel-panel-head">
                     <h3 class="intel-panel-title">
                         <i class="fas fa-stream" style="color:#3b82f6;"></i>
-                        Latest Lab Progress
+                        {{ tr['latest_lab_progress'] }}
                     </h3>
-                    <span class="badge danger" style="font-size:0.6rem; font-family:var(--font-data); padding:3px 8px; letter-spacing:0.5px;">LIVE_DB_LOGS</span>
+                    <span class="badge danger" style="font-size:0.6rem; font-family:var(--font-data); padding:3px 8px; letter-spacing:0.5px;">{{ tr['live_db_logs'] }}</span>
                 </div>
                 <div class="intel-panel-body" id="intelAuditFeed">
                     <div class="intel-empty">
                         <i class="fas fa-satellite-dish"></i>
-                        Loading live security audit events...
+                        {{ tr['loading_live_security_audit_events'] }}
                     </div>
                 </div>
             </div>
@@ -559,14 +559,14 @@
                 <div class="intel-panel-head">
                     <h3 class="intel-panel-title">
                         <i class="fas fa-bug" style="color:#f59e0b;"></i>
-                        Training catalog
+                        {{ tr['training_catalog'] }}
                     </h3>
-                    <span class="badge" style="background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.25);font-size:0.6rem;font-family:var(--font-data);padding:3px 8px;letter-spacing:0.5px;">CATALOG</span>
+                    <span class="badge" style="background:rgba(245,158,11,0.12);color:#f59e0b;border:1px solid rgba(245,158,11,0.25);font-size:0.6rem;font-family:var(--font-data);padding:3px 8px;letter-spacing:0.5px;">{{ tr['catalog'] }}</span>
                 </div>
                 <div class="intel-panel-body" id="intelVulnFeed">
                     <div class="intel-empty">
                         <i class="fas fa-bug"></i>
-                        Loading threat vectors...
+                        {{ tr['loading_threat_vectors'] }}
                     </div>
                 </div>
             </div>

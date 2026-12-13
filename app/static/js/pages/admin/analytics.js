@@ -43,7 +43,7 @@ export async function loadIntelligence() {
     const auditFeed = document.getElementById('intelAuditFeed');
     if (auditFeed && Array.isArray(data.events)) {
         if (data.events.length === 0) {
-            auditFeed.innerHTML = `<div class="intel-empty"><i class="fas fa-satellite-dish"></i>No real-time security events recorded.</div>`;
+            auditFeed.innerHTML = `<div class="intel-empty"><i class="fas fa-satellite-dish"></i>${ui.no_events}</div>`;
         } else {
             auditFeed.innerHTML = data.events.map(ev => {
                 const isSolved  = ev.status && ev.status.includes('SOLVED');
@@ -163,7 +163,7 @@ export async function loadAiMentorAnalytics() {
         const rEl = document.getElementById('ai-stat-avg-time');
         const hEl = document.getElementById('ai-stat-helpfulness');
 
-        const totalFormatted = data.stats.total_prompts.toLocaleString();
+        const totalFormatted = data.stats.total_prompts.toLocaleString(document.documentElement.lang);
         if (pEl && pEl.innerText !== totalFormatted) pEl.innerText = totalFormatted;
         if (tEl && tEl.innerText !== data.stats.tokens_consumed) tEl.innerText = data.stats.tokens_consumed;
         if (rEl && rEl.innerText !== data.stats.avg_response_time) rEl.innerText = data.stats.avg_response_time;
@@ -190,8 +190,8 @@ export async function loadAiMentorAnalytics() {
                             <i class="fas fa-robot" style="font-size:1.4rem; color:#a855f7; opacity:0.7;"></i>
                         </div>
                         <div>
-                            <div style="font-size:0.82rem; font-weight:700; color:rgba(255,255,255,0.6); font-family:var(--font-ui); margin-bottom:4px;">No Interactions Yet</div>
-                            <div style="font-size:0.7rem; color:var(--text-muted); font-family:var(--font-data);">AI Mentor queries will appear here in real-time</div>
+                            <div style="font-size:0.82rem; font-weight:700; color:rgba(255,255,255,0.6); font-family:var(--font-ui); margin-bottom:4px;">${ui.empty_chat}</div>
+                            <div style="font-size:0.7rem; color:var(--text-muted); font-family:var(--font-data);">${ui.chat_updates}</div>
                         </div>
                     </div>
                 </td></tr>`;
@@ -259,7 +259,7 @@ export async function loadAiMentorAnalytics() {
                         <div style="width:48px; height:48px; border-radius:14px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.12); display:flex; align-items:center; justify-content:center;">
                             <i class="fas fa-chart-bar" style="font-size:1.2rem; color:#a855f7; opacity:0.6;"></i>
                         </div>
-                        <div style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-data); text-align:center;">Topic distribution will populate as students interact with the AI Mentor</div>
+                        <div style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-data); text-align:center;">${ui.empty_topics}</div>
                     </div>`;
             }
         } else if (existingItemEls.length === data.topics.length) {
@@ -314,7 +314,7 @@ window.sendMentorHintToStudent = function() {
     if (hint && hint.trim()) {
         const termBox = document.getElementById('replayTerminalBox');
         if (termBox) {
-            const time = new Date().toLocaleTimeString([], { hour12: false });
+            const time = new Date().toLocaleTimeString(document.documentElement.lang, { hour12: false });
             termBox.innerHTML += `<div style="color:#3b82f6; font-weight:700; background:rgba(59,130,246,0.12); padding:5px 8px; border-radius:4px; margin-top:6px; border:1px solid rgba(59,130,246,0.3);"><i class="fas fa-paper-plane"></i> [${time}] MENTOR_BROADCAST: ${escapeHtml(hint)}</div>`;
             termBox.scrollTop = termBox.scrollHeight;
         }
@@ -358,13 +358,13 @@ window.openAiConversation = function(index, isSilentUpdate = false) {
         userQuestions = [{ role: 'user', content: q.prompt }];
     }
 
-    document.getElementById('aiConvMsgCount').textContent = `${userQuestions.length} question${userQuestions.length === 1 ? '' : 's'}`;
+    document.getElementById('aiConvMsgCount').textContent = `${userQuestions.length} ${userQuestions.length === 1 ? ui.one_question : ui.questions}`;
 
     const threadEl = document.getElementById('aiConvThread');
     const newHtml = userQuestions.length === 0 ? `
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 20px; gap:12px;">
                 <i class="fas fa-comments" style="font-size:1.5rem; color:rgba(148,163,184,0.25);"></i>
-                <div style="font-size:0.78rem; color:var(--text-muted); font-family:var(--font-data); text-align:center;">No student questions recorded for this session</div>
+                <div style="font-size:0.78rem; color:var(--text-muted); font-family:var(--font-data); text-align:center;">${ui.no_questions}</div>
             </div>` : userQuestions.map((msg, idx) => {
             const content = escapeHtml(msg.content || msg.text || '');
             return `
@@ -374,7 +374,7 @@ window.openAiConversation = function(index, isSilentUpdate = false) {
                 </div>
                 <div style="flex:1; min-width:0;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                        <span style="font-size:0.62rem; font-family:var(--font-data); font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:#60a5fa;">Student Question</span>
+                        <span style="font-size:0.62rem; font-family:var(--font-data); font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:#60a5fa;">${ui.student_question}</span>
                     </div>
                     <div style="font-size:0.78rem; line-height:1.6; font-family:var(--font-data); padding:11px 15px; border-radius:12px; white-space:pre-wrap; word-break:break-word; background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.14); color:#e2e8f0; border-top-left-radius:4px;">${content}</div>
                 </div>
@@ -474,11 +474,11 @@ function _renderNodes() {
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
                 <div style="background:rgba(0,0,0,0.3);padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);">
-                    <div style="font-size:0.55rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;font-family:var(--font-data);">Latency</div>
+                    <div style="font-size:0.55rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;font-family:var(--font-data);">${ui.node_latency}</div>
                     <div style="font-size:0.82rem;color:#fff;font-family:var(--font-data);font-weight:700;margin-top:2px;" id="node-latency-${n.id}">${n.latency}</div>
                 </div>
                 <div style="background:rgba(0,0,0,0.3);padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);">
-                    <div style="font-size:0.55rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;font-family:var(--font-data);">Uptime</div>
+                    <div style="font-size:0.55rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;font-family:var(--font-data);">${ui.node_uptime}</div>
                     <div style="font-size:0.82rem;color:#fff;font-family:var(--font-data);font-weight:700;margin-top:2px;">${n.uptime}</div>
                 </div>
             </div>
@@ -486,12 +486,12 @@ function _renderNodes() {
                 <div id="node-load-fill-${n.id}" style="width:${n.load}%;background:${n.load > 70 ? '#ef4444' : '#00e59b'};height:100%;transition:width 0.5s ease;box-shadow:0 0 6px ${n.load > 70 ? '#ef4444' : '#00e59b'};"></div>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:0.62rem;color:var(--text-muted);margin-top:6px;font-family:var(--font-data);font-weight:600;">
-                <span>LOAD</span><span id="node-load-text-${n.id}">${n.load}%</span>
+                <span>${ui.node_load}</span><span id="node-load-text-${n.id}">${n.load}%</span>
             </div>
             <div class="node-controls" style="margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-                <button class="btn-control ${n.isRebooting ? 'active' : ''}" onclick="restartNode('${n.id}')" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isRebooting ? 'fa-spinner fa-spin' : 'fa-redo'}"></i> Reboot</button>
-                <button class="btn-control danger-zone ${n.isLockedDown ? 'active' : ''}" onclick="toggleLockdown('${n.id}')" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isLockedDown ? 'fa-shield-alt' : 'fa-ban'}"></i> ${n.isLockedDown ? 'Secure' : 'Restrict'}</button>
-                <button class="btn-control ${n.isMonitoring ? 'active' : ''}" onclick="toggleMonitor('${n.id}')" style="font-size:0.65rem;padding:5px 0;"><i class="fas fa-desktop"></i> Monitor</button>
+                <button class="btn-control ${n.isRebooting ? 'active' : ''}" onclick="restartNode('${n.id}')" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isRebooting ? 'fa-spinner fa-spin' : 'fa-redo'}"></i> ${ui.node_reboot}</button>
+                <button class="btn-control danger-zone ${n.isLockedDown ? 'active' : ''}" onclick="toggleLockdown('${n.id}')" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isLockedDown ? 'fa-shield-alt' : 'fa-ban'}"></i> ${n.isLockedDown ? ui.node_unlock : ui.node_restrict}</button>
+                <button class="btn-control ${n.isMonitoring ? 'active' : ''}" onclick="toggleMonitor('${n.id}')" style="font-size:0.65rem;padding:5px 0;"><i class="fas fa-desktop"></i> ${ui.node_monitor}</button>
             </div>
             <div class="node-console" id="node-console-${n.id}" style="${n.isMonitoring ? 'display:block;margin-top:10px;padding:8px 10px;background:rgba(0,0,0,0.5);border:1px solid rgba(0,229,155,0.2);border-radius:8px;font-family:var(--font-data);font-size:0.62rem;color:#00e59b;max-height:80px;overflow-y:auto;line-height:1.5;' : 'display:none;'}"></div>
         </div>`;
@@ -570,7 +570,7 @@ function _startTelemetryStream(nodeId) {
     consoleEl.innerHTML = `<div><span style="color:var(--text-muted);">[SYS]</span> Telemetry stream active for node ${nodeId}...</div>`;
 
     telemetryIntervals[nodeId] = setInterval(() => {
-        const time = new Date().toLocaleTimeString([], { hour12: false });
+        const time = new Date().toLocaleTimeString(document.documentElement.lang, { hour12: false });
         const cpu = Math.floor(Math.random() * 35) + 12;
         const mem = Math.floor(Math.random() * 25) + 42;
         const line = document.createElement('div');
@@ -583,7 +583,7 @@ function _startTelemetryStream(nodeId) {
 function _appendInfraLog(event, nodeName, details, statusType) {
     const logBody = document.getElementById('infraLogBody');
     if (!logBody) return;
-    const time = new Date().toLocaleTimeString([], { hour12: false });
+    const time = new Date().toLocaleTimeString(document.documentElement.lang, { hour12: false });
     const badgeBg = statusType === 'SUCCESS' ? 'rgba(0,229,155,0.12)' : 'rgba(245,158,11,0.12)';
     const badgeColor = statusType === 'SUCCESS' ? '#00e59b' : '#f59e0b';
     const tr = document.createElement('tr');

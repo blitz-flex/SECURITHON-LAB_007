@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ka">
+<html lang="{{ lang }}">
 
 <head>
     <meta charset="UTF-8">
@@ -90,6 +90,7 @@
         })();
     </script>
     {% block extra_css %}{% endblock %}
+    {% include "components/common/locale.html" %}
 </head>
 
 <body>
@@ -125,7 +126,7 @@
                     font-size: 0.7rem;
                     cursor: pointer;
                     font-family: var(--font-data, monospace);
-                ">CLEAR</button>
+                ">{{ tr['clear'] }}</button>
                 <button onclick="document.getElementById('globalAnnouncementBanner').style.display='none'" style="
                     background: transparent;
                     border: none;
@@ -232,8 +233,8 @@
 
                 if (!admin) {
                     if (ptsPill) ptsPill.innerText = points.toLocaleString() + ' XP';
-                    const rankMap = { 1: 'Recruit', 2: 'Rookie', 3: 'Scout', 4: 'Analyst', 5: 'Specialist', 6: 'Expert', 7: 'Senior', 8: 'Principal', 9: 'Elite', 10: 'Master' };
-                    if (rankPill) rankPill.innerText = (rankMap[Math.min(lvl, 10)] || 'Recruit').toUpperCase();
+                    const rankMap = { 1: ui.recruit, 2: ui.rookie, 3: ui.scout, 4: ui.analyst, 5: ui.specialist, 6: ui.expert, 7: ui.senior, 8: ui.principal, 9: ui.elite, 10: ui.master };
+                    if (rankPill) rankPill.innerText = (rankMap[Math.min(lvl, 10)] || ui.recruit).toUpperCase();
                     const circle = document.getElementById('levelProgressCircle');
                     if (circle) {
                         const progress = (points % 1000) / 1000;

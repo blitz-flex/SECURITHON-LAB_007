@@ -11,11 +11,11 @@
             <div class="mentor-header-meta">
                 <span class="mentor-status-dot" aria-hidden="true"></span>
                 <div class="mentor-header-copy">
-                    <span id="mentor-panel-title" class="mentor-title">AI MENTOR</span>
+                    <span id="mentor-panel-title" class="mentor-title">{{ tr['ai_mentor'] }}</span>
                 </div>
             </div>
             <div class="mentor-header-actions">
-                <button type="button" id="ai-quota-ring-wrap" class="quota-ring-wrap" title="Questions quota — click for details" aria-controls="ai-quota-popover" aria-expanded="false" aria-label="Quota status">
+                <button type="button" id="ai-quota-ring-wrap" class="quota-ring-wrap" title="{{ tr['questions_quota_click_for_details'] }}" aria-controls="ai-quota-popover" aria-expanded="false" aria-label="{{ tr['quota_status'] }}">
                     <svg class="quota-ring-svg" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
                         <circle class="quota-ring-bg" cx="16" cy="16" r="12"/>
                         <circle id="ai-quota-ring-arc" class="quota-ring-arc" cx="16" cy="16" r="12"/>
@@ -25,28 +25,28 @@
                     </svg>
                 </button>
 
-                <div id="ai-quota-popover" class="quota-popover hidden" role="dialog" aria-label="Quota status">
+                <div id="ai-quota-popover" class="quota-popover hidden" role="dialog" aria-label="{{ tr['quota_status'] }}">
                     <div class="popover-header">
                         <span class="popover-title">
                             <i class="fas fa-gauge-high" aria-hidden="true"></i>
-                            Weekly quota
+                            {{ tr['weekly_quota'] }}
                         </span>
-                        <button id="ai-quota-popover-close" class="popover-close-btn" type="button" aria-label="Close quota">&times;</button>
+                        <button id="ai-quota-popover-close" class="popover-close-btn" type="button" aria-label="{{ tr['close_quota'] }}">&times;</button>
                     </div>
                     <div class="popover-body">
                         <div class="popover-metrics">
                             <div class="popover-row metric-card">
-                                <span class="label">Used</span>
+                                <span class="label">{{ tr['used'] }}</span>
                                 <span id="popover-used" class="value">0 / {{ mentor_limit }}</span>
                             </div>
                             <div class="popover-row metric-card">
-                                <span class="label">Remaining</span>
+                                <span class="label">{{ tr['remaining'] }}</span>
                                 <span id="popover-left" class="value status-ok">{{ mentor_limit }}</span>
                             </div>
                         </div>
                         <div class="popover-progress-block">
                             <div class="popover-progress-meta">
-                                <span id="popover-reset">Resets on Monday</span>
+                                <span id="popover-reset">{{ tr['resets_on_monday'] }}</span>
                                 <span id="popover-percent">0%</span>
                             </div>
                             <div class="popover-progress-container">
@@ -56,13 +56,13 @@
                     </div>
                 </div>
 
-                <button type="button" id="ai-toggle-history" class="mentor-icon-btn" title="Chat history" aria-label="Chat history">
+                <button type="button" id="ai-toggle-history" class="mentor-icon-btn" title="{{ tr['chat_history'] }}" aria-label="{{ tr['chat_history'] }}">
                     <i class="fas fa-history"></i>
                 </button>
-                <button type="button" id="ai-new-chat" class="mentor-icon-btn" title="New chat" aria-label="New chat">
+                <button type="button" id="ai-new-chat" class="mentor-icon-btn" title="{{ tr['new_chat'] }}" aria-label="{{ tr['new_chat'] }}">
                     <i class="fas fa-plus"></i>
                 </button>
-                <button type="button" id="ai-assistant-close" class="mentor-icon-btn mentor-icon-btn--close" title="Close (Esc)" aria-label="Close mentor">
+                <button type="button" id="ai-assistant-close" class="mentor-icon-btn mentor-icon-btn--close" title="{{ tr['close_esc'] }}" aria-label="{{ tr['close_mentor'] }}">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -71,24 +71,24 @@
         <div class="mentor-body">
             <div id="ai-chat-messages" class="mentor-messages" role="log" aria-live="polite" aria-relevant="additions">
                 <div class="message assistant system-standby">
-                    <div class="message-sender">MENTOR</div>
+                    <div class="message-sender">{{ tr['mentor'] }}</div>
                     <div class="message-content">
-                        <p class="mentor-welcome-lead">Ready when you are. I guide reasoning — I won’t solve the lab for you.</p>
-                        <div class="mentor-quick-prompts" role="group" aria-label="Suggested questions">
-                            <button type="button" class="mentor-prompt-chip" data-mentor-prompt="What should I inspect first in this challenge?">What to inspect first?</button>
-                            <button type="button" class="mentor-prompt-chip" data-mentor-prompt="Why is this pattern risky from a security perspective?">Why is this risky?</button>
-                            <button type="button" class="mentor-prompt-chip" data-mentor-prompt="How should I interpret a failed validation check?">Failed check help</button>
+                        <p class="mentor-welcome-lead">{{ tr['ready_when_you_are_i_guide_reasoning'] }}</p>
+                        <div class="mentor-quick-prompts" role="group" aria-label="{{ tr['suggested_questions'] }}">
+                            <button type="button" class="mentor-prompt-chip">{{ tr['what_to_inspect_first'] }}</button>
+                            <button type="button" class="mentor-prompt-chip">{{ tr['why_is_this_risky'] }}</button>
+                            <button type="button" class="mentor-prompt-chip">{{ tr['failed_check_help'] }}</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <button type="button" id="ai-scroll-bottom" class="mentor-scroll-bottom hidden" title="Scroll to bottom" aria-label="Scroll to bottom">
+            <button type="button" id="ai-scroll-bottom" class="mentor-scroll-bottom hidden" title="{{ tr['scroll_to_bottom'] }}" aria-label="{{ tr['scroll_to_bottom'] }}">
                 <i class="fas fa-chevron-down"></i>
             </button>
 
             <div id="ai-typing-indicator" class="mentor-typing hidden" aria-hidden="true">
-                <span class="mentor-typing-label">Mentor is thinking</span>
+                <span class="mentor-typing-label">{{ tr['mentor_is_thinking'] }}</span>
                 <span class="dot"></span>
                 <span class="dot"></span>
                 <span class="dot"></span>
@@ -96,38 +96,38 @@
 
             <div id="ai-quota-banner" class="mentor-quota-banner hidden" role="status">
                 <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
-                <span>Free quota reached for this task. Resets automatically.</span>
+                <span>{{ tr['free_quota_reached_for_this_task_resets'] }}</span>
             </div>
 
             <form id="ai-chat-input-form" class="mentor-composer" onsubmit="return false;">
                 <div class="mentor-composer-inner">
-                    <button type="button" class="mentor-action-trigger" id="ai-action-trigger" title="Action Menu" aria-label="Action Menu">
+                    <button type="button" class="mentor-action-trigger" id="ai-action-trigger" title="{{ tr['action_menu'] }}" aria-label="{{ tr['action_menu'] }}">
                         <i class="fas fa-plus"></i>
                     </button>
                     <!-- Popover -->
                     <div id="ai-action-popover" class="mentor-action-popover hidden" role="menu">
                         <button type="button" class="mentor-action-item" data-mode="step_by_step" role="menuitem">
                             <i class="fas fa-paw"></i>
-                            <span>Learn Step-by-Step</span>
+                            <span>{{ tr['learn_step_by_step'] }}</span>
                         </button>
                         <button type="button" class="mentor-action-item" data-mode="analyze_code" role="menuitem">
                             <i class="fas fa-search"></i>
-                            <span>Analyze My Code</span>
+                            <span>{{ tr['analyze_my_code'] }}</span>
                         </button>
                     </div>
                     
                     <div class="mentor-input-wrapper">
-                        <div id="ai-mode-badge" class="mentor-mode-badge hidden">Step-by-Step Mode</div>
+                        <div id="ai-mode-badge" class="mentor-mode-badge hidden">{{ tr['step_by_step_mode'] }}</div>
                         <textarea
                             id="ai-chat-input"
-                            placeholder="Ask mentor..."
+                            placeholder="{{ tr['ask_mentor_alt'] }}"
                             rows="1"
                             required
-                            aria-label="Message to mentor"
+                            aria-label="{{ tr['message_to_mentor'] }}"
                         ></textarea>
                     </div>
-                    <button type="submit" id="ai-chat-send" class="mentor-send-btn" title="Send (Enter)" aria-label="Send message">
-                        [ SEND ]
+                    <button type="submit" id="ai-chat-send" class="mentor-send-btn" title="{{ tr['send_enter'] }}" aria-label="{{ tr['send_message'] }}">
+                        {{ tr['send'] }}
                     </button>
                 </div>
             </form>
@@ -135,10 +135,10 @@
 
         <div id="ai-history-panel" class="mentor-history hidden" aria-hidden="true">
             <div class="history-header">
-                <button type="button" id="ai-history-back" class="mentor-icon-btn" title="Back to chat" aria-label="Back to chat">
+                <button type="button" id="ai-history-back" class="mentor-icon-btn" title="{{ tr['back_to_chat'] }}" aria-label="{{ tr['back_to_chat'] }}">
                     <i class="fas fa-chevron-left"></i>
                 </button>
-                <span class="history-title"><i class="fas fa-history" aria-hidden="true"></i> History</span>
+                <span class="history-title"><i class="fas fa-history" aria-hidden="true"></i> {{ tr['history'] }}</span>
             </div>
             <div id="ai-history-list" class="history-list"></div>
         </div>

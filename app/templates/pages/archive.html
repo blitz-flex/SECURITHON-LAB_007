@@ -1,47 +1,47 @@
 {% extends "layouts/base.html" %}
-{% block title %}Securithon Lab | Incident Archive{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=19">{% endblock %}
+{% block title %}{{ tr['securithon_lab_incident_archive'] }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=20">{% endblock %}
 {% block content %}
 <main id="elite-archive">
   <div class="archive-container">
     <header class="archive-header">
       <div class="archive-heading-copy">
-        <div class="system-status"><span class="pulse-dot"></span> THREAT INTELLIGENCE <span>/</span> CISA KEV</div>
-        <h1>Incident <span>Archive</span></h1>
-        <p>Real-world vulnerabilities confirmed as exploited and tracked by CISA.</p>
+        <div class="system-status"><span class="pulse-dot"></span> {{ tr['threat_intelligence'] }} <span>/</span> CISA KEV</div>
+        <h1>{{ tr['incident'] }} <span>{{ tr['archive'] }}</span></h1>
+        <p>{{ tr['real_world_vulnerabilities_confirmed_as_exploited_and'] }}</p>
       </div>
-      <div class="archive-stats" aria-label="CISA feed status">
-        <div><i class="fas fa-bug"></i><span><strong id="recordCount">—</strong><small>CATALOG RECORDS</small></span></div>
-        <div><i class="fas fa-rotate"></i><span><strong id="updatedAt">—</strong><small>LAST FEED UPDATE</small></span></div>
+      <div class="archive-stats" aria-label="{{ tr['cisa_feed_status'] }}">
+        <div><i class="fas fa-bug"></i><span><strong id="recordCount">—</strong><small>{{ tr['catalog_records'] }}</small></span></div>
+        <div><i class="fas fa-rotate"></i><span><strong id="updatedAt">—</strong><small>{{ tr['last_feed_update'] }}</small></span></div>
       </div>
     </header>
 
-    <section class="archive-tools" aria-label="Filter vulnerabilities">
+    <section class="archive-tools" aria-label="{{ tr['filter_vulnerabilities'] }}">
       <label class="archive-search" for="archiveSearch">
-        <span>Search archive</span>
-        <div class="search-control"><i class="fas fa-search" aria-hidden="true"></i><input id="archiveSearch" type="search" placeholder="CVE, company or product" autocomplete="off"><button id="clearSearch" type="button" aria-label="Clear search" hidden><i class="fas fa-xmark"></i></button></div>
+        <span>{{ tr['search_archive'] }}</span>
+        <div class="search-control"><i class="fas fa-search" aria-hidden="true"></i><input id="archiveSearch" type="search" placeholder="{{ tr['cve_company_or_product'] }}" autocomplete="off"><button id="clearSearch" type="button" aria-label="{{ tr['clear_search'] }}" hidden><i class="fas fa-xmark"></i></button></div>
       </label>
-      <label class="year-filter"><span>Added in</span><select id="yearFilter" aria-label="Filter by year"><option value="">Any year</option></select></label>
+      <label class="year-filter"><span>{{ tr['added_in'] }}</span><select id="yearFilter" aria-label="{{ tr['filter_by_year'] }}"><option value="">{{ tr['any_year'] }}</option></select></label>
     </section>
 
-    <div id="archiveMessage" class="archive-message" role="status">Loading CISA catalog…</div>
+    <div id="archiveMessage" class="archive-message" role="status">{{ tr['loading_cisa_catalog'] }}</div>
     <section id="archiveGrid" class="archive-grid" aria-live="polite"></section>
-    <nav id="archivePagination" class="archive-pagination" aria-label="Archive pages"></nav>
+    <nav id="archivePagination" class="archive-pagination" aria-label="{{ tr['archive_pages'] }}"></nav>
   </div>
 </main>
 
 <dialog id="incidentModal" class="incident-modal" aria-labelledby="incidentModalTitle">
   <header class="incident-modal-header">
     <div>
-      <div class="modal-kicker"><i class="fas fa-shield-halved" aria-hidden="true"></i> CISA KEV RECORD</div>
+      <div class="modal-kicker"><i class="fas fa-shield-halved" aria-hidden="true"></i> {{ tr['cisa_kev_record'] }}</div>
       <h2 id="incidentModalTitle"></h2>
       <a class="modal-cve" target="_blank" rel="noopener"></a>
     </div>
-    <button type="button" class="incident-modal-close" aria-label="Close details" autofocus><i class="fas fa-xmark" aria-hidden="true"></i></button>
+    <button type="button" class="incident-modal-close" aria-label="{{ tr['close_details'] }}" autofocus><i class="fas fa-xmark" aria-hidden="true"></i></button>
   </header>
   <div class="modal-description"></div>
   <dl class="modal-fields"></dl>
-  <a class="modal-source" target="_blank" rel="noopener">Open CVE record <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+  <a class="modal-source" target="_blank" rel="noopener">{{ tr['open_cve_record'] }} <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
 </dialog>
 
 <script>
@@ -55,7 +55,10 @@
   const modal = document.getElementById('incidentModal');
   const pageSize = 15;
   let records = [];
-  let currentPage = 1;
+  const saved = history.state?.archive;
+  let currentPage = saved?.page || 1;
+  const locale = document.documentElement.lang;
+  const dates = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -64,9 +67,11 @@
   const formatDate = value => {
     if (!value) return '—';
     const date = new Date(`${value}T00:00:00Z`);
-    return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'
-    }).format(date);
+    if (Number.isNaN(date.getTime())) return value;
+    if (locale === 'ka' && !dates.resolvedOptions().locale.startsWith('ka')) {
+      return `${date.getUTCDate()} ${ui.months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+    }
+    return dates.format(date);
   };
 
   grid.addEventListener('error', event => {
@@ -85,6 +90,7 @@
     );
     const pageCount = Math.ceil(filtered.length / pageSize);
     currentPage = Math.min(currentPage, Math.max(pageCount, 1));
+    history.replaceState({ ...history.state, archive: { query: search.value, year: year.value, page: currentPage } }, '');
     const pageRecords = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     grid.innerHTML = pageRecords.map((record, index) => `
@@ -94,20 +100,20 @@
             ${record.logo ? `<img class="company-logo" src="${escapeHtml(record.logo.src)}" alt="${record.logo.wordmark ? escapeHtml(record.vendor) : ''}">` : ''}
             <figcaption ${record.logo?.wordmark ? 'hidden' : ''}>${escapeHtml(record.vendor)}</figcaption>
           </figure>
-          <span class="date-added">Added ${escapeHtml(formatDate(record.date_added))}</span>
+          <span class="date-added">${ui.added} ${escapeHtml(formatDate(record.date_added))}</span>
         </div>
         <h2>${escapeHtml(record.title)}</h2>
         <a class="cve-link" href="${escapeHtml(record.source)}" target="_blank" rel="noopener">${escapeHtml(record.cve)} <i class="fas fa-arrow-up-right-from-square"></i></a>
-        <div class="card-bottom"><span class="record-source">CISA catalog record</span><button type="button" class="details-btn" data-record="${index}">View details <i class="fas fa-arrow-right"></i></button></div>
+        <div class="card-bottom"><span class="record-source">${ui.cisa_catalog_record}</span><button type="button" class="details-btn" data-record="${index}">${ui.view_details} <i class="fas fa-arrow-right"></i></button></div>
       </article>`).join('');
 
     grid.querySelectorAll('.details-btn').forEach(button => {
       button.addEventListener('click', () => openDetails(pageRecords[Number(button.dataset.record)]));
     });
     message.hidden = filtered.length > 0;
-    message.textContent = records.length ? 'No vulnerabilities match these filters.' : 'The CISA catalog is temporarily unavailable.';
+    message.textContent = records.length ? ui.no_vulnerabilities_match_these_filters : ui.the_cisa_catalog_is_temporarily_unavailable;
     pagination.innerHTML = pageCount > 1
-      ? `<button type="button" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>‹ Previous</button><span>Page ${currentPage} of ${pageCount}</span><button type="button" data-page="${currentPage + 1}" ${currentPage === pageCount ? 'disabled' : ''}>Next ›</button>`
+      ? `<button type="button" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>${ui.previous}</button><span>{% if lang == 'ka' %}გვერდი ${currentPage} / ${pageCount}{% else %}Page ${currentPage} of ${pageCount}{% endif %}</span><button type="button" data-page="${currentPage + 1}" ${currentPage === pageCount ? 'disabled' : ''}>${ui.next}</button>`
       : '';
     pagination.querySelectorAll('button:not(:disabled)').forEach(button => {
       button.addEventListener('click', () => {
@@ -126,13 +132,13 @@
     const summary = String(record.description || '').trim();
     const shortSummary = summary.length > 230 ? `${summary.slice(0, 227).replace(/\s+\S*$/, '')}…` : summary;
     modal.querySelector('.modal-description').innerHTML = `
-      <strong>Why it matters</strong>
-      <span class="summary-context">CISA tracks this vulnerability as exploited in real-world attacks.</span>
-      <strong>Vulnerability summary</strong>
-      <span>${escapeHtml(shortSummary || 'No additional description is available in the CISA catalog.')}</span>`;
+      <strong>${ui.why_it_matters}</strong>
+      <span class="summary-context">${ui.cisa_tracks_this_vulnerability_as_exploited}</span>
+      <strong>${ui.vulnerability_summary}</strong>
+      <span lang="${shortSummary ? 'en' : locale}">${escapeHtml(shortSummary || ui.no_additional_description_is_available_in)}</span>`;
     modal.querySelector('.modal-fields').innerHTML = [
-      ['Vendor', record.vendor], ['Product', record.product],
-      ['Added to CISA KEV', formatDate(record.date_added)], ['Remediation deadline', formatDate(record.due_date)]
+      [ui.vendor, record.vendor], [ui.product, record.product],
+      [ui.added_to_cisa_kev, formatDate(record.date_added)], [ui.remediation_deadline, formatDate(record.due_date)]
     ].map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
     modal.querySelector('.modal-source').href = record.source;
     modal.showModal();
@@ -143,13 +149,18 @@
     .then(response => { if (!response.ok) throw new Error('Catalog unavailable'); return response.json(); })
     .then(data => {
       records = data.records || [];
-      document.getElementById('recordCount').textContent = Number(data.count || 0).toLocaleString();
-      document.getElementById('updatedAt').textContent = data.fetched_at ? formatDate(data.fetched_at.slice(0, 10)) : 'Pending';
+      document.getElementById('recordCount').textContent = Number(data.count || 0).toLocaleString(document.documentElement.lang);
+      document.getElementById('updatedAt').textContent = data.fetched_at ? formatDate(data.fetched_at.slice(0, 10)) : ui.pending;
       [...new Set(records.map(record => record.date_added?.slice(0, 4)).filter(Boolean))].sort((a, b) => b - a)
         .forEach(value => year.add(new Option(value, value)));
+      if (saved) {
+        search.value = saved.query;
+        year.value = saved.year;
+        if (year.selectedIndex < 0) year.selectedIndex = 0;
+      }
       render();
     })
-    .catch(() => { message.textContent = 'Unable to load the CISA KEV catalog.'; });
+    .catch(() => { message.textContent = ui.unable_to_load_the_cisa_kev; });
 
   search.addEventListener('input', () => { currentPage = 1; render(); });
   year.addEventListener('change', () => { currentPage = 1; render(); });

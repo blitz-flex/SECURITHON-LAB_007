@@ -2168,6 +2168,7 @@
 }
 
 /* Code Grid */
+.intel-modal-hero, .intel-stream-container { overflow-wrap: anywhere; }
 .intel-code-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -2514,6 +2515,13 @@
     }
 }
 
+@media (max-width: 560px) {
+    .appsec-intel-modal__header-icon, .appsec-intel-modal__footer-meta { display: none; }
+    .appsec-intel-modal__header-title { white-space: normal; font-size: .78rem; }
+    .intel-briefing-detail-item, .intel-code-box__header { flex-wrap: wrap; }
+    .intel-modal-hero__meta { flex-direction: column; align-items: start; gap: 6px; }
+}
+
 
 
 
@@ -2745,6 +2753,7 @@
 }
 
 #briefingText {
+    overflow-wrap: anywhere;
     line-height: 1.8;
     font-size: 0.95rem;
     color: var(--text-primary);
@@ -3146,17 +3155,17 @@
 .patch-console:has([data-result="fail"], [data-result="error"]) .chip-alert { display: inline; }
 
 #verificationStatus::before {
-    content: "Ready to verify";
+    content: attr(data-ready);
     display: block;
     color: var(--signal);
     font: 600 19px/1.4 var(--font-mono, monospace);
     margin-bottom: 8px;
 }
 
-#verificationStatus[data-result="checking"]::before { content: "Verifying…"; }
-#verificationStatus[data-result="pass"]::before { content: "Patch accepted"; }
-#verificationStatus[data-result="fail"]::before { content: "Review your patch"; }
-#verificationStatus[data-result="error"]::before { content: "Check unavailable"; }
+#verificationStatus[data-result="checking"]::before { content: attr(data-checking); }
+#verificationStatus[data-result="pass"]::before { content: attr(data-pass); }
+#verificationStatus[data-result="fail"]::before { content: attr(data-fail); }
+#verificationStatus[data-result="error"]::before { content: attr(data-error); }
 
 #consoleFile {
     max-width: 100%;
@@ -3723,6 +3732,8 @@
 }
 
 .ch-file {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-family: var(--font-mono);
     font-size: 0.62rem;
     color: var(--text-muted);

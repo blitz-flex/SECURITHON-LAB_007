@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 
-{% block title %}Securithon Lab | Global Leaderboard{% endblock %}
+{% block title %}{{ tr['securithon_lab_global_leaderboard'] }}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_static('css/pages/leaderboard.css') }}?v=5">
@@ -11,53 +11,53 @@
     <div class="lb-container">
         <header class="lb-header">
             <div class="lb-heading">
-                <h1>Global <span>Leaderboard</span></h1>
-                <p>Ranked by XP earned in the labs.</p>
+                <h1>{{ tr['global'] }} <span>{{ tr['leaderboard'] }}</span></h1>
+                <p>{{ tr['ranked_by_xp_earned_in_the_labs'] }}</p>
             </div>
             <dl class="lb-stats">
                 <div class="lb-stat-personal">
-                    <dt><i class="fas fa-crosshairs" aria-hidden="true"></i> Your rank</dt>
+                    <dt><i class="fas fa-crosshairs" aria-hidden="true"></i> {{ tr['your_rank'] }}</dt>
                     <dd id="lb-your-rank">—</dd>
                 </div>
                 <div>
-                    <dt><i class="fas fa-users" aria-hidden="true"></i> Ranked players</dt>
+                    <dt><i class="fas fa-users" aria-hidden="true"></i> {{ tr['ranked_players'] }}</dt>
                     <dd id="lb-total-players">—</dd>
                 </div>
             </dl>
         </header>
 
         <section class="lb-podium-section" id="lb-podium-section" aria-labelledby="lb-podium-title" hidden>
-            <h2 id="lb-podium-title">Top players</h2>
+            <h2 id="lb-podium-title">{{ tr['top_players'] }}</h2>
             <ol class="lb-podium" id="lb-podium" role="list"></ol>
         </section>
 
         <section class="lb-panel" aria-labelledby="lb-table-title">
             <div class="lb-panel-header">
-                <h2 id="lb-table-title">Rankings by XP</h2>
+                <h2 id="lb-table-title">{{ tr['rankings_by_xp'] }}</h2>
                 <button class="lb-control lb-refresh" id="lb-refresh" type="button">
-                    <i class="fas fa-rotate" aria-hidden="true"></i> Refresh
+                    <i class="fas fa-rotate" aria-hidden="true"></i> {{ tr['refresh'] }}
                 </button>
             </div>
-            <p class="lb-status" id="lb-status" role="status">Loading ranking…</p>
-            <div class="lb-table" role="table" aria-label="Global leaderboard">
+            <p class="lb-status" id="lb-status" role="status">{{ tr['loading_ranking'] }}</p>
+            <div class="lb-table" role="table" aria-label="{{ tr['global_leaderboard'] }}">
                 <div class="lb-row lb-row-head" role="row" id="lb-table-head" hidden>
-                    <span class="lb-col-rank" role="columnheader" aria-label="Rank">#</span>
-                    <span class="lb-col-player" role="columnheader">Player</span>
-                    <span class="lb-col-num lb-col-security" role="columnheader" title="Percentage of curriculum solved">Completion</span>
-                    <span class="lb-col-num lb-col-efficiency" role="columnheader" title="Average measured efficiency">Efficiency</span>
-                    <span class="lb-col-num lb-col-quality" role="columnheader" title="Average measured clean code score">Clean code</span>
+                    <span class="lb-col-rank" role="columnheader" aria-label="{{ tr['rank'] }}">#</span>
+                    <span class="lb-col-player" role="columnheader">{{ tr['player'] }}</span>
+                    <span class="lb-col-num lb-col-security" role="columnheader" title="{{ tr['percentage_of_curriculum_solved'] }}">{{ tr['completion'] }}</span>
+                    <span class="lb-col-num lb-col-efficiency" role="columnheader" title="{{ tr['average_measured_efficiency'] }}">{{ tr['efficiency'] }}</span>
+                    <span class="lb-col-num lb-col-quality" role="columnheader" title="{{ tr['average_measured_clean_code_score'] }}">{{ tr['clean_code_alt'] }}</span>
                     <span class="lb-col-num lb-col-total" role="columnheader">XP</span>
-                    <span class="lb-col-num lb-col-delta" role="columnheader" title="Rank movement">Change</span>
+                    <span class="lb-col-num lb-col-delta" role="columnheader" title="{{ tr['rank_movement'] }}">{{ tr['change'] }}</span>
                 </div>
                 <div id="lb-body" role="rowgroup"></div>
                 <div id="lb-me-sticky" class="lb-me-sticky" role="rowgroup" hidden></div>
             </div>
-            <nav id="lb-pagination" class="lb-pagination" aria-label="Leaderboard pages" hidden></nav>
+            <nav id="lb-pagination" class="lb-pagination" aria-label="{{ tr['leaderboard_pages'] }}" hidden></nav>
         </section>
     </div>
 </main>
 {% endblock %}
 
 {% block extra_scripts %}
-<script type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=6"></script>
+<script type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=8"></script>
 {% endblock %}

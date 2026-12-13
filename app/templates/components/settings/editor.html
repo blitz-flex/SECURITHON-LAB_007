@@ -2,13 +2,13 @@
     <div class="settings-bento settings-bento--2">
         <div class="glass-panel glass-panel--interactive">
             <div class="panel-header">
-                <h2><i class="fas fa-code"></i> Editor Theme</h2>
+                <h2><i class="fas fa-code"></i> {{ tr['editor_theme'] }}</h2>
             </div>
             <div class="panel-content">
-                <p class="panel-desc">Syntax highlighting palette for the arena code editor.</p>
+                <p class="panel-desc">{{ tr['syntax_highlighting_palette_for_the_arena_code'] }}</p>
                 <div class="form-group form-group--last">
                     <label class="form-label" for="editor-theme-trigger">
-                        <i class="fas fa-palette label-icon"></i> Theme Palette
+                        <i class="fas fa-palette label-icon"></i> {{ tr['theme_palette'] }}
                     </label>
                     <div class="custom-select-wrapper" id="editor-theme-wrapper">
                         <div class="custom-select-trigger" id="editor-theme-trigger" tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false">
@@ -32,7 +32,7 @@
                                 <i class="fas fa-bolt"></i> Cyberpunk
                             </div>
                             <div class="custom-option" data-value="high-contrast">
-                                <i class="fas fa-adjust"></i> High contrast
+                                <i class="fas fa-adjust"></i> {{ tr['high_contrast'] }}
                             </div>
                         </div>
 
@@ -44,13 +44,13 @@
 
         <div class="glass-panel glass-panel--interactive">
             <div class="panel-header">
-                <h2><i class="fas fa-font"></i> Typography</h2>
+                <h2><i class="fas fa-font"></i> {{ tr['typography'] }}</h2>
             </div>
             <div class="panel-content">
-                <p class="panel-desc">Monospace typeface for code workspace panels.</p>
+                <p class="panel-desc">{{ tr['monospace_typeface_for_code_workspace_panels'] }}</p>
                 <div class="form-group form-group--last">
                     <label class="form-label" for="editor-font-trigger">
-                        <i class="fas fa-terminal label-icon"></i> Monospace Font
+                        <i class="fas fa-terminal label-icon"></i> {{ tr['monospace_font'] }}
                     </label>
                     <div class="custom-select-wrapper" id="editor-font-wrapper">
                         <div class="custom-select-trigger" id="editor-font-trigger" tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false">

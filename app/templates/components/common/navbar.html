@@ -1,33 +1,34 @@
 <header class="topbar">
     <a href="/dashboard" class="logo" style="display: flex; align-items: center; gap: 10px;">
-        <img src="{{ url_static('img/logo.jpg') }}" alt="Securithon Logo" style="width: 40px; height: 40px; border-radius: 8px; border: 1px solid rgba(63,185,80,0.3); filter: saturate(1.1) brightness(1.05); box-shadow: 0 0 10px rgba(63,185,80,0.25);">
+        <img src="{{ url_static('img/logo.jpg') }}" alt="{{ tr['securithon_logo'] }}" style="width: 40px; height: 40px; border-radius: 8px; border: 1px solid rgba(63,185,80,0.3); filter: saturate(1.1) brightness(1.05); box-shadow: 0 0 10px rgba(63,185,80,0.25);">
         <div class="logo-text">SECURITHON <span>LAB</span></div>
     </a>
     
     <nav class="nav-tabs">
         <a href="/dashboard" class="nav-tab {% if active_page == 'dashboard' %}active{% endif %}">
-            <div class="circle-indicator"></div> Dashboard
+            <div class="circle-indicator"></div> {{ tr['dashboard'] }}
         </a>
 
         <a href="/leaderboard" class="nav-tab {% if active_page == 'leaderboard' %}active{% endif %}">
-            <div class="circle-indicator"></div> Leaderboard
+            <div class="circle-indicator"></div> {{ tr['leaderboard'] }}
         </a>
         <a href="/archive" class="nav-tab {% if active_page == 'archive' %}active{% endif %}">
-            <div class="circle-indicator"></div> Incident Archive
+            <div class="circle-indicator"></div> {{ tr['incident_archive'] }}
         </a>
         <a href="/admin" class="nav-tab {% if active_page == 'admin' %}active{% endif %}">
-            <div class="circle-indicator"></div> Admin OCC
+            <div class="circle-indicator"></div> {{ tr['admin_occ'] }}
         </a>
     </nav>
 
     <div class="topbar-right">
+        {% include "components/common/language.html" %}
         <script>
             (function () {
                 const isAdmin = localStorage.getItem('is_admin') === 'true';
                 if (isAdmin) document.documentElement.classList.add('is-admin-mode');
             })();
         </script>
-        <div class="rank-pill" id="topbar-rank">RECRUIT</div>
+        <div class="rank-pill" id="topbar-rank">{{ tr['recruit'] }}</div>
         <div class="pts-pill" id="topbar-pts">0 XP</div>
         <div class="user-menu-container">
             <button class="user-profile" id="userMenuBtn"><i class="fas fa-user"></i></button>
@@ -37,8 +38,8 @@
                     const points = parseInt(localStorage.getItem('user_xp') || '0', 10);
                     const lvl = Math.floor(points / 1000) + 1;
                     const isAdmin = localStorage.getItem('is_admin') === 'true';
-                    const rankMap = {1:'Recruit', 2:'Rookie', 3:'Scout', 4:'Analyst', 5:'Specialist', 6:'Expert', 7:'Senior', 8:'Principal', 9:'Elite', 10:'Master'};
-                    const rank = (rankMap[Math.min(lvl, 10)] || 'Recruit').toUpperCase();
+                    const rankMap = {1:ui.recruit, 2:ui.rookie, 3:ui.scout, 4:ui.analyst, 5:ui.specialist, 6:ui.expert, 7:ui.senior, 8:ui.principal, 9:ui.elite, 10:ui.master};
+                    const rank = (rankMap[Math.min(lvl, 10)] || ui.recruit).toUpperCase();
 
                     const ptsPill = document.getElementById('topbar-pts');
                     const rankPill = document.getElementById('topbar-rank');
@@ -56,9 +57,9 @@
                 })();
             </script>
             <div class="user-dropdown" id="userDropdown">
-                <a href="/settings"><i class="fas fa-cog"></i> Settings</a>
+                <a href="/settings"><i class="fas fa-cog"></i> {{ tr['settings'] }}</a>
                 <hr class="dropdown-divider">
-                <a href="#" onclick="logout()" class="logout-link"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                <a href="#" onclick="logout()" class="logout-link"><i class="fas fa-sign-out-alt"></i> {{ tr['logout'] }}</a>
             </div>
         </div>
     </div>
@@ -67,11 +68,11 @@
 <nav class="mobile-bottom-bar">
     <a href="/dashboard" class="mobile-tab {% if active_page == 'dashboard' %}active{% endif %}">
         <i class="fas fa-home"></i>
-        <span>Home</span>
+        <span>{{ tr['home'] }}</span>
     </a>
     <a href="#" onclick="event.preventDefault(); navigateToActiveArena();" class="mobile-tab {% if active_page == 'arena' %}active{% endif %}">
         <i class="fas fa-laptop-code"></i>
-        <span>Arena</span>
+        <span>{{ tr['arena'] }}</span>
     </a>
     <script>
         function navigateToActiveArena() {
@@ -82,11 +83,11 @@
     </script>
     <a href="/leaderboard" class="mobile-tab {% if active_page == 'leaderboard' %}active{% endif %}">
         <i class="fas fa-trophy"></i>
-        <span>Rank</span>
+        <span>{{ tr['rank'] }}</span>
     </a>
     <a href="/archive" class="mobile-tab {% if active_page == 'archive' %}active{% endif %}">
         <i class="fas fa-database"></i>
-        <span>Archive</span>
+        <span>{{ tr['archive'] }}</span>
     </a>
     <!-- Admin Link for mobile will be handled dynamically or in settings -->
 </nav>

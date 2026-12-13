@@ -1,4 +1,5 @@
 /* Admin — Curriculum / Lab Management */
+import { localizeLab } from '../../utils/labLocale.js';
 import { fetchWithAuth, showToast, escapeHtml } from './shared.js';
 
 let allLabs = [];
@@ -7,13 +8,16 @@ export async function loadCurriculum() {
     setupFilters();
     const res = await fetchWithAuth('/api/v1/admin/curriculum');
     if (res.ok) {
-        allLabs = await res.json();
-        const names = [...new Set(allLabs.map(lab => lab.category))];
+        allLabs = (await res.json()).map(lab => {
+            const view = localizeLab(lab);
+            return { ...lab, displayTitle: view.title, displayText: view.description || view.task, displayCategory: view.category };
+        });
+        const names = [...new Set(allLabs.map(lab => lab.displayCategory))];
         for (const id of ['curriculum-filter-category', 'edit-lab-category']) {
             const select = document.getElementById(id);
             const prev = select.value;
-            const options = names.map(name => new Option(name, name));
-            if (id === 'curriculum-filter-category') options.unshift(new Option('All categories', 'ALL'));
+            const options = names.map(name => new Option(ui.categories[name] || name, name));
+            if (id === 'curriculum-filter-category') options.unshift(new Option(ui.all_categories, 'ALL'));
             select.replaceChildren(...options);
             if (names.includes(prev)) select.value = prev;
         }
@@ -31,12 +35,10 @@ function renderCurriculumLabs() {
 
     const filteredLabs = allLabs.filter(lab => {
         const matchesSearch = !searchVal || 
-            (lab.title && lab.title.toLowerCase().includes(searchVal)) ||
-            (lab.id && lab.id.toLowerCase().includes(searchVal)) ||
-            (lab.cwe && lab.cwe.toLowerCase().includes(searchVal)) ||
-            (lab.description && lab.description.toLowerCase().includes(searchVal));
+            [lab.displayTitle, lab.title, lab.id, lab.cwe, lab.displayText, lab.description]
+                .some(value => value?.toLowerCase().includes(searchVal));
 
-        const matchesCat = selectedCat === 'ALL' || (lab.category === selectedCat);
+        const matchesCat = selectedCat === 'ALL' || (lab.displayCategory === selectedCat);
         const isSuspended = !!lab.disabled;
         const matchesStatus = selectedStatus === 'ALL' ||
             (selectedStatus === 'ACTIVE' && !isSuspended) ||
@@ -51,8 +53,8 @@ function renderCurriculumLabs() {
             <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.03); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto; color: var(--text-muted);">
                 <i class="fas fa-search-minus" style="font-size: 1.5rem;"></i>
             </div>
-            <h4 style="color: #fff; margin: 0 0 6px 0; font-size: 0.95rem;">No matching modules found</h4>
-            <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0;">Try adjusting your search criteria or filters.</p>
+            <h4 style="color: #fff; margin: 0 0 6px 0; font-size: 0.95rem;">${ui.no_modules}</h4>
+            <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0;">${ui.adjust_filters}</p>
         </div>`;
         return;
     }
@@ -67,7 +69,7 @@ function renderCurriculumLabs() {
     };
 
     filteredLabs.forEach(lab => {
-        const cat = lab.category || 'Web Security';
+        const cat = lab.displayCategory || 'Web Security';
         if (!categories[cat]) categories[cat] = [];
         categories[cat].push(lab);
     });
@@ -77,24 +79,24 @@ function renderCurriculumLabs() {
         const meta = catMeta[catName] || { icon: 'fa-layer-group', color: '#3b82f6', glow: 'rgba(59, 130, 246, 0.3)' };
         
         html += `
-        <div class="category-group-section" style="margin-bottom: 36px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px;">
+        <div class="category-group-section" style="overflow-wrap: anywhere; margin-bottom: 36px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px;">
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <div style="width: 36px; height: 36px; border-radius: 10px; background: ${meta.color}15; border: 1px solid ${meta.color}35; display: flex; align-items: center; justify-content: center; color: ${meta.color}; font-size: 1rem; box-shadow: 0 0 12px ${meta.glow};">
                         <i class="fas ${meta.icon}"></i>
                     </div>
                     <div>
                         <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin: 0; display: flex; align-items: center; gap: 10px; font-family: var(--font-data);">
-                            ${escapeHtml(catName)}
+                            ${escapeHtml(ui.categories[catName] || catName)}
                         </h3>
                     </div>
                 </div>
                 <span class="badge" style="background: rgba(255,255,255,0.04); color: var(--text-muted); border-color: rgba(255,255,255,0.08); font-size: 0.7rem; padding: 4px 10px;">
-                    ${labs.length} ${labs.length === 1 ? 'Module' : 'Modules'}
+                    ${labs.length} ${labs.length === 1 ? ui.one_module : ui.modules_count}
                 </span>
             </div>
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(350px, 100%), 1fr)); gap: 20px;">
                 ${labs.map(lab => {
                     const cvss = parseFloat(lab.cvss || 0);
                     const cvssColor = cvss >= 9.0 ? 'var(--danger)' : (cvss >= 7.0 ? 'var(--warning)' : (cvss >= 4.0 ? 'var(--secondary)' : 'var(--primary)'));
@@ -105,47 +107,47 @@ function renderCurriculumLabs() {
                     <div class="lab-card glass-panel" style="padding: 22px; display: flex; flex-direction: column; gap: 14px; border-left: 4px solid ${cvssColor} !important; opacity: ${lab.disabled ? '0.6' : '1'}; background: rgba(13, 17, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 14px; transition: all 0.25s ease;" onmouseover="this.style.transform='translateY(-2px)'; this.style.borderColor='rgba(255,255,255,0.12)'" onmouseout="this.style.transform='none'; this.style.borderColor='rgba(255,255,255,0.05)'">
                         
                         <!-- Top Header info -->
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: center;">
                             <span style="font-size: 0.7rem; color: var(--primary); font-family: var(--font-data); font-weight: 700; letter-spacing: 0.5px; background: rgba(0, 229, 155, 0.08); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(0, 229, 155, 0.15);">
                                 ${escapeHtml(lab.cwe || lab.id)}
                             </span>
-                            <div style="display: flex; gap: 8px; align-items: center;">
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                                 <span class="badge" style="background: ${cvssBg}; border-color: ${cvssColor}40; color: ${cvssColor}; font-weight: 700;">
                                     CVSS ${cvss.toFixed(1)}
                                 </span>
                                 <span class="badge" style="background: ${lab.disabled ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)'}; color: ${lab.disabled ? '#ef4444' : '#10b981'}; border-color: ${lab.disabled ? 'rgba(239,68,68,0.25)' : 'rgba(16,185,129,0.25)'}">
                                     <i class="fas ${lab.disabled ? 'fa-pause-circle' : 'fa-check-circle'}" style="margin-right: 4px;"></i>
-                                    ${lab.disabled ? 'SUSPENDED' : 'ACTIVE'}
+                                    ${lab.disabled ? ui.suspended : ui.active_status}
                                 </span>
                             </div>
                         </div>
 
                         <!-- Content -->
                         <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
-                            <h4 style="font-size: 1rem; color: #fff; margin: 0; font-weight: 700; line-height: 1.3;">${escapeHtml(lab.title)}</h4>
-                            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(lab.description || lab.task)}</p>
+                            <h4 style="font-size: 1rem; color: #fff; margin: 0; font-weight: 700; line-height: 1.3;">${escapeHtml(lab.displayTitle)}</h4>
+                            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(lab.displayText)}</p>
                         </div>
 
                         <!-- CVSS Severity Meter -->
                         <div style="margin-top: 2px;">
                             <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-data); margin-bottom: 4px;">
-                                <span>SEVERITY THREAT</span>
-                                <span style="color: ${cvssColor}">${cvss >= 9 ? 'CRITICAL' : (cvss >= 7 ? 'HIGH' : (cvss >= 4 ? 'MEDIUM' : 'LOW'))}</span>
+                                <span>${ui.severity}</span>
+                                <span style="color: ${cvssColor}">${cvss >= 9 ? ui.critical : (cvss >= 7 ? ui.high_severity : (cvss >= 4 ? ui.medium_severity : ui.low_severity))}</span>
                             </div>
                             <div style="height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden;">
                                 <div style="width: ${cvssPercent}%; height: 100%; background: ${cvssColor}; border-radius: 2px; box-shadow: 0 0 8px ${cvssColor};"></div>
                             </div>
                         </div>
 
-                        ${lab.is_live ? '<span>Live feed · Read only</span>' : `
-                        <div style="display: flex; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);">
+                        ${lab.is_live ? `<span>${ui.read_only}</span>` : `
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);">
                             <button class="btn btn-sm ${lab.disabled ? 'btn-primary' : 'btn-secondary'}" style="flex: 1; font-size: 0.75rem; padding: 7px 12px;" onclick="toggleLabState('${lab.id}',${!!lab.disabled})">
-                                <i class="fas ${lab.disabled ? 'fa-play' : 'fa-pause'}"></i> ${lab.disabled ? 'ACTIVATE' : 'SUSPEND'}
+                                <i class="fas ${lab.disabled ? 'fa-play' : 'fa-pause'}"></i> ${lab.disabled ? ui.activate : ui.suspend}
                             </button>
                             <button class="btn btn-secondary btn-sm" style="padding: 7px 14px; font-size: 0.75rem;" onclick="openLabEditor('${lab.id}')">
-                                <i class="fas fa-edit"></i> EDIT
+                                <i class="fas fa-edit"></i> ${ui.edit}
                             </button>
-                            <button class="btn btn-danger btn-sm" style="padding: 7px 12px; font-size: 0.75rem;" onclick="deleteLab('${lab.id}')" title="Delete Lab">
+                            <button class="btn btn-danger btn-sm" style="padding: 7px 12px; font-size: 0.75rem;" onclick="deleteLab('${lab.id}')" title="${ui.delete_lab}">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </div>`}
@@ -185,7 +187,7 @@ export function initLabEditor() {
             body: JSON.stringify(payload),
         });
         if (res.ok) {
-            showToast('METADATA_SAVED', 'success');
+            showToast(ui.lab_saved, 'success');
             document.getElementById('labModal').style.display = 'none';
             loadCurriculum();
         }
@@ -204,9 +206,9 @@ export function openLabEditor(id) {
 }
 
 export async function deleteLab(id) {
-    if (!confirm('Are you sure you want to delete this lab module?')) return;
+    if (!confirm(ui.delete_question)) return;
     const res = await fetchWithAuth(`/api/v1/admin/curriculum/${id}`, { method: 'DELETE' });
-    if (res.ok) { showToast('LAB_DELETED', 'success'); loadCurriculum(); }
+    if (res.ok) { showToast(ui.lab_deleted, 'success'); loadCurriculum(); }
 }
 
 export async function toggleLabState(id, state) {
@@ -215,7 +217,7 @@ export async function toggleLabState(id, state) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: state }),
     });
-    if (res.ok) { showToast('LAB_STATUS_SYNCED', 'success'); loadCurriculum(); }
+    if (res.ok) { showToast(ui.lab_synced, 'success'); loadCurriculum(); }
 }
 
 window.openLabEditor = openLabEditor;

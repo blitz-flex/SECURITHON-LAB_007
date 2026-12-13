@@ -104,11 +104,18 @@
 .modal-source { display: inline-flex; align-items: center; gap: 9px; padding: 8px 12px; border: 1px solid rgba(63,185,80,.3); border-radius: 7px; background: rgba(63,185,80,.09); color: var(--primary-app,#3fb950); font-size: .76rem; text-decoration: none; }
 body:has(.incident-modal[open]) { overflow: hidden; }
 
-@media (max-height: 540px) {
-    .incident-modal { padding-block: 14px; }
-    .modal-description { margin-block: 10px; }
-    .modal-fields { margin-bottom: 10px; padding-block: 2px; }
-    .modal-fields div { padding-block: 5px; }
+@media (max-height: 640px) {
+    .incident-modal { padding-block: 12px; }
+    .modal-description { margin-block: 8px; gap: 4px; }
+    .modal-description [lang="en"] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+    .modal-fields { margin-bottom: 8px; padding-block: 2px; }
+    .modal-fields div { padding-block: 4px; }
+}
+@media (max-height: 460px) and (min-width: 600px) {
+    .incident-modal[open] { display: grid; grid-template-columns: 1.2fr 1fr; column-gap: 16px; }
+    .incident-modal-header { grid-column: 1 / -1; }
+    .modal-fields { align-self: center; }
+    .modal-source { justify-self: start; }
 }
 
 @media (max-width: 980px) { .archive-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }

@@ -1,8 +1,8 @@
 /* Admin — Main Orchestrator */
-import { loadFleet, initFleetSearch, openOperativeModal, deleteOperative, sortFleet, toggleSelectOperative, toggleSelectAllOperatives, executeBulkAction, toggleExportMenu, exportFleetData } from './users.js?v=4';
-import { loadCurriculum, initLabEditor, openLabEditor, deleteLab, toggleLabState } from './labs.js?v=5';
-import { loadAnalytics, loadIntelligence, loadInfrastructure, restartNode, toggleLockdown, toggleMonitor, syncAllInfraNodes, restartLoadBalancer, loadAiMentorAnalytics } from './analytics.js?v=8';
-import { loadSessions, kickSession, kickAllSessions, openSessionGeoModal } from './sessions.js?v=4';
+import { loadFleet, initFleetSearch, openOperativeModal, deleteOperative, sortFleet, toggleSelectOperative, toggleSelectAllOperatives, executeBulkAction, toggleExportMenu, exportFleetData } from './users.js?v=6';
+import { loadCurriculum, initLabEditor, openLabEditor, deleteLab, toggleLabState } from './labs.js?v=7';
+import { loadAnalytics, loadIntelligence, loadInfrastructure, restartNode, toggleLockdown, toggleMonitor, syncAllInfraNodes, restartLoadBalancer, loadAiMentorAnalytics } from './analytics.js?v=9';
+import { loadSessions, kickSession, kickAllSessions, openSessionGeoModal } from './sessions.js?v=5';
 import { loadAuditLogs, initSettingsManager, syncMaintenanceUI, initActionButtons, initTelemetry, initLogFeed, initShell } from './system.js?v=4';
 
 // Expose functions needed by inline onclick handlers

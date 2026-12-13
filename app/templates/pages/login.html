@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ka">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login | Securithon Lab</title>
+    <title>{{ tr['login_securithon_lab'] }}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="{{ url_static('favicon.ico') }}?v=securithon">
@@ -11,43 +11,45 @@
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}">
     <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}">
+    {% include "components/common/locale.html" %}
 </head>
 <body>
     <div class="noise-bg"></div>
     
     <div class="auth-card">
+        {% include "components/common/language.html" %}
         <div class="auth-header">
             <a href="/" class="logo-text">SECURITHON <span>LAB</span></a>
-            <h2>Welcome <span style="color: var(--primary-app);">Back</span></h2>
-            <p style="color: var(--text-muted); font-size: 0.9rem;">Initialize your security session.</p>
+            <h2>{{ tr['welcome'] }}{% if lang == 'en' %} {% endif %}<span style="color: var(--primary-app);">{{ tr['back'] }}</span></h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">{{ tr['initialize_your_security_session'] }}</p>
         </div>
 
         <div id="errorMessage" class="error-message"></div>
 
         <form id="loginForm">
             <div class="form-group" id="credentials-username-group">
-                <label>Operator Handle</label>
-                <input type="text" id="username" placeholder="Enter username" required>
+                <label>{{ tr['operator_handle'] }}</label>
+                <input type="text" id="username" placeholder="{{ tr['enter_username'] }}" required>
             </div>
             <div class="form-group" id="credentials-password-group">
-                <label>Security Key</label>
+                <label>{{ tr['security_key'] }}</label>
                 <div class="password-input-wrapper">
                     <input type="password" id="password" placeholder="••••••••" required>
-                    <button type="button" class="password-toggle-btn" id="togglePassword" aria-label="Toggle password visibility">
+                    <button type="button" class="password-toggle-btn" id="togglePassword" aria-label="{{ tr['toggle_password_visibility'] }}">
                         <i class="fas fa-eye"></i>
                     </button>
                 </div>
                 <div class="forgot-password-row" style="text-align: right; margin-top: 6px;">
-                    <button type="button" id="forgotPasswordBtn" class="forgot-link" style="background: none; border: none; color: var(--primary-app); font-size: 0.8rem; cursor: pointer; text-decoration: none; transition: opacity 0.2s;">Forgot Password?</button>
+                    <button type="button" id="forgotPasswordBtn" class="forgot-link" style="background: none; border: none; color: var(--primary-app); font-size: 0.8rem; cursor: pointer; text-decoration: none; transition: opacity 0.2s;">{{ tr['forgot_password'] }}</button>
                 </div>
             </div>
 
             <div class="form-group" id="mfa-group" style="display: none;">
-                <label>Two-Factor Auth Code</label>
-                <input type="text" id="mfa_code" placeholder="6-digit code" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+                <label>{{ tr['two_factor_auth_code'] }}</label>
+                <input type="text" id="mfa_code" placeholder="{{ tr['6_digit_code'] }}" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
             </div>
             <button type="submit" class="btn-auth" id="submitBtn">
-                Initialize Login <i class="fas fa-bolt"></i>
+                {{ tr['initialize_login'] }} <i class="fas fa-bolt"></i>
             </button>
         </form>
 
@@ -55,33 +57,33 @@
         <div id="resetModal" class="reset-modal" hidden>
             <div class="reset-modal-content">
                 <div class="reset-modal-header">
-                    <h3><i class="fas fa-key"></i> Reset Security Key</h3>
+                    <h3><i class="fas fa-key"></i> {{ tr['reset_security_key'] }}</h3>
                     <button type="button" id="closeResetModal" class="close-modal-btn">&times;</button>
                 </div>
                 <div class="reset-modal-body">
                     <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem;">
-                        Enter your account username or email. A 6-digit OTP code will be sent to your registered Email.
+                        {{ tr['enter_your_account_username_or_email_a'] }}
                     </p>
                     <div id="resetStep1">
                         <div class="form-group">
-                            <label>Username / Email</label>
-                            <input type="text" id="resetAccountInput" placeholder="username or email@domain.com">
+                            <label>{{ tr['username_email'] }}</label>
+                            <input type="text" id="resetAccountInput" placeholder="{{ tr['username_or_email_domain_com'] }}">
                         </div>
-                        <button type="button" id="sendResetOtpBtn" class="btn-auth">Send Reset OTP <i class="fas fa-paper-plane"></i></button>
+                        <button type="button" id="sendResetOtpBtn" class="btn-auth">{{ tr['send_reset_otp'] }} <i class="fas fa-paper-plane"></i></button>
                     </div>
                     <div id="resetStep2" hidden>
                         <div class="form-group">
-                            <label>6-Digit OTP Code</label>
+                            <label>{{ tr['6_digit_otp_code'] }}</label>
                             <input type="text" id="resetOtpInput" placeholder="000000" maxlength="6">
                         </div>
                         <div class="form-group">
-                            <label>New Password</label>
+                            <label>{{ tr['new_password'] }}</label>
                             <div class="password-input-wrapper">
-                                <input type="password" id="newPasswordInput" placeholder="New secure password">
+                                <input type="password" id="newPasswordInput" placeholder="{{ tr['new_secure_password'] }}">
                                 <button type="button" class="password-toggle-btn" id="toggleNewPassword"><i class="fas fa-eye"></i></button>
                             </div>
                         </div>
-                        <button type="button" id="confirmResetBtn" class="btn-auth">Confirm Reset <i class="fas fa-check-circle"></i></button>
+                        <button type="button" id="confirmResetBtn" class="btn-auth">{{ tr['confirm_reset'] }} <i class="fas fa-check-circle"></i></button>
                     </div>
                     <div id="resetMsg" style="margin-top: 1rem; font-size: 0.8rem; display: none;"></div>
                 </div>
@@ -89,7 +91,7 @@
         </div>
 
         <div class="auth-footer">
-            No clearance level yet? <a href="/register">Register here</a>
+            {{ tr['no_clearance_level_yet'] }} <a href="/register">{{ tr['register_here'] }}</a>
         </div>
     </div>
 

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ka">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register | Securithon Lab</title>
+    <title>{{ tr['register_securithon_lab'] }}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="{{ url_static('favicon.ico') }}?v=securithon">
@@ -11,16 +11,18 @@
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}">
     <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}">
+    {% include "components/common/locale.html" %}
 </head>
 <body>
     <div class="noise-bg"></div>
     
     <div class="auth-card">
+        {% include "components/common/language.html" %}
         <div id="registerBox">
             <div class="auth-header">
                 <a href="/" class="logo-text">SECURITHON <span>LAB</span></a>
-                <h2>Initialize <span class="text-infra">Profile</span></h2>
-                <p class="auth-subtitle">Join the elite architectural simulation.</p>
+                <h2>{{ tr['initialize'] }} <span class="text-infra">{{ tr['profile'] }}</span></h2>
+                <p class="auth-subtitle">{{ tr['join_the_elite_architectural_simulation'] }}</p>
             </div>
 
             <div id="errorMessage" class="error-message"></div>
@@ -28,37 +30,37 @@
             <form id="registerForm">
                 <div class="form-grid">
                     <div class="form-group full-width">
-                        <label>Full Name</label>
-                        <input type="text" id="fullname" placeholder="John Doe">
+                        <label>{{ tr['full_name'] }}</label>
+                        <input type="text" id="fullname" placeholder="{{ tr['john_doe'] }}">
                     </div>
                     <div class="form-group">
-                        <label>Operator ID</label>
+                        <label>{{ tr['operator_id'] }}</label>
                         <input type="text" id="username" placeholder="johndoe" required>
                     </div>
                     <div class="form-group">
-                        <label>Comms Link (Email)</label>
+                        <label>{{ tr['comms_link_email'] }}</label>
                         <input type="email" id="email" placeholder="john@domain.com" required>
                     </div>
                     <div class="form-group full-width">
-                        <label>Security Key</label>
+                        <label>{{ tr['security_key'] }}</label>
                         <input type="password" id="password" placeholder="••••••••" required>
                     </div>
                 </div>
                 <button type="submit" class="btn-auth">
-                    Initialize Deployment <i class="fas fa-user-plus"></i>
+                    {{ tr['initialize_deployment'] }} <i class="fas fa-user-plus"></i>
                 </button>
             </form>
 
             <div class="auth-footer">
-                Already registered? <a href="/login">Access Session</a>
+                {{ tr['already_registered'] }} <a href="/login">{{ tr['access_session'] }}</a>
             </div>
         </div>
 
         <div id="successBox" class="success-message">
             <i class="fas fa-check-circle success-icon"></i>
-            <h3 class="success-title">Deployment Successful</h3>
-            <p class="success-desc">Your operator profile is now active.</p>
-            <a href="/login" class="btn-auth btn-auth-block">Proceed to Login</a>
+            <h3 class="success-title">{{ tr['deployment_successful'] }}</h3>
+            <p class="success-desc">{{ tr['your_operator_profile_is_now_active'] }}</p>
+            <a href="/login" class="btn-auth btn-auth-block">{{ tr['proceed_to_login'] }}</a>
         </div>
     </div>
 

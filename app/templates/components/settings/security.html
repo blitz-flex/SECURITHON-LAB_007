@@ -2,14 +2,14 @@
     <div class="settings-bento settings-bento--2">
         <div class="glass-panel glass-panel--interactive">
             <div class="panel-header">
-                <h2><i class="fas fa-key"></i> Password & Credentials</h2>
+                <h2><i class="fas fa-key"></i> {{ tr['password_credentials'] }}</h2>
             </div>
             <div class="panel-content">
-                <p class="panel-desc">Update your security credentials to protect your operative account.</p>
+                <p class="panel-desc">{{ tr['update_your_security_credentials_to_protect_your'] }}</p>
 
                 <div class="form-group">
                     <label class="form-label" for="current-password-input">
-                        <i class="fas fa-lock label-icon"></i> Current Password <span style="color: var(--set-danger);">*</span>
+                        <i class="fas fa-lock label-icon"></i> {{ tr['current_password'] }} <span style="color: var(--set-danger);">*</span>
                     </label>
                     <div class="input-with-icon input-with-btn">
                         <i class="fas fa-shield-cat input-icon"></i>
@@ -17,11 +17,11 @@
                             type="password"
                             id="current-password-input"
                             class="form-control"
-                            placeholder="Enter current password..."
+                            placeholder="{{ tr['enter_current_password'] }}"
                             autocomplete="current-password"
                             required
                         >
-                        <button type="button" class="input-icon-btn" id="toggle-current-password" aria-label="Show current password">
+                        <button type="button" class="input-icon-btn" id="toggle-current-password" aria-label="{{ tr['show_current_password'] }}">
                             <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -29,7 +29,7 @@
 
                 <div class="form-group">
                     <label class="form-label" for="new-password-input">
-                        <i class="fas fa-fingerprint label-icon"></i> New Password <span style="color: var(--set-danger);">*</span>
+                        <i class="fas fa-fingerprint label-icon"></i> {{ tr['new_password'] }} <span style="color: var(--set-danger);">*</span>
                     </label>
                     <div class="input-with-icon input-with-btn">
                         <i class="fas fa-key input-icon"></i>
@@ -37,13 +37,13 @@
                             type="password"
                             id="new-password-input"
                             class="form-control"
-                            placeholder="Enter new strong password..."
+                            placeholder="{{ tr['enter_new_strong_password'] }}"
                             autocomplete="new-password"
                             minlength="8"
                             required
                             aria-describedby="password-requirements password-match-hint"
                         >
-                        <button type="button" class="input-icon-btn" id="toggle-new-password" aria-label="Show new password">
+                        <button type="button" class="input-icon-btn" id="toggle-new-password" aria-label="{{ tr['show_new_password'] }}">
                             <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -53,15 +53,15 @@
                         </div>
                     </div>
                     <ul class="password-requirements" id="password-requirements">
-                        <li data-rule="length"><i class="fas fa-check-circle req-icon"></i> At least 8 characters</li>
-                        <li data-rule="letter"><i class="fas fa-check-circle req-icon"></i> At least one letter</li>
-                        <li data-rule="digit"><i class="fas fa-check-circle req-icon"></i> At least one number</li>
+                        <li data-rule="length"><i class="fas fa-check-circle req-icon"></i> {{ tr['at_least_8_characters'] }}</li>
+                        <li data-rule="letter"><i class="fas fa-check-circle req-icon"></i> {{ tr['at_least_one_letter'] }}</li>
+                        <li data-rule="digit"><i class="fas fa-check-circle req-icon"></i> {{ tr['at_least_one_number'] }}</li>
                     </ul>
                 </div>
 
                 <div class="form-group form-group--last">
                     <label class="form-label" for="verify-password-input">
-                        <i class="fas fa-check-double label-icon"></i> Confirm New Password <span style="color: var(--set-danger);">*</span>
+                        <i class="fas fa-check-double label-icon"></i> {{ tr['confirm_new_password'] }} <span style="color: var(--set-danger);">*</span>
                     </label>
                     <div class="input-with-icon input-with-btn">
                         <i class="fas fa-lock input-icon"></i>
@@ -69,13 +69,13 @@
                             type="password"
                             id="verify-password-input"
                             class="form-control"
-                            placeholder="Re-enter new password..."
+                            placeholder="{{ tr['re_enter_new_password'] }}"
                             autocomplete="new-password"
                             minlength="8"
                             required
                             aria-describedby="password-match-hint"
                         >
-                        <button type="button" class="input-icon-btn" id="toggle-verify-password" aria-label="Show confirm password">
+                        <button type="button" class="input-icon-btn" id="toggle-verify-password" aria-label="{{ tr['show_confirm_password'] }}">
                             <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -87,26 +87,26 @@
 
         <div class="glass-panel glass-panel--interactive">
             <div class="panel-header">
-                <h2><i class="fas fa-envelope-shield"></i> Email Two-Factor Auth</h2>
-                <span class="badge badge-mfa" id="mfa-header-badge">OFF</span>
+                <h2><i class="fas fa-envelope-shield"></i> {{ tr['email_two_factor_auth'] }}</h2>
+                <span class="badge badge-mfa" id="mfa-header-badge">{{ tr['off'] }}</span>
             </div>
             <div class="panel-content">
-                <p id="mfa-status-desc" class="panel-desc">Secure your account by sending a 6-digit verification OTP code to your registered Email upon sign-in.</p>
+                <p id="mfa-status-desc" class="panel-desc">{{ tr['secure_your_account_by_sending_a_6'] }}</p>
 
                 <div class="mfa-status-card">
                     <div class="mfa-status-badge" id="mfa-status-badge" data-state="inactive">
                         <span class="mfa-dot" id="mfa-status-dot" aria-hidden="true"></span>
-                        <span id="mfa-status-text">Inactive</span>
+                        <span id="mfa-status-text">{{ tr['inactive'] }}</span>
                     </div>
                 </div>
 
                 <ul class="security-tips">
-                    <li><i class="fas fa-envelope tip-icon"></i> Verification codes delivered instantly to your inbox</li>
-                    <li><i class="fas fa-clock tip-icon"></i> Each OTP code expires in 5 minutes for security</li>
+                    <li><i class="fas fa-envelope tip-icon"></i> {{ tr['verification_codes_delivered_instantly_to_your_inbox'] }}</li>
+                    <li><i class="fas fa-clock tip-icon"></i> {{ tr['each_otp_code_expires_in_5_minutes'] }}</li>
                 </ul>
 
                 <button type="button" id="mfa-toggle-btn" class="btn btn-primary btn-block mfa-toggle-btn">
-                    <i class="fas fa-shield-virus"></i> Enable Email 2FA
+                    <i class="fas fa-shield-virus"></i> {{ tr['enable_email_2fa'] }}
                 </button>
             </div>
         </div>

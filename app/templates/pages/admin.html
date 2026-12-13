@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 
-{% block title %}Operations Control Center - Securithon Lab{% endblock %}
+{% block title %}{{ tr['operations_control_center_securithon_lab'] }}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_static('css/pages/admin.css') }}?v={{ range(1, 10000) | random }}">
@@ -99,35 +99,35 @@
         <nav class="sidebar-nav">
             <a href="/admin/overview" class="nav-item {% if (active_admin_tab or 'overview') == 'overview' %}active{% endif %}" data-tab="overview">
                 <i class="fas fa-th-large"></i>
-                <span>Overview</span>
+                <span>{{ tr['overview'] }}</span>
             </a>
             <a href="/admin/fleet" class="nav-item {% if active_admin_tab == 'fleet' %}active{% endif %}" data-tab="fleet">
                 <i class="fas fa-users"></i>
-                <span>Operatives</span>
+                <span>{{ tr['operatives'] }}</span>
             </a>
             <a href="/admin/intelligence" class="nav-item {% if active_admin_tab == 'intelligence' %}active{% endif %}" data-tab="intelligence">
                 <i class="fas fa-brain"></i>
-                <span>Intelligence</span>
+                <span>{{ tr['intelligence'] }}</span>
             </a>
             <a href="/admin/aimentor" class="nav-item {% if active_admin_tab == 'aimentor' %}active{% endif %}" data-tab="aimentor">
                 <i class="fas fa-robot"></i>
-                <span>AI Mentor</span>
+                <span>{{ tr['ai_mentor'] }}</span>
             </a>
             <a href="/admin/infra" class="nav-item {% if active_admin_tab == 'infra' %}active{% endif %}" data-tab="infra">
                 <i class="fas fa-network-wired"></i>
-                <span>Infrastructure</span>
+                <span>{{ tr['infrastructure'] }}</span>
             </a>
             <a href="/admin/curriculum" class="nav-item {% if active_admin_tab == 'curriculum' %}active{% endif %}" data-tab="curriculum">
                 <i class="fas fa-book"></i>
-                <span>Curriculum</span>
+                <span>{{ tr['curriculum'] }}</span>
             </a>
             <a href="/admin/logs" class="nav-item {% if active_admin_tab == 'logs' %}active{% endif %}" data-tab="logs">
                 <i class="fas fa-terminal"></i>
-                <span>Command Shell</span>
+                <span>{{ tr['command_shell'] }}</span>
             </a>
             <a href="/admin/settings" class="nav-item {% if active_admin_tab == 'settings' %}active{% endif %}" data-tab="settings">
                 <i class="fas fa-cog"></i>
-                <span>Config</span>
+                <span>{{ tr['config'] }}</span>
             </a>
         </nav>
 
@@ -156,7 +156,7 @@
         <div style="padding:18px 22px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.25);">
             <div style="display:flex; align-items:center; gap:8px; font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1.2px; font-family:var(--font-ui);">
                 <i class="fas fa-user-shield" style="color:var(--primary); font-size:0.8rem;"></i>
-                Operative Profile
+                {{ tr['operative_profile'] }}
             </div>
             <button class="close-modal" onclick="closeModal('operativeModal')">&times;</button>
         </div>
@@ -185,49 +185,49 @@
             <div style="height:1px; background:rgba(255,255,255,0.05);"></div>
 
             <!-- Actions label -->
-            <div style="font-size:0.62rem; color:var(--text-muted); font-family:var(--font-data); text-transform:uppercase; letter-spacing:1px; font-weight:700;">Actions</div>
+            <div style="font-size:0.62rem; color:var(--text-muted); font-family:var(--font-data); text-transform:uppercase; letter-spacing:1px; font-weight:700;">{{ tr['actions'] }}</div>
 
             <!-- History / Environment Intelligence -->
             <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(59,130,246,0.05); border:1px solid rgba(59,130,246,0.15); border-radius:12px; padding:12px 14px;">
                 <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;">Operative History</div>
-                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);">IP Address, Location, Device & Last Active</div>
+                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;">{{ tr['operative_history'] }}</div>
+                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);">{{ tr['ip_address_location_device_last_active'] }}</div>
                 </div>
                 <button id="modal-btn-history" style="background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.3); color:#60a5fa; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-history" style="font-size:0.65rem; margin-right:4px;"></i>History
+                    <i class="fas fa-history" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['history'] }}
                 </button>
             </div>
 
             <!-- Ban / Unban -->
             <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(245,158,11,0.05); border:1px solid rgba(245,158,11,0.1); border-radius:12px; padding:12px 14px;">
                 <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;" id="modal-ban-label">Ban User</div>
-                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);" id="modal-ban-desc">Block access to the platform</div>
+                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;" id="modal-ban-label">{{ tr['ban_user'] }}</div>
+                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);" id="modal-ban-desc">{{ tr['block_access_to_the_platform'] }}</div>
                 </div>
                 <button id="modal-btn-ban" style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.25); color:#f59e0b; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-ban" style="font-size:0.65rem; margin-right:4px;"></i>Ban
+                    <i class="fas fa-ban" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['ban'] }}
                 </button>
             </div>
 
             <!-- Reset XP -->
             <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(59,130,246,0.05); border:1px solid rgba(59,130,246,0.1); border-radius:12px; padding:12px 14px;">
                 <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;">Reset XP</div>
-                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);">Set experience points back to zero</div>
+                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;">{{ tr['reset_xp'] }}</div>
+                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);">{{ tr['set_experience_points_back_to_zero'] }}</div>
                 </div>
                 <button id="modal-btn-reset" style="background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.25); color:#60a5fa; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-redo-alt" style="font-size:0.65rem; margin-right:4px;"></i>Reset
+                    <i class="fas fa-redo-alt" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['reset_alt'] }}
                 </button>
             </div>
 
             <!-- Danger zone -->
             <div style="background:rgba(239,68,68,0.04); border:1px solid rgba(239,68,68,0.15); border-radius:12px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between;">
                 <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#fca5a5; font-family:var(--font-ui); margin-bottom:2px;">Delete Account</div>
-                    <div style="font-size:0.67rem; color:rgba(252,165,165,0.6); font-family:var(--font-data);">Permanently removes all data. Cannot be undone.</div>
+                    <div style="font-size:0.78rem; font-weight:700; color:#fca5a5; font-family:var(--font-ui); margin-bottom:2px;">{{ tr['delete_account'] }}</div>
+                    <div style="font-size:0.67rem; color:rgba(252,165,165,0.6); font-family:var(--font-data);">{{ tr['permanently_removes_all_data_cannot_be_undone'] }}</div>
                 </div>
                 <button id="modal-btn-delete" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#ef4444; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-trash-alt" style="font-size:0.65rem; margin-right:4px;"></i>Delete
+                    <i class="fas fa-trash-alt" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['delete'] }}
                 </button>
             </div>
 
@@ -242,7 +242,7 @@
         <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.06); padding: 18px 24px;">
             <h2 style="display:flex; align-items:center; gap:10px; font-size:0.92rem; text-transform:uppercase; letter-spacing:1.5px; color:#fff; font-family:var(--font-ui);">
                 <i class="fas fa-microchip" id="processModalIcon" style="color:var(--primary);"></i>
-                <span id="processModalTitle">System Task Executing</span>
+                <span id="processModalTitle">{{ tr['system_task_executing'] }}</span>
             </h2>
             <button class="close-modal" onclick="closeModal('systemProcessModal')">&times;</button>
         </div>
@@ -250,7 +250,7 @@
             
             <!-- Description -->
             <div id="processModalSub" style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-data); line-height: 1.5;">
-                Executing process...
+                {{ tr['executing_process'] }}
             </div>
 
             <!-- Progress Bar -->
@@ -262,16 +262,16 @@
 
             <!-- Terminal Stream Console -->
             <div id="processConsole" style="background: rgba(3, 4, 6, 0.9); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; height: 140px; overflow-y: auto; font-family: var(--font-data); font-size: 0.72rem; color: #a6e22e; line-height: 1.6; display: flex; flex-direction: column; gap: 4px; scrollbar-width: thin;">
-                <div><span style="color:var(--text-muted);">[SYS_READY]</span> Awaiting process output...</div>
+                <div><span style="color:var(--text-muted);">[SYS_READY]</span> {{ tr['awaiting_process_output'] }}</div>
             </div>
 
             <!-- Status Indicator / Close -->
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
                 <div style="font-size: 0.73rem; font-family: var(--font-data); display: flex; align-items: center; gap: 8px;">
                     <span id="processStatusDot" class="status-indicator online" style="width: 8px; height: 8px;"></span>
-                    <span id="processStatusText" style="color: var(--primary); font-weight: 700;">EXECUTING...</span>
+                    <span id="processStatusText" style="color: var(--primary); font-weight: 700;">{{ tr['executing'] }}</span>
                 </div>
-                <button class="btn btn-secondary btn-sm" id="processModalCloseBtn" onclick="closeModal('systemProcessModal')" style="display: none; padding: 6px 16px;">CLOSE</button>
+                <button class="btn btn-secondary btn-sm" id="processModalCloseBtn" onclick="closeModal('systemProcessModal')" style="display: none; padding: 6px 16px;">{{ tr['close'] }}</button>
             </div>
 
         </div>
@@ -286,7 +286,7 @@
                 <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);">
                     <i class="fas fa-vault" style="color: #10b981; font-size: 1.1rem;"></i>
                 </div>
-                <span>Encrypted DB Vault Archiver</span>
+                <span>{{ tr['encrypted_db_vault_archiver'] }}</span>
             </h2>
             <button class="close-modal" onclick="closeModal('snapshotModal')">&times;</button>
         </div>
@@ -295,19 +295,19 @@
             <!-- Vault Status Hero Grid -->
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: rgba(0,0,0,0.4); padding: 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
                 <div>
-                    <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-data); font-weight: 700; text-transform: uppercase;">ENCRYPTION ALGORITHM</div>
+                    <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-data); font-weight: 700; text-transform: uppercase;">{{ tr['encryption_algorithm'] }}</div>
                     <div style="font-size: 0.9rem; font-weight: 800; color: #10b981; font-family: var(--font-data); margin-top: 3px;">AES-256-GCM / SHA-512</div>
                 </div>
                 <div>
-                    <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-data); font-weight: 700; text-transform: uppercase;">TARGET DESTINATION</div>
-                    <div id="snapTargetDest" style="font-size: 0.9rem; font-weight: 800; color: #3b82f6; font-family: var(--font-data); margin-top: 3px;">Vault & S3 Cloud Sync</div>
+                    <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-data); font-weight: 700; text-transform: uppercase;">{{ tr['target_destination'] }}</div>
+                    <div id="snapTargetDest" style="font-size: 0.9rem; font-weight: 800; color: #3b82f6; font-family: var(--font-data); margin-top: 3px;">{{ tr['vault_s3_cloud_sync'] }}</div>
                 </div>
             </div>
 
             <!-- Radial / Cyber Progress Bar -->
             <div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 0.72rem; font-family: var(--font-data); color: var(--text-muted); font-weight: 700; text-transform: UPPERCASE;">SNAPSHOT ENCRYPTION & ARCHIVE PROGRESS</span>
+                    <span style="font-size: 0.72rem; font-family: var(--font-data); color: var(--text-muted); font-weight: 700; text-transform: UPPERCASE;">{{ tr['snapshot_encryption_archive_progress'] }}</span>
                     <span id="snapPercentText" style="font-size: 0.9rem; font-family: var(--font-data); color: #10b981; font-weight: 800;">0%</span>
                 </div>
                 <div style="background: rgba(0,0,0,0.6); padding: 4px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.2);">
@@ -319,16 +319,16 @@
 
             <!-- Cyber Vault Live Stream Log -->
             <div id="snapVaultConsole" style="background: rgba(4, 7, 12, 0.95); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 12px; padding: 16px; height: 150px; overflow-y: auto; font-family: var(--font-data); font-size: 0.73rem; color: #34d399; line-height: 1.7; display: flex; flex-direction: column; gap: 5px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);">
-                <div><span style="color:var(--text-muted);">[VAULT_READY]</span> Standby for encryption matrix...</div>
+                <div><span style="color:var(--text-muted);">[VAULT_READY]</span> {{ tr['standby_for_encryption_matrix'] }}</div>
             </div>
 
             <!-- Footer / Result Box -->
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <div id="snapVaultSpinner" style="width: 18px; height: 18px; border: 2px solid rgba(16, 185, 129, 0.2); border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
-                    <span id="snapVaultStatus" style="font-size: 0.78rem; font-family: var(--font-data); font-weight: 700; color: #10b981; letter-spacing: 0.5px;">LOCKING WAL & CREATING SNAPSHOT...</span>
+                    <span id="snapVaultStatus" style="font-size: 0.78rem; font-family: var(--font-data); font-weight: 700; color: #10b981; letter-spacing: 0.5px;">{{ tr['locking_wal_creating_snapshot'] }}</span>
                 </div>
-                <button class="btn btn-primary btn-sm" id="snapModalCloseBtn" onclick="closeModal('snapshotModal')" style="display: none; padding: 8px 20px; font-weight: 700; background: linear-gradient(135deg, #10b981, #059669); border: none; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);">CONFIRM_VAULT</button>
+                <button class="btn btn-primary btn-sm" id="snapModalCloseBtn" onclick="closeModal('snapshotModal')" style="display: none; padding: 8px 20px; font-weight: 700; background: linear-gradient(135deg, #10b981, #059669); border: none; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);">{{ tr['confirm_vault'] }}</button>
             </div>
 
         </div>
@@ -343,7 +343,7 @@
         <div style="padding:18px 22px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.25); flex-shrink:0;">
             <div style="display:flex; align-items:center; gap:8px; font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1.2px; font-family:var(--font-ui);">
                 <i class="fas fa-comments" style="color:#a855f7; font-size:0.8rem;"></i>
-                Conversation Thread
+                {{ tr['conversation_thread'] }}
             </div>
             <button class="close-modal" onclick="closeModal('aiConversationModal')">&times;</button>
         </div>

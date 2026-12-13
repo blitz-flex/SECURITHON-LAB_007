@@ -17,7 +17,7 @@ export async function loadSessions() {
     if (!list) return;
 
     if (data.length === 0) {
-        list.innerHTML = `<div class="sessions-empty"><i class="fas fa-satellite-dish"></i><span>No active sessions<br>detected</span></div>`;
+        list.innerHTML = `<div class="sessions-empty"><i class="fas fa-satellite-dish"></i><span>${ui.no_sessions}</span></div>`;
         return;
     }
 
@@ -40,7 +40,7 @@ export async function loadSessions() {
                 </div>
                 <div class="session-activity">${s.activity.toUpperCase()}</div>
             </div>
-            <button class="session-kick-btn" onclick="kickSession(${s.id})">KICK</button>
+            <button class="session-kick-btn" onclick="kickSession(${s.id})">${ui.disconnect}</button>
         </div>`;
     }).join('');
 }
@@ -81,7 +81,7 @@ export function openSessionGeoModal(user_id) {
 
     document.getElementById('geoModalOS').innerText = os;
     document.getElementById('geoModalBrowser').innerText = browser;
-    document.getElementById('geoModalLastActive').innerText = `${session.last_active} (Online Now)`;
+    document.getElementById('geoModalLastActive').innerText = `${session.last_active} (${ui.user_online})`;
 
     const kickBtn = document.getElementById('geoModalKickBtn');
     if (kickBtn) {
@@ -96,14 +96,14 @@ export function openSessionGeoModal(user_id) {
 }
 
 export async function kickSession(uid) {
-    if (!confirm('TERMINATE OPERATIVE SESSION?')) return;
+    if (!confirm(ui.confirm_kick)) return;
     const res = await fetchWithAuth(`/api/v1/admin/sessions/${uid}/kick`, { method: 'POST' });
-    if (res.ok) { showToast('SESSION_TERMINATED', 'warning'); loadSessions(); }
+    if (res.ok) { showToast(ui.session_ended, 'warning'); loadSessions(); }
 }
 
 export async function kickAllSessions() {
-    if (!confirm('EXECUTE EMERGENCY MASS DISCONNECT? This will terminate ALL active operative sessions!')) return;
+    if (!confirm(ui.confirm_kick_all)) return;
     const res = await fetchWithAuth('/api/v1/admin/sessions/kick-all', { method: 'POST' });
-    if (res.ok) { showToast('EMERGENCY_MASS_DISCONNECT_COMPLETE', 'error'); loadSessions(); }
+    if (res.ok) { showToast(ui.sessions_ended, 'error'); loadSessions(); }
 }
 

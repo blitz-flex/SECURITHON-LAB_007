@@ -1,32 +1,32 @@
 <aside class="settings-sidebar">
     <div class="mobile-sidebar-toggle" id="mobileSettingsToggle" role="button" aria-haspopup="listbox" tabindex="0">
-        <span id="mobileActiveTabLabel"><i class="fas fa-user-astronaut"></i> Public Profile</span>
+        <span id="mobileActiveTabLabel"><i class="fas fa-user-astronaut"></i> {{ tr['public_profile'] }}</span>
         <i class="fas fa-chevron-down toggle-chevron"></i>
     </div>
     <div class="sidebar-nav" style="overflow-y: hidden !important; max-height: calc(100vh - 100px);">
-        <span class="nav-section-label">Account</span>
+        <span class="nav-section-label">{{ tr['account'] }}</span>
         <a href="/settings/profile" class="settings-nav-item nav-item {% if (active_settings_tab or 'profile') == 'profile' %}active{% endif %}" data-tab="profile">
             <i class="fas fa-user-astronaut"></i>
-            <span>Public Profile</span>
+            <span>{{ tr['public_profile'] }}</span>
         </a>
         <a href="/settings/security" class="settings-nav-item nav-item {% if active_settings_tab == 'security' %}active{% endif %}" data-tab="security">
             <i class="fas fa-shield-halved"></i>
-            <span>Security & Access</span>
+            <span>{{ tr['security_access'] }}</span>
         </a>
         <a href="/settings/notifications" class="settings-nav-item nav-item {% if active_settings_tab == 'notifications' %}active{% endif %}" data-tab="notifications">
             <i class="fas fa-bell"></i>
-            <span>Notifications & Alerts</span>
+            <span>{{ tr['notifications_alerts'] }}</span>
         </a>
 
 
-        <span class="nav-section-label">Environment</span>
+        <span class="nav-section-label">{{ tr['environment'] }}</span>
         <a href="/settings/editor" class="settings-nav-item nav-item {% if active_settings_tab == 'editor' %}active{% endif %}" data-tab="editor">
             <i class="fas fa-code"></i>
-            <span>Code Editor</span>
+            <span>{{ tr['code_editor'] }}</span>
         </a>
         <a href="/settings/terminal" class="settings-nav-item nav-item {% if active_settings_tab == 'terminal' %}active{% endif %}" data-tab="terminal">
             <i class="fas fa-terminal"></i>
-            <span>Terminal UI</span>
+            <span>{{ tr['terminal_ui'] }}</span>
         </a>
 
     </div>

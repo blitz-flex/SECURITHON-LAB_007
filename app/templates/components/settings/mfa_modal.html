@@ -9,27 +9,27 @@
 >
     <div class="mfa-modal-panel" role="document">
         <header class="mfa-modal-header">
-            <h2 id="mfa-modal-title"><i class="fas fa-envelope-shield"></i> Email 2FA Setup</h2>
+            <h2 id="mfa-modal-title"><i class="fas fa-envelope-shield"></i> {{ tr['email_2fa_setup'] }}</h2>
         </header>
 
 
         <div class="mfa-modal-body">
             <div id="mfa-setup-loading" class="mfa-setup-loading" role="status" aria-live="polite">
-                <span>Preparing OTP code…</span>
+                <span>{{ tr['preparing_otp_code'] }}</span>
             </div>
 
             <div id="mfa-setup-success" class="mfa-setup-success" hidden role="status" aria-live="polite">
-                <p><i class="fas fa-check-circle" style="color:#34d399;"></i> Email Two-Factor Authentication is now enabled!</p>
+                <p><i class="fas fa-check-circle" style="color:#34d399;"></i> {{ tr['email_two_factor_authentication_is_now_enabled'] }}</p>
             </div>
 
             <div id="mfa-setup-body" class="mfa-setup-body" hidden>
                 <p id="mfa-modal-desc" class="panel-desc mfa-modal-desc">
-                    A 6-digit OTP verification code has been generated. Enter the code to verify and enable Email 2FA.
+                    {{ tr['a_6_digit_otp_verification_code_has'] }}
                 </p>
 
                 <div class="form-group mfa-code-group">
                     <label class="form-label" for="mfa-code-input">
-                        <i class="fas fa-key label-icon"></i> 6-Digit OTP Code
+                        <i class="fas fa-key label-icon"></i> {{ tr['6_digit_otp_code'] }}
                     </label>
                     <input
                         type="text"
@@ -42,7 +42,7 @@
                         placeholder="000000"
                         aria-describedby="mfa-code-hint"
                     >
-                    <p id="mfa-code-hint" class="form-hint mfa-code-hint">Enter the 6-digit verification code sent to your Email.</p>
+                    <p id="mfa-code-hint" class="form-hint mfa-code-hint">{{ tr['enter_the_6_digit_verification_code_sent'] }}</p>
                 </div>
             </div>
 
@@ -50,8 +50,8 @@
         </div>
 
         <footer class="mfa-modal-footer">
-            <button type="button" class="btn btn-secondary" id="mfa-modal-cancel">Cancel</button>
-            <button type="button" class="btn btn-primary" id="mfa-modal-verify">Verify & Enable</button>
+            <button type="button" class="btn btn-secondary" id="mfa-modal-cancel">{{ tr['cancel'] }}</button>
+            <button type="button" class="btn btn-primary" id="mfa-modal-verify">{{ tr['verify_enable'] }}</button>
         </footer>
     </div>
 </div>

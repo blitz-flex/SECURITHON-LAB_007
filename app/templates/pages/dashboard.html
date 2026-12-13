@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 
-{% block title %}Securithon Lab | Tactical Command Center{% endblock %}
+{% block title %}{{ tr['securithon_lab_tactical_command_center'] }}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_static('css/pages/dashboard.css') }}?v={{ range(1, 10000) | random }}">
@@ -19,8 +19,8 @@
 <div id="comingSoonModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cs-title">
     <div class="modal-content glass-panel cs-modal-content">
         <div class="modal-header">
-            <h2 id="cs-title" class="t-header"><i class="fas fa-lock"></i> CLASSIFIED MODULE</h2>
-            <button class="btn-close" onclick="closeComingSoonModal()" aria-label="Close"><i class="fas fa-times"></i></button>
+            <h2 id="cs-title" class="t-header"><i class="fas fa-lock"></i> {{ tr['classified_module'] }}</h2>
+            <button class="btn-close" onclick="closeComingSoonModal()" aria-label="{{ tr['close'] }}"><i class="fas fa-times"></i></button>
         </div>
         <div class="modal-body cs-modal-body">
 
@@ -33,7 +33,7 @@
             </div>
 
             <!-- Subtitle kicker -->
-            <p id="cs-subtitle" class="cs-kicker">IN DEVELOPMENT</p>
+            <p id="cs-subtitle" class="cs-kicker">{{ tr['in_development'] }}</p>
 
             <!-- Badge row — populated by JS -->
             <div class="cs-badge-row" style="display:none;"></div>
@@ -47,7 +47,7 @@
                     <span class="cs-progress-beam"></span>
                 </div>
                 <span class="cs-progress-label t-mono">
-                    IN PROGRESS
+                    {{ tr['in_progress'] }}
                     <span class="cs-progress-dots" aria-hidden="true">
                         <i></i><i></i><i></i>
                     </span>

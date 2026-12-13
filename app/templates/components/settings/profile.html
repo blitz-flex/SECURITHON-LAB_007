@@ -2,11 +2,11 @@
     <div class="settings-bento settings-bento--2">
         <div class="glass-panel glass-panel--interactive">
             <div class="panel-header">
-                <h2><i class="fas fa-id-card"></i> Profile Identity</h2>
-                <span class="badge badge-online"><i class="fas fa-circle badge-dot"></i> Active</span>
+                <h2><i class="fas fa-id-card"></i> {{ tr['profile_identity'] }}</h2>
+                <span class="badge badge-online"><i class="fas fa-circle badge-dot"></i> {{ tr['active'] }}</span>
             </div>
             <div class="panel-content">
-                <p class="panel-desc">Manage your identity and how you appear across the Securithon ecosystem.</p>
+                <p class="panel-desc">{{ tr['manage_your_identity_and_how_you_appear'] }}</p>
                 
                 <div class="profile-avatar-section">
                     <div class="profile-avatar-wrapper">
@@ -16,61 +16,61 @@
                         <div class="profile-avatar-glow"></div>
                     </div>
                     <div class="profile-avatar-info">
-                        <span class="profile-avatar-title" id="profile-avatar-name-display">Operative</span>
-                        <span class="profile-avatar-subtitle">Securithon Operative</span>
+                        <span class="profile-avatar-title" id="profile-avatar-name-display">{{ tr['operative'] }}</span>
+                        <span class="profile-avatar-subtitle">{{ tr['securithon_operative'] }}</span>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="display-name-input">
-                        <i class="fas fa-user-tag label-icon"></i> Display Name
+                        <i class="fas fa-user-tag label-icon"></i> {{ tr['display_name'] }}
                     </label>
                     <div class="input-with-icon">
                         <i class="fas fa-user input-icon"></i>
-                        <input type="text" id="display-name-input" class="form-control" placeholder="Your operative handle..." autocomplete="nickname">
+                        <input type="text" id="display-name-input" class="form-control" placeholder="{{ tr['your_operative_handle'] }}" autocomplete="nickname">
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="email-input">
-                        <i class="fas fa-envelope label-icon"></i> Email Address
+                        <i class="fas fa-envelope label-icon"></i> {{ tr['email_address'] }}
                     </label>
                     <div class="input-with-icon">
                         <i class="fas fa-at input-icon"></i>
-                        <input type="email" id="email-input" class="form-control" placeholder="Your email address..." autocomplete="email">
+                        <input type="email" id="email-input" class="form-control" placeholder="{{ tr['your_email_address'] }}" autocomplete="email">
                     </div>
                     <input type="password" id="email-confirm-password" class="form-control" autocomplete="current-password"
-                           aria-label="Confirm password to change email" placeholder="Current password to change email">
+                           aria-label="{{ tr['confirm_password_to_change_email'] }}" placeholder="{{ tr['current_password_to_change_email'] }}">
                 </div>
 
 
                 <div class="form-group form-group--last">
                     <label class="form-label" for="spec-trigger">
-                        <i class="fas fa-crosshairs label-icon"></i> Specialization
+                        <i class="fas fa-crosshairs label-icon"></i> {{ tr['specialization'] }}
                     </label>
                     <div class="custom-select-wrapper" id="specialization-wrapper">
                         <div class="custom-select-trigger" id="spec-trigger" tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false">
-                            <span class="custom-select-value" id="spec-value">Red Team / Pentesting</span>
+                            <span class="custom-select-value" id="spec-value">{{ tr['red_team_pentesting'] }}</span>
                             <i class="fas fa-chevron-down custom-select-chevron" aria-hidden="true"></i>
                         </div>
                         <div class="custom-options" id="spec-options" role="listbox">
                             <div class="custom-option selected" data-value="Red Team / Pentesting">
-                                <i class="fas fa-skull"></i> Red Team / Pentesting
+                                <i class="fas fa-skull"></i> {{ tr['red_team_pentesting'] }}
                             </div>
                             <div class="custom-option" data-value="Blue Team / Defense">
-                                <i class="fas fa-shield-virus"></i> Blue Team / Defense
+                                <i class="fas fa-shield-virus"></i> {{ tr['blue_team_defense'] }}
                             </div>
                             <div class="custom-option" data-value="Security Researcher">
-                                <i class="fas fa-microscope"></i> Security Researcher
+                                <i class="fas fa-microscope"></i> {{ tr['security_researcher'] }}
                             </div>
                             <div class="custom-option" data-value="DevSecOps Engineer">
-                                <i class="fas fa-code-branch"></i> DevSecOps Engineer
+                                <i class="fas fa-code-branch"></i> {{ tr['devsecops_engineer'] }}
                             </div>
                             <div class="custom-option" data-value="Malware Analyst">
-                                <i class="fas fa-bug"></i> Malware Analyst
+                                <i class="fas fa-bug"></i> {{ tr['malware_analyst'] }}
                             </div>
                             <div class="custom-option" data-value="OSINT Operator">
-                                <i class="fas fa-globe-americas"></i> OSINT Operator
+                                <i class="fas fa-globe-americas"></i> {{ tr['osint_operator'] }}
                             </div>
                         </div>
                         <input type="hidden" id="specialization-input" value="Red Team / Pentesting">
@@ -81,8 +81,8 @@
 
         <div class="glass-panel glass-panel--progress glass-panel--interactive">
             <div class="panel-header">
-                <h2><i class="fas fa-chart-line"></i> Operative Progress</h2>
-                <span class="badge badge-elite"><i class="fas fa-sync-alt fa-spin"></i> SYNCED</span>
+                <h2><i class="fas fa-chart-line"></i> {{ tr['operative_progress'] }}</h2>
+                <span class="badge badge-elite"><i class="fas fa-sync-alt fa-spin"></i> {{ tr['synced'] }}</span>
             </div>
             <div class="panel-content progress-panel">
                 <div class="progress-hero">
@@ -90,14 +90,14 @@
                         <i class="fas fa-shield-halved"></i>
                     </div>
                     <div class="progress-hero-text">
-                        <span class="progress-hero-label">Current Rank Tier</span>
-                        <span class="progress-rank-value" id="profile-rank">RECRUIT</span>
+                        <span class="progress-hero-label">{{ tr['current_rank_tier'] }}</span>
+                        <span class="progress-rank-value" id="profile-rank">{{ tr['recruit'] }}</span>
                     </div>
                 </div>
 
                 <div class="progress-xp-card">
                     <div class="progress-xp-row">
-                        <span class="progress-xp-label"><i class="fas fa-bolt"></i> Experience Points</span>
+                        <span class="progress-xp-label"><i class="fas fa-bolt"></i> {{ tr['experience_points'] }}</span>
                         <span class="progress-xp-value"><span id="profile-xp">0</span> <span class="xp-unit">XP</span></span>
                     </div>
                     <div class="bar-container progress-bar">
@@ -105,7 +105,7 @@
                     </div>
                     <div class="progress-xp-meta">
                         <span id="profile-xp-into"><i class="fas fa-bullseye"></i> 0 / 1,000 XP</span>
-                        <span id="profile-xp-next">1,000 XP to next rank</span>
+                        <span id="profile-xp-next">{{ tr['1_000_xp_to_next_rank'] }}</span>
                     </div>
                 </div>
             </div>

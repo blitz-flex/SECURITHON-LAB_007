@@ -3,9 +3,9 @@
 
     <!-- System Performance -->
     <div class="glass-panel perf-panel">
-        <h3 class="t-section-title"><i class="fas fa-bolt"></i> System Performance</h3>
+        <h3 class="t-section-title"><i class="fas fa-bolt"></i> {{ tr['system_performance'] }}</h3>
         <div class="perf-row">
-            <span class="t-mono" style="font-size: 0.75rem;">CPU Core Load</span>
+            <span class="t-mono" style="font-size: 0.75rem;">{{ tr['cpu_core_load'] }}</span>
             <div class="perf-val-group">
                 <span class="t-header" style="color: var(--primary-app); font-size: 0.9rem; min-width: 42px; text-align: right;" id="cpu-val">12.4%</span>
                 <div class="perf-bar-container">
@@ -14,7 +14,7 @@
             </div>
         </div>
         <div class="perf-row">
-            <span class="t-mono" style="font-size: 0.75rem;">Memory Usage</span>
+            <span class="t-mono" style="font-size: 0.75rem;">{{ tr['memory_usage'] }}</span>
             <div class="perf-val-group">
                 <span class="t-header" style="color: var(--primary-infra); font-size: 0.9rem; min-width: 42px; text-align: right;" id="mem-val">0.0%</span>
                 <div class="perf-bar-container">
@@ -23,11 +23,11 @@
             </div>
         </div>
         <div class="perf-row">
-            <span class="t-mono" style="font-size: 0.75rem;">Network Throughput</span>
+            <span class="t-mono" style="font-size: 0.75rem;">{{ tr['network_throughput'] }}</span>
             <span class="latency-chip t-header" id="net-traffic" style="color: var(--primary-app); border-color: rgba(63,185,80,0.2); background: rgba(63,185,80,0.05);">0.00 MB/s</span>
         </div>
         <div class="perf-row" style="margin-top: 4px;">
-            <span class="t-mono" style="font-size: 0.75rem;">Disk Storage</span>
+            <span class="t-mono" style="font-size: 0.75rem;">{{ tr['disk_storage'] }}</span>
             <div class="perf-val-group">
                 <span class="t-header" style="color: var(--warning); font-size: 0.9rem; min-width: 42px; text-align: right;" id="disk-val">0%</span>
                 <div class="perf-bar-container">
@@ -40,21 +40,21 @@
     <!-- Simulated Telemetry Log -->
     <div class="glass-panel log-panel">
         <div class="log-panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-bottom: 12px; border-bottom: 1px solid var(--c-border);">
-            <h3 class="t-section-title" style="margin: 0;"><i class="fas fa-satellite-dish"></i> Simulated Telemetry</h3>
+            <h3 class="t-section-title" style="margin: 0;"><i class="fas fa-satellite-dish"></i> {{ tr['simulated_telemetry'] }}</h3>
             <div style="display:flex; gap:8px; align-items:center;">
-                <select id="log-feed-filter" class="term-select" aria-label="Filter Simulated Telemetry Logs" style="padding: 2px 20px 2px 6px; font-size: 0.6rem; height: 22px;">
-                    <option value="ALL">ALL FEEDS</option>
-                    <option value="SEC">SECURITY AUDIT</option>
-                    <option value="THREAT">THREAT ALERTS</option>
-                    <option value="SYS">SYSTEM SYSLOG</option>
-                    <option value="AUTH">AUTH EVENTS</option>
-                    <option value="NET">NETWORK TRAFFIC</option>
-                    <option value="DB">DATABASE STATS</option>
-                    <option value="OP">DEPLOYMENT OPS</option>
+                <select id="log-feed-filter" class="term-select" aria-label="{{ tr['filter_simulated_telemetry_logs'] }}" style="padding: 2px 20px 2px 6px; font-size: 0.6rem; height: 22px;">
+                    <option value="ALL">{{ tr['all_feeds'] }}</option>
+                    <option value="SEC">{{ tr['security_audit'] }}</option>
+                    <option value="THREAT">{{ tr['threat_alerts'] }}</option>
+                    <option value="SYS">{{ tr['system_syslog'] }}</option>
+                    <option value="AUTH">{{ tr['auth_events'] }}</option>
+                    <option value="NET">{{ tr['network_traffic'] }}</option>
+                    <option value="DB">{{ tr['database_stats'] }}</option>
+                    <option value="OP">{{ tr['deployment_ops'] }}</option>
                 </select>
                 <div class="threat-badge">
                     <span class="threat-dot"></span>
-                    <span id="threat-count">0</span>&nbsp;THREATS
+                    <span id="threat-count">0</span>{{ tr['threats'] }}
                 </div>
             </div>
         </div>

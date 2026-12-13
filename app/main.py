@@ -21,6 +21,7 @@ from app.db.session import Base, engine
 from app.middleware.csrf import CSRFMiddleware
 from app.models.user import AIMentorQuota, ChallengeAttempt, User  # noqa: F401 - register models
 from app.models.audit import AuditLog  # noqa: F401 - register audit_logs table
+from app.services.lab_translation import run_translation_worker
 from app.services.log_feed import LogManager, log_generator
 from app.web.pages import create_pages_router
 
@@ -47,6 +48,7 @@ async def lifespan(app: FastAPI):
     try:
         if "test.db" not in os.getenv("DATABASE_URL", ""):
             await infrasec.warm_cisa_kev_cache()
+            tasks.append(asyncio.create_task(run_translation_worker(infrasec._cisa_kev_cache)))
             if infrasec._CISA_KEV_REFRESH_MODE == "weekly":
                 tasks.append(asyncio.create_task(infrasec.run_cisa_kev_weekly_refresh_worker()))
         yield
