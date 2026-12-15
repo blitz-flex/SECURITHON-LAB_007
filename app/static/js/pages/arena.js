@@ -586,7 +586,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const input = document.getElementById('ai-chat-input');
         const sendBtn = document.getElementById('ai-chat-send');
         const scrollBottomBtn = document.getElementById('ai-scroll-bottom');
-        const statusDot = document.querySelector('#ai-assistant-window .status-dot');
+        const statusDot = chatWindow.querySelector('.mentor-status-dot');
         const toggleHistoryBtn = document.getElementById('ai-toggle-history');
         const historyPanel = document.getElementById('ai-history-panel');
         const historyBackBtn = document.getElementById('ai-history-back');
@@ -610,7 +610,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         let chatHistory = [];
         let activeChallengeId = null;
-        let isStreaming = false;
+        let activeKey = null;
+        let quotaTimer;
+        const pending = new Map();
+        const drafts = new Map();
 
         // AI Assistant is included directly in console.html inside #terminalWrapper,
         // so it stays within the terminal boundaries naturally without manual JS positioning.
@@ -660,10 +663,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             const resetAt = quota?.reset_at ? new Date(quota.reset_at).getTime() : 0;
             if (!resetAt || Number.isNaN(resetAt)) return ui.resets_on_monday;
 
-            const remainingMs = Math.max(0, resetAt - Date.now());
-            const days = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
-            const hours = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-            const minutes = Math.ceil((remainingMs % (60 * 60 * 1000)) / (60 * 1000));
+            const totalMinutes = Math.max(0, Math.ceil((resetAt - Date.now()) / 60000));
+            const days = Math.floor(totalMinutes / 1440);
+            const hours = Math.floor(totalMinutes / 60) % 24;
+            const minutes = totalMinutes % 60;
 
             if (document.documentElement.lang === 'ka') {
                 return days > 0 ? `განახლება ${days} დ. ${hours} სთ-ში` : `განახლება ${hours} სთ ${minutes} წთ-ში`;
@@ -685,6 +688,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
 
+            const previous = quotaStateByChallenge[challengeId];
             try {
                 const response = await fetch(`/api/v1/ai/quota/${encodeURIComponent(challengeId)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
@@ -692,7 +696,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (response.status === 401) return;
                 if (!response.ok) throw new Error(ui.quota_status_unavailable);
                 const quota = await response.json();
-                updateQuotaUI(challengeId, quota);
+                if (quotaStateByChallenge[challengeId] === previous) updateQuotaUI(challengeId, quota);
             } catch (err) {
                 console.warn('Failed to load AI Mentor quota:', err);
                 updateQuotaUI(challengeId);
@@ -701,6 +705,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         function updateQuotaUI(challengeId, quotaData = null) {
             const quota = quotaData ? setQuotaState(challengeId, quotaData) : getQuotaState(challengeId);
+            if (challengeId !== activeChallengeId) return;
+            clearTimeout(quotaTimer);
+            const reset = Date.parse(quota.reset_at);
+            if (reset > Date.now()) {
+                quotaTimer = setTimeout(() => fetchQuota(challengeId), reset - Date.now() + 500);
+            }
             const effLimit = quota.limit;
             const overQuota = quota.remaining <= 0;
             const remaining = quota.remaining;
@@ -716,21 +726,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('popover-reset').textContent = getQuotaResetLabel(quota);
             document.getElementById('popover-progress-bar').style.width = `${fraction * 100}%`;
 
-            // ── Disable/Enable Input when limit is reached ──
-            if (input) {
-                if (overQuota) {
-                    input.disabled = true;
-                    input.placeholder = ui.quota_exceeded_for_this_task;
-                    input.value = '';
-                    input.style.height = 'auto';
-                } else {
-                    input.disabled = false;
-                    input.placeholder = ui.ask_mentor;
-                }
-            }
-            if (sendBtn) {
-                sendBtn.disabled = overQuota;
-            }
+            const waiting = pending.has(activeKey);
+            input.disabled = sendBtn.disabled = overQuota || waiting;
+            input.placeholder = overQuota ? ui.quota_exceeded_for_this_task : ui.ask_mentor;
+            if (newChatBtn) newChatBtn.disabled = waiting || pending.has(historyPrefix + challengeId);
+            typingIndicator.classList.toggle('hidden', !waiting);
+            statusDot?.classList.toggle('active-typing', waiting);
+            statusDot?.classList.toggle('breathing', !waiting);
 
             // ── Quota Exceeded Banner ──
             const banner = document.getElementById('ai-quota-banner');
@@ -789,7 +791,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             }
 
-            keys.sort().reverse();
+            keys.sort((a, b) => Number(b === activeKey) - Number(a === activeKey) || b.localeCompare(a));
 
             for (const key of keys) {
                 const rawId = key.replace(historyPrefix, '');
@@ -804,13 +806,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const challenge = (window.arena && window.arena.challenges) ? window.arena.challenges[challengeId] : null;
                 const challengeName = challenge ? challenge.label : challengeId;
 
-                let historyData = [];
-                try {
-                    historyData = JSON.parse(localStorage.getItem(key)) || [];
-                } catch (e) {
-                    console.error("Failed to parse history data", e);
-                }
-
+                const historyData = readConversation(key);
                 if (historyData.length === 0) continue;
 
                 historyCount++;
@@ -818,41 +814,35 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const lastMsg = historyData[historyData.length - 1];
                 const lastMsgText = lastMsg ? lastMsg.content : ui.empty_conversation;
                 const isModel = lastMsg ? lastMsg.role === 'model' : false;
-                const previewText = (isModel ? ui.mentor : ui.you) + lastMsgText;
+                const previewText = (isModel ? ui.mentor : ui.you) + ' ' + lastMsgText;
+                const escape = value => window.arena.escapeHtml(value);
 
                 const itemEl = document.createElement('div');
-                itemEl.className = `history-item ${key === `${historyPrefix}${activeChallengeId}` ? 'active' : ''}`;
+                itemEl.className = `history-item ${key === activeKey ? 'active' : ''}`;
                 itemEl.dataset.key = key;
                 itemEl.dataset.challengeId = challengeId;
 
                 itemEl.innerHTML = `
-                    <div class="history-item-header">
-                        <span class="history-item-title">${challengeName}</span>
-                        <button class="history-item-delete" data-key="${key}" title="${ui.delete_chat_history}">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    </div>
-                    <div class="history-item-preview">${previewText}</div>
-                    <div class="history-item-meta">
-                        <span>${historyData.length} ${ui.messages}</span>
-                        <span>${challengeId.toUpperCase()}</span>
-                    </div>
+                    <button type="button" class="history-open" ${challenge ? '' : 'disabled'}>
+                        <span class="history-item-title">${escape(challengeName)}</span>
+                        <span class="history-item-preview">${escape(previewText)}</span>
+                        <span class="history-item-meta">${historyData.length} ${ui.messages}</span>
+                    </button>
+                    <button type="button" class="history-item-delete" aria-label="${ui.delete_chat_history}" title="${ui.delete_chat_history}">
+                        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                    </button>
                 `;
 
-                itemEl.addEventListener('click', (e) => {
-                    if (e.target.closest('.history-item-delete')) return;
-                    if (window.arena && typeof window.arena.selectChallenge === 'function') {
+                itemEl.querySelector('.history-open').addEventListener('click', () => {
+                    if (!challenge) return;
+                    if (window.arena.state.currentChallenge !== challengeId) {
                         window.arena.selectChallenge(challengeId);
+                        if (window.arena.state.currentChallenge !== challengeId) return;
                     }
-                    if (window.loadAIHistoryKey) {
-                        window.loadAIHistoryKey(key, challengeId);
-                    } else if (window.loadAIHistory) {
-                        window.loadAIHistory(challengeId);
-                    }
+                    if (key !== activeKey) loadConversation(key, challengeId);
 
-                    if (historyPanel) {
-                        historyPanel.classList.add('hidden');
-                    }
+                    setHistoryOpen(false);
+                    if (!input.disabled) input.focus();
                     playCyberBeep(true);
                 });
 
@@ -860,12 +850,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (deleteBtn) {
                     deleteBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        const targetKey = deleteBtn.dataset.key;
                         playCyberBeep(false);
-                        localStorage.removeItem(targetKey);
-                        if (targetKey === `${historyPrefix}${activeChallengeId}`) {
-                            chatHistory = [];
-                            chatMessages.innerHTML = standbyMarkup;
+                        localStorage.removeItem(key);
+                        pending.delete(key);
+                        drafts.delete(key);
+                        if (key === activeKey) {
+                            input.value = '';
+                            window.loadAIHistory(challengeId);
                         }
                         loadAllHistories();
                     });
@@ -879,81 +870,63 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div class="history-empty">
                         <i class="fas fa-folder-open"></i>
                         <span>${ui.no_history}</span>
-                        <small style="opacity: 0.5; font-size: 0.65rem;">${ui.start_chat}</small>
+                        <small>${ui.start_chat}</small>
                     </div>
                 `;
             }
         }
 
-        if (toggleHistoryBtn && historyPanel) {
-            toggleHistoryBtn.addEventListener('click', () => {
-                historyPanel.classList.remove('hidden');
+        function setHistoryOpen(open) {
+            historyPanel.classList.toggle('hidden', !open);
+            historyPanel.setAttribute('aria-hidden', String(!open));
+            toggleHistoryBtn.setAttribute('aria-expanded', String(open));
+            for (const panel of chatWindow.querySelectorAll('.mentor-header, .mentor-body')) {
+                panel.inert = open;
+            }
+            if (open) {
                 loadAllHistories();
-                playCyberBeep(false);
-            });
-        }
-
-        if (historyBackBtn && historyPanel) {
-            historyBackBtn.addEventListener('click', () => {
-                historyPanel.classList.add('hidden');
-                playCyberBeep(false);
-            });
-        }
-
-        // Persistence functions
-        window.loadAIHistoryKey = function (key, challengeId) {
-            const cid = challengeId || activeChallengeId || currentChallengeId;
-            if (cid) activeChallengeId = cid;
-
-            const savedHistory = localStorage.getItem(key);
-            if (savedHistory) {
-                try {
-                    chatHistory = JSON.parse(savedHistory);
-                    renderHistory();
-                } catch (e) {
-                    chatHistory = [];
-                    chatMessages.innerHTML = standbyMarkup;
-                }
+                historyBackBtn.focus();
             } else {
-                chatHistory = [];
-                chatMessages.innerHTML = standbyMarkup;
+                toggleHistoryBtn.focus();
             }
-            if (scrollBottomBtn) scrollBottomBtn.classList.add('hidden');
-            updateQuotaUI(cid);
-            fetchQuota(cid);
-        };
+        }
 
-        window.loadAIHistory = function (challengeId) {
-            const cid = challengeId || activeChallengeId || currentChallengeId || (window.arena && window.arena.state && window.arena.state.currentChallenge);
-            if (!cid || cid === 'undefined' || cid === 'null') return;
+        toggleHistoryBtn.addEventListener('click', () => setHistoryOpen(true));
+        historyBackBtn.addEventListener('click', () => setHistoryOpen(false));
+        historyPanel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                setHistoryOpen(false);
+            }
+        });
+
+        function readConversation(key) {
+            try {
+                const saved = JSON.parse(localStorage.getItem(key) || '[]');
+                if (!Array.isArray(saved)) return [];
+                return saved.filter(msg => ['user', 'model'].includes(msg?.role) &&
+                    typeof msg.content === 'string' && msg.content.trim());
+            } catch {
+                return [];
+            }
+        }
+
+        function loadConversation(key, cid) {
+            if (activeKey) drafts.set(activeKey, input.value);
+            activeKey = key;
             activeChallengeId = cid;
-            if (window.arena) {
-                if (!window.arena.state) window.arena.state = {};
-                window.arena.state.currentChallenge = cid;
-            }
-
-            // Reset typing and input states when switching challenges
-            if (typingIndicator) typingIndicator.classList.add('hidden');
-            if (statusDot) {
-                statusDot.classList.remove('active-typing');
-                statusDot.classList.add('breathing');
-            }
-            if (input) input.disabled = false;
-            if (sendBtn) sendBtn.disabled = false;
-
-            const historyKey = `${historyPrefix}${cid}`;
-            const savedHistory = localStorage.getItem(historyKey);
-
-            if (savedHistory) {
-                chatHistory = JSON.parse(savedHistory);
-                renderHistory();
-            } else {
-                chatHistory = [];
-                chatMessages.innerHTML = standbyMarkup;
-            }
-            if (scrollBottomBtn) scrollBottomBtn.classList.add('hidden');
+            input.value = drafts.get(key) || '';
+            input.dispatchEvent(new Event('input'));
+            chatHistory = readConversation(key);
+            renderHistory();
+            if (pending.has(key)) appendMessage(pending.get(key).content, true);
+            scrollBottomBtn?.classList.add('hidden');
             updateQuotaUI(cid);
             fetchQuota(cid);
+        }
+
+        window.loadAIHistory = function (cid) {
+            if (cid) loadConversation(historyPrefix + cid, cid);
         };
 
         function renderHistory() {
@@ -962,7 +935,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
             chatMessages.innerHTML = "";
-            const userName = (localStorage.getItem('full_name') || localStorage.getItem('username') || ui.student).toUpperCase();
             chatHistory.forEach(msg => {
                 const isUser = msg.role === 'user';
                 const msgEl = document.createElement('div');
@@ -976,15 +948,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             scrollToBottom();
         }
 
-        function saveHistory() {
-            const cid = activeChallengeId || currentChallengeId || (window.arena && window.arena.state && window.arena.state.currentChallenge);
-            if (cid && cid !== 'undefined' && cid !== 'null') {
-                const historyKey = `${historyPrefix}${cid}`;
-                localStorage.setItem(historyKey, JSON.stringify(chatHistory));
-            }
-        }
-
-        // ─── Popover & Quota Purchase Actions ─────────────────────
         const quotaTrigger = document.getElementById('ai-quota-trigger');
         const quotaPopover = document.getElementById('ai-quota-popover');
         const popoverClose = document.getElementById('ai-quota-popover-close');
@@ -1020,7 +983,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             // Let the terminal wrapper remain in place to preserve container height
             // The mentor window overlay with inset:0 will cover it completely
+            chatWindow.setAttribute('aria-hidden', String(!isOpen));
             if (isOpen) {
+                if (activeChallengeId) fetchQuota(activeChallengeId);
                 positionMentorOverlay();
                 if (input) input.focus();
                 scrollToBottom();
@@ -1029,7 +994,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     chatWindow.style.top = chatWindow.style.left =
                     chatWindow.style.width = chatWindow.style.height = '';
                 }
-                if (historyPanel) historyPanel.classList.add('hidden');
+                if (!historyPanel.classList.contains('hidden')) setHistoryOpen(false);
             }
         }
 
@@ -1056,16 +1021,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         // New Chat
         if (newChatBtn) {
             newChatBtn.addEventListener('click', () => {
-                const cid = activeChallengeId || currentChallengeId || (window.arena && window.arena.state && window.arena.state.currentChallenge);
-                if (cid && chatHistory.length > 0) {
-                    // Archive current conversation so it remains preserved in History panel
-                    const archiveKey = `${historyPrefix}${cid}_${Date.now()}`;
-                    localStorage.setItem(archiveKey, JSON.stringify(chatHistory));
-                    localStorage.removeItem(`${historyPrefix}${cid}`);
+                const cid = activeChallengeId;
+                if (!cid || pending.has(activeKey) || pending.has(historyPrefix + cid)) return;
+                const mainKey = historyPrefix + cid;
+                const current = readConversation(mainKey);
+                if (current.length) {
+                    localStorage.setItem(mainKey + '_' + Date.now(), JSON.stringify(current));
+                    localStorage.removeItem(mainKey);
                 }
-                chatHistory = [];
-                chatMessages.innerHTML = standbyMarkup;
-                if (scrollBottomBtn) scrollBottomBtn.classList.add('hidden');
+                input.value = '';
+                drafts.delete(mainKey);
+                loadConversation(mainKey, cid);
                 playCyberBeep(false);
                 input.value = "";
                 input.style.height = 'auto';
@@ -1080,65 +1046,28 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
         }
 
-        function appendMessage(sender, text, isUser, stream = false) {
+        function appendMessage(text, isUser = false, reveal = false) {
+            const wasNearBottom = chatMessages.scrollHeight - chatMessages.scrollTop
+                - chatMessages.clientHeight <= 120;
             const msgEl = document.createElement('div');
             msgEl.className = `message ${isUser ? 'user' : 'assistant'}`;
-            const userName = (localStorage.getItem('full_name') || localStorage.getItem('username') || ui.student).toUpperCase();
+            if (reveal) msgEl.classList.add('mentor-reply-new');
 
             msgEl.innerHTML = `
                 <div class="message-sender">${isUser ? ui.student : ui.mentor_alt}</div>
                 <div class="message-content"></div>
             `;
+            msgEl.querySelector('.message-content').innerHTML = formatMarkdown(text);
             chatMessages.appendChild(msgEl);
-
-            const contentEl = msgEl.querySelector('.message-content');
-
-            if (isUser || !stream) {
-                contentEl.innerHTML = formatMarkdown(text);
+            if (!reveal) {
                 scrollToBottom();
+            } else if (wasNearBottom) {
+                chatMessages.scrollTo({
+                    top: Math.min(msgEl.offsetTop - 16, chatMessages.scrollHeight - chatMessages.clientHeight),
+                    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+                });
             } else {
-                isStreaming = true;
-                msgEl.classList.add('streaming');
-                const tokens = text.match(/\s+|\S+/g) || [];
-                let tokenIndex = 0;
-                let streamedText = '';
-
-                // Natural assistant-style streaming: quick words, brief punctuation pauses.
-                function getDelay(token) {
-                    const t = token.trim();
-                    if (!t) return 12;
-                    if (/[.!?。！？]$/.test(t)) return 120;
-                    if (/[,;:،،؛\-–—]$/.test(t)) return 55;
-                    if (t.length > 16) return 18;
-                    return 24;
-                }
-
-                function renderStreaming(textChunk) {
-                    contentEl.innerHTML = `${formatMarkdown(textChunk)}<span class="stream-cursor" aria-hidden="true"></span>`;
-                }
-
-                input.disabled = true;
-                sendBtn.disabled = true;
-
-                function streamText() {
-                    if (tokenIndex < tokens.length) {
-                        const currentToken = tokens[tokenIndex];
-                        tokenIndex++;
-                        streamedText += currentToken;
-                        renderStreaming(streamedText);
-                        scrollToBottom();
-                        setTimeout(streamText, getDelay(currentToken));
-                    } else {
-                        msgEl.classList.remove('streaming');
-                        contentEl.innerHTML = formatMarkdown(text);
-                        scrollToBottom();
-                        isStreaming = false;
-                        updateQuotaUI(activeChallengeId);
-                        if (!input.disabled) input.focus();
-                    }
-                }
-                renderStreaming('');
-                streamText();
+                scrollBottomBtn?.classList.remove('hidden');
             }
         }
 
@@ -1188,14 +1117,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         // Auto-expand textarea
-        input.addEventListener('input', () => {
+        function resizeInput() {
             input.style.height = 'auto';
-            input.style.height = (input.scrollHeight - 4) + 'px';
-        });
+            input.style.height = input.scrollHeight + 'px';
+        }
+        input.addEventListener('input', resizeInput);
 
         // Send on enter (without shift)
         input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 form.dispatchEvent(new Event('submit'));
             }
@@ -1236,9 +1166,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                             modeBadge.classList.remove('hidden');
                             
                             // Optional: automatically populate input for quick action
-                            input.value = ui.please_analyze_my_code_and_find;
-                            input.style.height = 'auto';
-                            input.style.height = (input.scrollHeight) + 'px';
+                            if (!input.value.trim()) input.value = ui.please_analyze_my_code_and_find;
+                            resizeInput();
                             input.focus();
                         }
                     }
@@ -1252,18 +1181,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             const text = input.value.trim();
-            if (!text) return;
+            if (!text || input.disabled || pending.has(activeKey)) return;
 
             const challengeId = activeChallengeId || currentChallengeId || (window.arena && window.arena.state && window.arena.state.currentChallenge);
             if (!challengeId || challengeId === 'undefined' || challengeId === 'null') {
-                appendMessage('SYSTEM', ui.please_select_a_challenge_from_the, false);
+                appendMessage(ui.please_select_a_challenge_from_the, false);
                 input.value = '';
                 input.style.height = 'auto';
                 return;
             }
-            activeChallengeId = challengeId;
-
-            // Use the last backend quota snapshot to avoid avoidable submissions.
+            if (!activeKey) loadConversation(historyPrefix + challengeId, challengeId);
             if (getQuotaState(challengeId).remaining <= 0) {
                 updateQuotaUI(challengeId);
                 return;
@@ -1281,128 +1208,84 @@ document.addEventListener('DOMContentLoaded', async () => {
                 chatMessages.innerHTML = "";
             }
 
-            // Add user message to UI and history
-            appendMessage('USER', text, true);
-            chatHistory.push({ role: 'user', content: text });
-            saveHistory();
-
-            // Show typing indicator & animate status dot
-            typingIndicator.classList.remove('hidden');
-            if (statusDot) {
-                statusDot.classList.remove('breathing');
-                statusDot.classList.add('active-typing');
+            const key = activeKey;
+            const question = { role: 'user', content: text };
+            const history = chatHistory;
+            const turns = [];
+            for (let i = 1; i < history.length; i++) {
+                if (history[i - 1].role === 'user' && history[i].role === 'model' &&
+                        history[i - 1].content.length <= 8192 && history[i].content.length <= 8192) {
+                    turns.push(history[i - 1], history[i]);
+                }
             }
-            scrollToBottom();
-
-            // Disable inputs
-            input.disabled = true;
-            sendBtn.disabled = true;
-
+            pending.set(key, question);
+            appendMessage(text, true);
+            updateQuotaUI(challengeId);
             const token = localStorage.getItem('token');
-            const userCode = (window.arena && window.arena.editorInstance) ? window.arena.editorInstance.getValue() : "";
-            const targetChallengeId = challengeId;
+            const userCode = window.arena.editorInstance?.getValue() || '';
+            const check = window.arena.lastVerification;
+            const checkFeedback = check?.id === challengeId && check.code === userCode ? check.message : null;
 
             try {
                 const response = await fetch('/api/v1/ai/chat', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}`
-                    },
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                     body: JSON.stringify({
-                        challenge_id: targetChallengeId,
+                        challenge_id: challengeId,
                         user_code: userCode,
-                        messages: chatHistory,
+                        check_feedback: checkFeedback?.slice(0, 1024),
+                        messages: [...turns.slice(-20), question],
                         language: document.documentElement.lang,
                         mode: currentMode
                     })
                 });
-
                 const data = await response.json().catch(() => ({}));
-
+                if (token !== localStorage.getItem('token')) return;
+                const quota = data.quota || data.detail?.quota;
+                if (quota) updateQuotaUI(challengeId, quota);
+                if (pending.get(key) !== question) return;
                 if (response.status === 401) {
-                    if (activeChallengeId === targetChallengeId) {
-                        appendMessage('SYSTEM', ui.session_expired_please_log_in_again, false);
-                    }
                     localStorage.removeItem('token');
-                    setTimeout(() => window.location.replace('/login'), 2000);
+                    window.location.replace('/login');
                     return;
                 }
-
-                if (response.status === 429) {
-                    if (activeChallengeId === targetChallengeId) {
-                        typingIndicator.classList.add('hidden');
-                        if (statusDot) {
-                            statusDot.classList.remove('active-typing');
-                            statusDot.classList.add('breathing');
-                        }
-                    }
-
-                    const detail = data.detail || {};
-                    if (detail.quota) updateQuotaUI(targetChallengeId, detail.quota);
-                    if (activeChallengeId === targetChallengeId) {
-                        appendMessage('SYSTEM', ui.weekly_ai_mentor_quota_reached_resets, false);
-                        playCyberBeep(true);
+                if (!response.ok || data.answered === false || !data.reply) {
+                    const reason = response.status === 429 ? ui.weekly_ai_mentor_quota_reached_resets
+                        : data.reply || ui.connection_error_please_try_again_later;
+                    if (key === activeKey) appendMessage(reason, false);
+                    drafts.set(key, text);
+                    if (key === activeKey) {
+                        input.value = text;
+                        resizeInput();
                     }
                     return;
                 }
 
-                if (!response.ok) {
-                    if (activeChallengeId === targetChallengeId) {
-                        typingIndicator.classList.add('hidden');
-                        if (statusDot) {
-                            statusDot.classList.remove('active-typing');
-                            statusDot.classList.add('breathing');
-                        }
-                        const detail = data.detail;
-                        const errorMessage = typeof detail === 'string'
-                            ? detail
-                            : detail?.message || `Request failed (${response.status})`;
-                        appendMessage('SYSTEM', `⚠️ ${errorMessage}`, false);
-                        playCyberBeep(true);
-                    }
-                    return;
-                }
-
-                if (data.quota) updateQuotaUI(targetChallengeId, data.quota);
-
-                if (data.points !== null && data.points !== undefined) {
-                    localStorage.setItem('user_xp', data.points);
-                }
-
-                // Always persist reply to the target challenge's localStorage
-                const historyKey = `${historyPrefix}${targetChallengeId}`;
-                const savedHistStr = localStorage.getItem(historyKey);
-                let savedHist = savedHistStr ? JSON.parse(savedHistStr) : [];
-                savedHist.push({ role: 'model', content: data.reply });
-                localStorage.setItem(historyKey, JSON.stringify(savedHist));
-
-                // ONLY stream response & update UI if student is STILL on the target challenge
-                if (activeChallengeId === targetChallengeId) {
-                    chatHistory = savedHist;
-                    typingIndicator.classList.add('hidden');
-                    if (statusDot) {
-                        statusDot.classList.remove('active-typing');
-                        statusDot.classList.add('breathing');
-                    }
-                    appendMessage('SYSTEM', data.reply, false, true);
+                const completed = [...history, question, { role: 'model', content: data.reply }];
+                if (key === activeKey) {
+                    chatHistory = completed;
+                    appendMessage(data.reply, false, true);
                     playCyberBeep(true);
                 }
-
-            } catch (err) {
-                if (activeChallengeId === targetChallengeId) {
-                    typingIndicator.classList.add('hidden');
-                    if (statusDot) {
-                        statusDot.classList.remove('active-typing');
-                        statusDot.classList.add('breathing');
-                    }
-                    appendMessage('SYSTEM', ui.connection_error_please_try_again_later, false);
+                try {
+                    localStorage.setItem(key, JSON.stringify(completed));
+                } catch {
+                    console.warn('Could not persist mentor history');
                 }
-                console.error(err);
+            } catch {
+                if (pending.get(key) === question) {
+                    drafts.set(key, text);
+                    if (key === activeKey) {
+                        input.value = text;
+                        resizeInput();
+                        appendMessage(ui.connection_error_please_try_again_later, false);
+                    }
+                }
             } finally {
-                if (!isStreaming && activeChallengeId === targetChallengeId) {
-                    updateQuotaUI(targetChallengeId);
-                    if (!input.disabled) input.focus();
+                if (pending.get(key) === question) pending.delete(key);
+                if (key === activeKey) {
+                    updateQuotaUI(challengeId);
+                    if (!input.disabled && !chatWindow.classList.contains('hidden')) input.focus();
                 }
             }
         });

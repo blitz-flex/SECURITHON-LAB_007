@@ -22,6 +22,10 @@
 .archive-stats strong { color: var(--text-primary,#e6edf3); font: 600 .86rem var(--font-mono,monospace); white-space: nowrap; }
 .archive-stats small { color: var(--text-muted,#8b949e); font: 500 .54rem var(--font-mono,monospace); letter-spacing: .45px; white-space: nowrap; }
 
+html:lang(ka) .archive-stats { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+html:lang(ka) .archive-stats strong,
+html:lang(ka) .archive-stats small { font-family: inherit; white-space: normal; }
+
 .archive-tools { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border-glass,rgba(255,255,255,.08)); border-radius: 10px; background: linear-gradient(110deg,rgba(22,27,34,.75),rgba(13,17,23,.58)); box-shadow: var(--inner-shadow); }
 .archive-search { display: grid; flex: 1; gap: 7px; min-width: 0; color: inherit; }
 .archive-search > span, .year-filter > span { color: var(--text-muted,#8b949e); font: 600 .66rem var(--font-mono,monospace); letter-spacing: .45px; text-transform: uppercase; }

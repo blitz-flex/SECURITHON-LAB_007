@@ -64,7 +64,8 @@
         "intel_query": {
             "nvd_cwe": "CWE-89"
         },
-        "skill": "exploitation"
+        "skill": "exploitation",
+        "disabled": false
     },
     {
         "id": "APPSEC_NVD_002",
@@ -136,7 +137,8 @@
         "intel_query": {
             "nvd_cwe": "CWE-79"
         },
-        "skill": "exploitation"
+        "skill": "exploitation",
+        "disabled": false
     },
     {
         "id": "APPSEC_NVD_003",

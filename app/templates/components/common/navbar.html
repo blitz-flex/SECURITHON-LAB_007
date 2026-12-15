@@ -21,7 +21,6 @@
     </nav>
 
     <div class="topbar-right">
-        {% include "components/common/language.html" %}
         <script>
             (function () {
                 const isAdmin = localStorage.getItem('is_admin') === 'true';
@@ -31,7 +30,7 @@
         <div class="rank-pill" id="topbar-rank">{{ tr['recruit'] }}</div>
         <div class="pts-pill" id="topbar-pts">0 XP</div>
         <div class="user-menu-container">
-            <button class="user-profile" id="userMenuBtn"><i class="fas fa-user"></i></button>
+            <button class="user-profile" id="userMenuBtn" type="button" aria-label="{{ tr['account_menu'] }}" aria-controls="userDropdown" aria-expanded="false"><i class="fas fa-user"></i></button>
             <script>
                 (function() {
                     const name = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
@@ -58,6 +57,10 @@
             </script>
             <div class="user-dropdown" id="userDropdown">
                 <a href="/settings"><i class="fas fa-cog"></i> {{ tr['settings'] }}</a>
+                <div class="account-language">
+                    <span><i class="fas fa-globe" aria-hidden="true"></i> {{ tr['language'] }}</span>
+                    {% include "components/common/language.html" %}
+                </div>
                 <hr class="dropdown-divider">
                 <a href="#" onclick="logout()" class="logout-link"><i class="fas fa-sign-out-alt"></i> {{ tr['logout'] }}</a>
             </div>

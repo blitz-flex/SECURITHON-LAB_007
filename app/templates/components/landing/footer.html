@@ -3,4 +3,19 @@
     <p class="t-mono landing-footer-text">
         {{ tr['2026_securithon_lab_architectural_mastery'] }}
     </p>
+    <details class="footer-language">
+        <summary aria-label="{{ tr['language'] }} · {{ 'ქართული' if lang == 'ka' else 'English' }}">
+            <i class="fas fa-globe" aria-hidden="true"></i>
+            <span lang="{{ lang }}">{{ 'ქართული' if lang == 'ka' else 'English' }}</span>
+            <i class="fas fa-chevron-up" aria-hidden="true"></i>
+        </summary>
+        <div class="language-switch" role="group" aria-label="{{ tr['language'] }}">
+            {% for code, label in [('en', 'English'), ('ka', 'ქართული')] %}
+                <button type="button" lang="{{ code }}" aria-pressed="{{ 'true' if lang == code else 'false' }}">
+                    {{ label }}
+                    {% if lang == code %}<i class="fas fa-check" aria-hidden="true"></i>{% endif %}
+                </button>
+            {% endfor %}
+        </div>
+    </details>
 </footer>

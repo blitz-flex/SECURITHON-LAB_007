@@ -365,6 +365,19 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
+#ai-assistant-window .message.mentor-reply-new {
+    animation: none;
+}
+
+#ai-assistant-window .mentor-reply-new .message-content {
+    animation: mentorReplyReveal 0.36s cubic-bezier(0.2, 0.65, 0.3, 1);
+}
+
+@keyframes mentorReplyReveal {
+    from { opacity: 0.3; clip-path: inset(0 0 88% 0 round 12px); }
+    to { opacity: 1; clip-path: inset(0 0 0 0 round 12px); }
+}
+
 #ai-assistant-window .message.assistant {
     align-self: flex-start;
     align-items: flex-start;
@@ -434,10 +447,6 @@
     margin-left: 0;
     color: var(--mentor-amber);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-}
-
-#ai-assistant-window .message.streaming .message-content {
-    border-color: var(--mentor-green);
 }
 
 /* ==========================================================
@@ -564,21 +573,6 @@
     font-size: 0.78rem;
     color: var(--mentor-text);
     display: block;
-}
-
-#ai-assistant-window .stream-cursor {
-    display: inline-block;
-    width: 6px;
-    height: 1.1em;
-    margin-left: 2px;
-    vertical-align: -0.15em;
-    background: var(--mentor-green);
-    animation: streamCursorBlink 0.9s steps(2, start) infinite;
-}
-
-@keyframes streamCursorBlink {
-    0%, 45% { opacity: 1; }
-    46%, 100% { opacity: 0; }
 }
 
 /* ==========================================================
@@ -767,13 +761,13 @@
 
 #ai-assistant-window .mentor-composer-inner {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     width: 100%;
     background: rgba(13, 17, 23, 0.9);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
-    padding: 4px 14px;
-    min-height: 34px;
+    border-radius: 12px;
+    padding: 6px 8px;
+    min-height: 44px;
     box-sizing: border-box;
     transition: all 0.15s ease;
     gap: 10px;
@@ -785,17 +779,17 @@
 }
 
 #ai-assistant-window #ai-chat-input {
-    flex: 1;
-    min-height: 24px;
+    width: 100%;
+    min-height: 34px;
     max-height: 90px;
     background: transparent;
     border: none;
     color: var(--mentor-text);
     padding: 6px 0;
-    font-size: 0.86rem;
+    font-size: 1rem;
     resize: none;
-    font-family: var(--mentor-font-mono);
-    line-height: 1.4;
+    font-family: var(--font-main, system-ui, sans-serif);
+    line-height: 1.5;
     outline: none;
     box-sizing: border-box;
     overflow-y: auto;
@@ -829,10 +823,10 @@
 
 #ai-assistant-window .mentor-send-btn,
 #ai-assistant-window #ai-chat-send {
-    height: 28px;
-    border-radius: 6px;
-    width: auto;
-    padding: 0 14px;
+    height: 34px;
+    border-radius: 9px;
+    width: 34px;
+    padding: 0;
     font-family: var(--mentor-font-mono);
     font-weight: 700;
     background: var(--mentor-green-dim);
@@ -843,7 +837,7 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    font-size: 0.72rem;
+    font-size: 0.95rem;
     transition: all 0.15s ease;
     margin-bottom: 0;
 }
@@ -1045,54 +1039,52 @@
 }
 
 #ai-assistant-window .history-item {
-    background: rgba(255, 255, 255, 0.015);
-    border: 1px solid var(--mentor-border-subtle);
-    border-radius: 6px;
-    padding: 12px 16px;
-    cursor: pointer;
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 6px;
-    transition: all 0.15s ease;
-}
-
-#ai-assistant-window .history-item:hover {
-    background: rgba(255, 255, 255, 0.035);
-    border-color: rgba(255, 255, 255, 0.15);
+    padding-inline: 4px 8px;
+    border: 1px solid var(--mentor-border);
+    border-radius: 10px;
+    background: var(--mentor-bg-alt);
 }
 
 #ai-assistant-window .history-item.active {
-    background: var(--mentor-green-dim);
-    border-color: var(--mentor-green);
+    box-shadow: inset 3px 0 var(--mentor-green);
+}
+
+#ai-assistant-window .history-open {
+    display: grid;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    text-align: start;
+    background: transparent;
+    border: 0;
+    color: var(--mentor-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+#ai-assistant-window .history-open:focus-visible,
+#ai-assistant-window .history-item-delete:focus-visible {
+    outline: 2px solid var(--mentor-blue);
+    outline-offset: -2px;
 }
 
 #ai-assistant-window .history-item-title {
-    font-family: var(--mentor-font-mono);
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--mentor-text);
+    overflow-wrap: anywhere;
+    font-size: 0.9rem;
+    font-weight: 600;
 }
 
-#ai-assistant-window .history-item-preview {
-    font-size: 0.72rem;
-    color: var(--mentor-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.4;
-}
-
+#ai-assistant-window .history-item-preview,
 #ai-assistant-window .history-item-meta {
-    font-family: var(--mentor-font-mono);
-    font-size: 0.58rem;
+    font-size: 0.8rem;
     color: var(--mentor-text-muted);
-    display: flex;
-    justify-content: space-between;
-    border-top: 1px solid rgba(255, 255, 255, 0.04);
-    padding-top: 8px;
-    margin-top: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 #ai-assistant-window .history-empty {
@@ -1112,21 +1104,14 @@
     color: var(--mentor-border-subtle);
 }
 
-#ai-assistant-window .history-item-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-}
-
 #ai-assistant-window .history-item-delete {
     background: transparent;
     border: 1px solid transparent;
     color: var(--mentor-text-muted);
     cursor: pointer;
     font-size: 0.72rem;
-    padding: 4px 6px;
-    border-radius: 4px;
+    padding: 9px;
+    border-radius: 6px;
     transition: all 0.15s ease;
 }
 
@@ -1224,9 +1209,9 @@
     .mentor-live-dot,
     #ai-assistant-window .mentor-status-dot,
     #ai-assistant-window .status-dot,
-    #ai-assistant-window .stream-cursor,
     #ai-assistant-window .mentor-typing .dot,
     #ai-assistant-window .typing-indicator .dot,
+    #ai-assistant-window .mentor-reply-new .message-content,
     #ai-assistant-window .message {
         animation: none !important;
     }

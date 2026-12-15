@@ -1,5 +1,7 @@
+import json
 from datetime import datetime, timezone, timedelta
 
+from sqlalchemy import case, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -43,25 +45,12 @@ def _for_db(value: datetime) -> datetime:
     return _as_aware_utc(value).replace(tzinfo=None)
 
 
-def _reset_if_expired(quota: AIMentorQuota, now: datetime | None = None) -> AIMentorQuota:
-    now = now or _utcnow()
-    start_of_week = _get_start_of_week(now)
-    if _as_aware_utc(quota.window_started_at) < start_of_week:
-        quota.used_count = 0
-        quota.window_started_at = _for_db(start_of_week)
-        quota.updated_at = _for_db(now)
-    return quota
-
-
 def get_quota(db: Session, *, user_id: int, challenge_id: str) -> AIMentorQuota | None:
-    quota = (
+    return (
         db.query(AIMentorQuota)
         .filter(AIMentorQuota.user_id == user_id, AIMentorQuota.challenge_id == challenge_id)
         .first()
     )
-    if quota:
-        return _reset_if_expired(quota)
-    return None
 
 
 def get_or_create_quota(db: Session, *, user_id: int, challenge_id: str) -> AIMentorQuota:
@@ -89,7 +78,7 @@ def get_or_create_quota(db: Session, *, user_id: int, challenge_id: str) -> AIMe
             .filter(AIMentorQuota.user_id == user_id, AIMentorQuota.challenge_id == challenge_id)
             .one()
         )
-    return _reset_if_expired(quota)
+    return quota
 
 
 def get_initial_quota_info(now: datetime | None = None) -> dict:
@@ -107,6 +96,8 @@ def get_quota_info(quota: AIMentorQuota, now: datetime | None = None) -> dict:
     now = now or _utcnow()
     limit = get_quota_limit(now)
     start_of_window = _as_aware_utc(quota.window_started_at)
+    if start_of_window < _get_start_of_week(now):
+        return get_initial_quota_info(now)
     reset_at = _get_next_week_start(start_of_window)
     used = max(0, quota.used_count or 0)
     remaining = max(0, limit - used)
@@ -122,14 +113,23 @@ def has_quota_available(quota: AIMentorQuota) -> bool:
     return get_quota_info(quota)["remaining"] > 0
 
 
-def increment_quota_after_success(db: Session, quota: AIMentorQuota) -> AIMentorQuota:
+def increment_quota_after_success(db: Session, quota_id: int, questions: list[dict]) -> AIMentorQuota | None:
+    """Claim one slot atomically, including when the request crosses a weekly reset."""
     now = _utcnow()
-    quota = _reset_if_expired(quota, now)
-    if quota.used_count == 0:
-        quota.window_started_at = _for_db(_get_start_of_week(now))
-    quota.used_count += 1
-    quota.updated_at = _for_db(now)
-    db.add(quota)
+    start = _for_db(_get_start_of_week(now))
+    expired = AIMentorQuota.window_started_at < start
+    result = db.execute(
+        update(AIMentorQuota)
+        .where(AIMentorQuota.id == quota_id, or_(expired, AIMentorQuota.used_count < get_quota_limit(now)))
+        .values(
+            used_count=case((expired, 1), else_=AIMentorQuota.used_count + 1),
+            window_started_at=start,
+            updated_at=_for_db(now),
+            chat_history=json.dumps(questions, ensure_ascii=False),
+        )
+        .execution_options(synchronize_session=False)
+    )
     db.commit()
-    db.refresh(quota)
-    return quota
+    if not result.rowcount:
+        return None
+    return db.get(AIMentorQuota, quota_id, populate_existing=True)

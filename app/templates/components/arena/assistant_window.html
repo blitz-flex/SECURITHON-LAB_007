@@ -42,7 +42,7 @@
                     </div>
                 </div>
 
-                <button type="button" id="ai-toggle-history" class="mentor-icon-btn" title="{{ tr['chat_history'] }}" aria-label="{{ tr['chat_history'] }}">
+                <button type="button" id="ai-toggle-history" aria-expanded="false" aria-controls="ai-history-panel" class="mentor-icon-btn" title="{{ tr['chat_history'] }}" aria-label="{{ tr['chat_history'] }}">
                     <i class="fas fa-history"></i>
                 </button>
                 <button type="button" id="ai-new-chat" class="mentor-icon-btn" title="{{ tr['new_chat'] }}" aria-label="{{ tr['new_chat'] }}">
@@ -105,7 +105,7 @@
                     <div class="mentor-input-wrapper">
                         <div id="ai-mode-badge" class="mentor-mode-badge hidden">{{ tr['step_by_step_mode'] }}</div>
                         <textarea
-                            id="ai-chat-input"
+                            id="ai-chat-input" maxlength="8192"
                             placeholder="{{ tr['ask_mentor_alt'] }}"
                             rows="1"
                             required
@@ -113,7 +113,7 @@
                         ></textarea>
                     </div>
                     <button type="submit" id="ai-chat-send" class="mentor-send-btn" title="{{ tr['send_enter'] }}" aria-label="{{ tr['send_message'] }}">
-                        {{ tr['send'] }}
+                        <span aria-hidden="true">↑</span>
                     </button>
                 </div>
             </form>
@@ -124,7 +124,7 @@
                 <button type="button" id="ai-history-back" class="mentor-icon-btn" title="{{ tr['back_to_chat'] }}" aria-label="{{ tr['back_to_chat'] }}">
                     <i class="fas fa-chevron-left"></i>
                 </button>
-                <span class="history-title"><i class="fas fa-history" aria-hidden="true"></i> {{ tr['history'] }}</span>
+                <span class="history-title"><i class="fas fa-history" aria-hidden="true"></i> {{ tr['chat_history'] }}</span>
             </div>
             <div id="ai-history-list" class="history-list"></div>
         </div>

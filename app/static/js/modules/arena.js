@@ -632,6 +632,7 @@ export class Arena {
                 animation.currentTime = 0;
             }
         };
+        this.lastVerification = null;
         showStatus('checking', ui.checking_your_patch);
         try {
             const response = await fetch('/api/v1/arena/verify', {
@@ -658,6 +659,9 @@ export class Arena {
                     message = [ui.syntax_check, challenge.hint].filter(Boolean).join(' ');
                 }
             }
+            this.lastVerification = response.ok
+                ? { id, code, message: (result.success ? 'Passed: ' : 'Failed: ') + message }
+                : null;
             if (result.reward) message += `  +${result.reward} XP`;
             showStatus(result.success ? 'pass' : 'fail', message);
         } catch {

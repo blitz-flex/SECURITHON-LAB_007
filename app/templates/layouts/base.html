@@ -289,10 +289,20 @@
             if (userMenuBtn && userDropdown) {
                 userMenuBtn.onclick = (e) => {
                     e.stopPropagation();
-                    userDropdown.classList.toggle('show');
+                    userMenuBtn.setAttribute('aria-expanded', String(userDropdown.classList.toggle('show')));
                 };
                 document.addEventListener('click', (e) => {
-                    if (!userDropdown.contains(e.target)) userDropdown.classList.remove('show');
+                    if (!userDropdown.contains(e.target)) {
+                        userDropdown.classList.remove('show');
+                        userMenuBtn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+                userMenuBtn.parentElement.addEventListener('keydown', e => {
+                    if (e.key === 'Escape' && userDropdown.classList.contains('show')) {
+                        userDropdown.classList.remove('show');
+                        userMenuBtn.setAttribute('aria-expanded', 'false');
+                        userMenuBtn.focus();
+                    }
                 });
             }
 

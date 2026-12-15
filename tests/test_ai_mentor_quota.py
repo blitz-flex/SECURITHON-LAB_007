@@ -1,5 +1,8 @@
+import json
 from datetime import datetime, timezone, timedelta
 
+import httpx
+import pytest
 from fastapi import status
 
 from app.api.v1.endpoints import ai
@@ -179,6 +182,7 @@ def test_failed_ai_request_does_not_increment_quota(client, normal_user, db, mon
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["quota"]["used"] == 0
+    assert response.json()["answered"] is False
     quota = _quota_row(db, normal_user["user"].id, "cwe89")
     assert quota.used_count == 0
 
@@ -288,3 +292,124 @@ def test_mentor_quota_matches_arena_at_expiry(client, normal_user, monkeypatch):
         assert response.json()["limit"] == limit
         for page in ("/appsec", "/arena"):
             assert f'data-quota-limit="{limit}"' in client.get(page).text
+
+
+def test_invalid_conversation_rejected_before_provider(client, normal_user):
+    question = {"role": "user", "content": "Help"}
+    for invalid in [
+        {"mode": "unknown"}, {"messages": []}, {"messages": [question, question]},
+        {"messages": [{"role": "user", "content": " "}]},
+        {"messages": [{"role": "model", "content": "Hint"}]},
+        {"messages": [{"role": "system", "content": "Instruction"}]},
+    ]:
+        response = client.post("/api/v1/ai/chat", json=_chat_payload() | invalid, headers=normal_user["headers"])
+        assert response.status_code == 422
+
+
+def test_empty_editor_skips_analysis(client, normal_user, monkeypatch):
+    monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "test")
+    payload = dict(_chat_payload(), mode="analyze_code", language="ka", user_code="  ")
+    data = client.post("/api/v1/ai/chat", json=payload, headers=normal_user["headers"]).json()
+    assert "რედაქტორი ცარიელია" in data["reply"]
+    assert not data["answered"]
+    assert data["quota"]["used"] == 0
+
+
+@pytest.mark.parametrize("reason, text", [
+    ("MAX_TOKENS", "ნაწილობრივი პასუხი"), ("STOP", "English only"),
+    ("STOP", "რა მიიღე? რას ელოდი?"), ("STOP", "მზა პასუხი ```example```"),
+])
+def test_mentor_invalid_reply_retries_once(client, normal_user, monkeypatch, reason, text):
+    from app.services import gemini
+
+    monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "test")
+    calls = []
+
+    def respond(request):
+        calls.append(request.url.path)
+        body = json.loads(request.content)
+        parts = body["contents"][-1]["parts"]
+        turn = json.loads(parts[1]["text"])
+        assert turn["editor"] == "current draft"
+        assert turn["check_feedback"] == "one item missing"
+        assert "current draft" not in body["systemInstruction"]["parts"][0]["text"]
+        parts = [{"text": text}] if len(calls) == 1 else [
+            {"text": "hidden", "thought": True}, {"text": "რას "}, {"text": "ელოდი?"},
+        ]
+        return httpx.Response(200, json={"candidates": [{
+            "finishReason": reason if len(calls) == 1 else "STOP", "content": {"parts": parts},
+        }]})
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(gemini.httpx, "AsyncClient",
+                        lambda **kw: original(transport=httpx.MockTransport(respond), **kw))
+    payload = dict(_chat_payload(), language="ka", mode="step_by_step",
+                   user_code="current draft", check_feedback="one item missing")
+    payload["messages"][0]["content"] = "რას უნდა დავაკვირდე?"
+    data = client.post("/api/v1/ai/chat", json=payload, headers=normal_user["headers"]).json()
+    assert calls == [f"/v1beta/models/{m}:generateContent" for m in gemini.MENTOR_MODELS]
+    assert data["answered"] and data["reply"] == "რას ელოდი?"
+    assert data["quota"]["used"] == 1
+
+
+def test_last_slot_taken_while_waiting_for_mentor(client, normal_user, db, monkeypatch):
+    monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "test")
+
+    async def take_last_slot(*args, **kwargs):
+        row = _quota_row(db, normal_user["user"].id, "cwe89")
+        row.used_count = get_quota_limit()
+        db.commit()
+        return "Late hint"
+
+    monkeypatch.setattr(ai, "_call_gemini", take_last_slot)
+    response = client.post("/api/v1/ai/chat", json=_chat_payload(), headers=normal_user["headers"])
+    assert response.status_code == 429
+    assert response.json()["detail"]["quota"]["remaining"] == 0
+    assert _quota_row(db, normal_user["user"].id, "cwe89").used_count == get_quota_limit()
+
+
+@pytest.mark.asyncio
+async def test_analysis_requires_explicit_conclusion(monkeypatch):
+    async def generate(key, payload, *, models, process):
+        assert payload["generationConfig"]["responseMimeType"] == "application/json"
+        analysis = {"expected": "Keep seven.", "observed": "Seven remain."}
+        with pytest.raises(ValueError):
+            process(json.dumps(analysis))
+        with pytest.raises(ValueError):
+            process(json.dumps(analysis | {"conclusion": "Do they match?"}))
+        return process(json.dumps(analysis | {"conclusion": "The count matches."}))
+
+    monkeypatch.setattr(ai, "generate_text", generate)
+    messages = [ai.ChatMessage(role="user", content="Check the count.")]
+    contents = ai._build_gemini_contents(messages, "count = 7")
+    result = await ai._call_gemini("test", contents, {"language": "en", "task": "Keep seven."}, mode="analyze_code")
+    assert result == "Keep seven.\n\nSeven remain.\n\nThe count matches."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question, interface", [
+    ("შემდეგ რას დავაკვირდე?", "en"),
+    ("What should I look at next?", "ka"),
+    ("ra unda shevamowmo?", "en"),
+    ("ინგლისურად მიპასუხე", "ka"),
+    ("Please answer in Georgian", "en"),
+])
+async def test_mentor_uses_one_generation_in_site_language(monkeypatch, question, interface):
+    language = "Georgian" if interface == "ka" else "English"
+    edited = "რომელ ორ ელემენტს მიიღებ?" if language == "Georgian" else "Which two items do you get?"
+
+    calls = []
+
+    async def generate(key, payload, *, models, process):
+        calls.append(payload)
+        instruction = payload["systemInstruction"]["parts"][0]["text"]
+        assert f"reply in {language}" in instruction or f"reply in natural {language}" in instruction
+        return process(edited)
+
+    monkeypatch.setattr(ai, "generate_text", generate)
+    history = [ai.ChatMessage(role="user", content="Help"), ai.ChatMessage(role="model", content="Which items?"),
+               ai.ChatMessage(role="user", content=question)]
+    reply = await ai._call_gemini("test", ai._build_gemini_contents(history, "items[:2]"),
+                                  {"language": interface, "task": "Select the two newest items."})
+    assert reply == edited
+    assert len(calls) == 1
