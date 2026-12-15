@@ -621,6 +621,9 @@ export class Arena {
         if (!id || !this.editorInstance || this.elements.attackBtn.disabled) return;
         document.querySelector('.arena-tab-btn[data-target="terminal"]')?.click();
         const status = document.getElementById('verificationStatus');
+        const { key: difficulty } = this.difficultyMeta(this.challenges[id]);
+        const checkingDuration = { hard: 5400, critical: 7200 }[difficulty] ?? 3600;
+        status.closest('.patch-console')?.style.setProperty('--verification-cycle', `${checkingDuration}ms`);
         const code = this.editorInstance.getValue();
         const token = localStorage.getItem('token');
         this.elements.attackBtn.disabled = true;
@@ -634,6 +637,7 @@ export class Arena {
         };
         this.lastVerification = null;
         showStatus('checking', ui.checking_your_patch);
+        const checkingStarted = performance.now();
         try {
             const response = await fetch('/api/v1/arena/verify', {
                 method: 'POST',
@@ -641,6 +645,13 @@ export class Arena {
                 body: JSON.stringify({ challenge_id: id, code })
             });
             const result = await response.json();
+            if (response.ok && this.state.currentChallenge === id &&
+                token === localStorage.getItem('token') &&
+                !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                // Let the existing terminal animation complete one cycle.
+                const remaining = checkingDuration - (performance.now() - checkingStarted);
+                if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+            }
             if (token !== localStorage.getItem('token')) return;
             if (response.ok && result.success) {
                 const solved = new Set(this.solvedIds());

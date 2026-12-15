@@ -3,7 +3,7 @@
  * Manages lab lifecycle, status polling, and terminal connection.
  */
 import { localizeLab } from '../utils/labLocale.js';
-import { Arena } from '../modules/arena.js?v=37';
+import { Arena } from '../modules/arena.js?v=44';
 import { Terminal } from '../modules/terminal.js?v=22';
 import { formatMarkdown } from '../utils/markdown.js?v=1';
 

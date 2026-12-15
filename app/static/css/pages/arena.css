@@ -3197,7 +3197,7 @@
 
     /* Incoming pulse, layer handoff and return pulse share one clock. */
     .patch-console:has([data-result=""]) { --cycle: 7s; }
-    .patch-console:has([data-result="checking"]) { --cycle: 3.6s; }
+    .patch-console:has([data-result="checking"]) { --cycle: var(--verification-cycle, 3.6s); }
     .patch-console:has([data-result=""], [data-result="checking"]) .patch-chip {
         --repeat: infinite;
     }
