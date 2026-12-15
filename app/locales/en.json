@@ -513,6 +513,7 @@
   "learn_step_by_step": "Learn Step-by-Step",
   "analyze_my_code": "Analyze My Code",
   "step_by_step_mode": "Step-by-Step Mode",
+  "disable_mentor_mode": "Turn off the current mode",
   "ask_mentor_alt": "Ask mentor...",
   "message_to_mentor": "Message to mentor",
   "send_enter": "Send (Enter)",

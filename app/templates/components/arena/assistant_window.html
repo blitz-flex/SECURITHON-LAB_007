@@ -92,18 +92,22 @@
                     </button>
                     <!-- Popover -->
                     <div id="ai-action-popover" class="mentor-action-popover hidden" role="menu">
-                        <button type="button" class="mentor-action-item" data-mode="step_by_step" role="menuitem">
+                        <button type="button" class="mentor-action-item active" data-mode="step_by_step" role="menuitemcheckbox" aria-checked="true">
                             <i class="fas fa-paw"></i>
                             <span>{{ tr['learn_step_by_step'] }}</span>
                         </button>
-                        <button type="button" class="mentor-action-item" data-mode="analyze_code" role="menuitem">
+                        <button type="button" class="mentor-action-item" data-mode="analyze_code" role="menuitemcheckbox" aria-checked="false">
                             <i class="fas fa-search"></i>
                             <span>{{ tr['analyze_my_code'] }}</span>
                         </button>
                     </div>
                     
                     <div class="mentor-input-wrapper">
-                        <div id="ai-mode-badge" class="mentor-mode-badge hidden">{{ tr['step_by_step_mode'] }}</div>
+                        <div id="ai-mode-badge" class="mentor-mode-badge">
+                            <i class="fas fa-paw mentor-mode-icon" aria-hidden="true"></i>
+                            <span class="mentor-mode-label">{{ tr['step_by_step_mode'] }}</span>
+                            <button type="button" class="mentor-mode-clear" aria-label="{{ tr['disable_mentor_mode'] }}" title="{{ tr['disable_mentor_mode'] }}">×</button>
+                        </div>
                         <textarea
                             id="ai-chat-input" maxlength="8192"
                             placeholder="{{ tr['ask_mentor_alt'] }}"

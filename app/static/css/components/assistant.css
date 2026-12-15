@@ -780,7 +780,7 @@
 
 #ai-assistant-window #ai-chat-input {
     width: 100%;
-    min-height: 34px;
+    height: 2.25rem;
     max-height: 90px;
     background: transparent;
     border: none;
@@ -1339,6 +1339,25 @@
 #ai-assistant-window .mentor-mode-badge i {
     font-size: 0.75rem;
 }
+
+#ai-assistant-window .mentor-mode-clear {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-block: -3px;
+    margin-inline-end: -5px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: 600 1rem/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+
+#ai-assistant-window .mentor-mode-clear:hover { background: rgba(88, 166, 255, 0.18); }
+#ai-assistant-window .mentor-mode-clear:focus-visible { outline: 2px solid currentColor; }
 
 #ai-assistant-window .mentor-mode-badge.hidden {
     display: none;

@@ -596,7 +596,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const actionItems = document.querySelectorAll('.mentor-action-item');
         const modeBadge = document.getElementById('ai-mode-badge');
 
-        let currentMode = "socratic";
+        let currentMode = "step_by_step";
 
         const standbyMarkup = chatMessages.innerHTML;
         chatMessages.addEventListener('click', event => {
@@ -987,6 +987,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (isOpen) {
                 if (activeChallengeId) fetchQuota(activeChallengeId);
                 positionMentorOverlay();
+                resizeInput();
                 if (input) input.focus();
                 scrollToBottom();
             } else {
@@ -1012,6 +1013,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.addEventListener('resize', () => {
             if (!chatWindow.classList.contains('hidden')) {
                 positionMentorOverlay();
+                resizeInput();
             }
         });
 
@@ -1034,7 +1036,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 loadConversation(mainKey, cid);
                 playCyberBeep(false);
                 input.value = "";
-                input.style.height = 'auto';
+                resizeInput();
                 input.focus();
             });
         }
@@ -1118,8 +1120,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Auto-expand textarea
         function resizeInput() {
-            input.style.height = 'auto';
-            input.style.height = input.scrollHeight + 'px';
+            input.style.height = '';
+            if (input.scrollHeight > input.clientHeight) {
+                input.style.height = input.scrollHeight + 'px';
+            }
         }
         input.addEventListener('input', resizeInput);
 
@@ -1129,6 +1133,29 @@ document.addEventListener('DOMContentLoaded', async () => {
                 e.preventDefault();
                 form.dispatchEvent(new Event('submit'));
             }
+        });
+
+        const modeIcon = modeBadge.querySelector('.mentor-mode-icon');
+        const modeLabel = modeBadge.querySelector('.mentor-mode-label');
+        const stepModeLabel = modeLabel.textContent;
+
+        function setMentorMode(mode) {
+            currentMode = mode;
+            actionItems.forEach(option => {
+                const active = option.dataset.mode === mode;
+                option.classList.toggle('active', active);
+                option.setAttribute('aria-checked', String(active));
+            });
+            modeBadge.classList.toggle('hidden', mode === 'socratic');
+            modeIcon.classList.toggle('fa-paw', mode === 'step_by_step');
+            modeIcon.classList.toggle('fa-search', mode === 'analyze_code');
+            modeLabel.textContent = mode === 'analyze_code' ? ui.analyze : stepModeLabel;
+        }
+
+        modeBadge.querySelector('.mentor-mode-clear').addEventListener('click', () => {
+            setMentorMode('socratic');
+            if (input.disabled) actionTrigger.focus();
+            else input.focus();
         });
 
         // Action Menu Logic
@@ -1147,31 +1174,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
 
             actionItems.forEach(item => {
-                item.addEventListener('click', (e) => {
-                    const isAlreadyActive = item.classList.contains('active');
-                    actionItems.forEach(i => i.classList.remove('active'));
-                    
-                    if (isAlreadyActive) {
-                        currentMode = "socratic";
-                        modeBadge.classList.add('hidden');
-                    } else {
-                        item.classList.add('active');
-                        currentMode = item.dataset.mode;
-                        
-                        if (currentMode === "step_by_step") {
-                            modeBadge.innerHTML = '<i class="fas fa-paw"></i> ' + ui.step_mode;
-                            modeBadge.classList.remove('hidden');
-                        } else if (currentMode === "analyze_code") {
-                            modeBadge.innerHTML = '<i class="fas fa-search"></i> ' + ui.analyze;
-                            modeBadge.classList.remove('hidden');
-                            
-                            // Optional: automatically populate input for quick action
-                            if (!input.value.trim()) input.value = ui.please_analyze_my_code_and_find;
-                            resizeInput();
-                            input.focus();
-                        }
+                item.addEventListener('click', () => {
+                    setMentorMode(item.dataset.mode === currentMode ? 'socratic' : item.dataset.mode);
+                    if (currentMode === 'analyze_code') {
+                        if (!input.value.trim()) input.value = ui.please_analyze_my_code_and_find;
+                        resizeInput();
+                        input.focus();
                     }
-                    
+
                     actionPopover.classList.add('hidden');
                     actionTrigger.classList.remove('active');
                 });
@@ -1187,7 +1197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!challengeId || challengeId === 'undefined' || challengeId === 'null') {
                 appendMessage(ui.please_select_a_challenge_from_the, false);
                 input.value = '';
-                input.style.height = 'auto';
+                resizeInput();
                 return;
             }
             if (!activeKey) loadConversation(historyPrefix + challengeId, challengeId);
@@ -1201,7 +1211,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // Clear input
             input.value = '';
-            input.style.height = 'auto';
+            resizeInput();
 
             // Clear standby if it is shown
             if (chatMessages.querySelector('.system-standby')) {
