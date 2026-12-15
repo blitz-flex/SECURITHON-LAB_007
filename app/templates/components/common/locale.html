@@ -1,0 +1,38 @@
+<link rel="stylesheet" href="{{ url_static('css/components/language.css') }}?v=3">
+{% if lang == 'ka' %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700;800&display=swap">
+{% endif %}
+<script>
+    window.ui = {{ tr.client | tojson }};
+    {% if lang == 'ka' and active_page in ('arena', 'admin') %}
+    window.labTranslations = {{ tr.labs | tojson }};
+    {% endif %}
+    document.addEventListener('click', event => {
+        const button = event.target.closest('.language-switch button');
+        if (!button || button.lang === document.documentElement.lang) return;
+        const arena = window.arena;
+        const id = arena?.state.currentChallenge;
+        const draft = arena?.editorInstance?.getValue();
+        const edited = id && draft != null && draft !== arena.getOriginalCode(id) && draft !== arena.getSolvedCode(id);
+        const pending = document.querySelector('#settings-action-bar.is-visible, .auth-card input:not([type=checkbox])[placeholder]:not(:placeholder-shown), #ai-chat-input:not(:placeholder-shown)');
+        if ((edited || pending) && !confirm(ui.unsaved)) return;
+        if (id) history.replaceState({ ...history.state, resumeChallenge: id }, '');
+        document.cookie = 'language=' + button.lang + '; Path=/; Max-Age=31536000; SameSite=Lax';
+        location.reload();
+    });
+    document.addEventListener('click', event => {
+        const picker = document.querySelector('.footer-language[open]');
+        if (picker && !picker.contains(event.target)) picker.open = false;
+        if (event.target.closest('.footer-language button[aria-pressed="true"]')) {
+            picker?.querySelector('summary').focus();
+            if (picker) picker.open = false;
+        }
+    });
+    document.addEventListener('keydown', event => {
+        const picker = event.target.closest('.footer-language[open]');
+        if (picker && event.key === 'Escape') {
+            picker.open = false;
+            picker.querySelector('summary').focus();
+        }
+    });
+</script>
