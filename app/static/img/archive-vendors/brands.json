@@ -446,6 +446,11 @@
     "source": "https://github.com/vatesfr.png?size=144",
     "wordmark": false
   },
+  "vite": {
+    "file": "vite.svg",
+    "source": "https://vite.dev/logo.svg",
+    "wordmark": false
+  },
   "webpros": {
     "file": "webpros.webp",
     "source": "https://www.webpros.com/wp-content/uploads/2026/02/webpros-logo.svg",

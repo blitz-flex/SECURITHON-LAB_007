@@ -50,6 +50,18 @@ html:lang(ka) .archive-stats small { font-family: inherit; white-space: normal; 
 .company-brand { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 30px; margin: 0; }
 .company-logo { display: block; width: auto; max-width: min(112px, 100%); height: 28px; padding: 4px; border-radius: 5px; object-fit: contain; background: #f5f7fa; }
 .company-logo[hidden] { display: none; }
+.company-logo[src$="/vite.svg"] { background: #242424; }
+.company-logo-placeholder:not([hidden]) {
+    display: grid;
+    flex: 0 0 28px;
+    height: 28px;
+    place-items: center;
+    border: 1px solid var(--border-glass, #30363d);
+    border-radius: 5px;
+    background: #161b22;
+    color: var(--text-muted, #8b949e);
+    font-size: .75rem;
+}
 .company-brand figcaption { min-width: 0; overflow: hidden; color: var(--text-muted,#8b949e); font: 500 .68rem var(--font-mono,monospace); text-overflow: ellipsis; white-space: nowrap; }
 .incident-card h2 { margin: 12px 0 8px; color: var(--text-primary,#e6edf3); font: 650 1rem/1.45 var(--font-main,'Space Grotesk',sans-serif); letter-spacing: -.015em; }
 .cve-link { align-self: flex-start; padding: 4px 7px; border: 1px solid rgba(88,166,255,.16); border-radius: 5px; background: rgba(88,166,255,.055); color: var(--primary-infra,#58a6ff); font: 500 .74rem var(--font-mono,monospace); text-decoration: none; }

@@ -13,9 +13,10 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Query
 
 from app.api.deps import ReportLanguage
+from app.services.archive_logos import resolve_vendor_logo
 from app.services.lab_translation import localized_labs
 from app.web.i18n import georgian_situation_report
 
@@ -24,9 +25,21 @@ router = APIRouter()
 
 _ARCHIVE_BRANDS_PATH = Path(__file__).resolve().parents[3] / "static/img/archive-vendors/brands.json"
 try:
-    _ARCHIVE_VENDOR_LOGOS = json.loads(_ARCHIVE_BRANDS_PATH.read_text(encoding="utf-8"))
+    brands = json.loads(_ARCHIVE_BRANDS_PATH.read_text(encoding="utf-8"))
+    if not isinstance(brands, dict):
+        raise ValueError("Vendor logo registry must be an object")
+    _ARCHIVE_VENDOR_LOGOS = {
+        vendor: brand for vendor, brand in brands.items()
+        if isinstance(brand, dict)
+        and isinstance(filename := brand.get("file"), str)
+        and Path(filename).name == filename
+        and (_ARCHIVE_BRANDS_PATH.parent / filename).is_file()
+        and isinstance(brand.get("wordmark"), bool)
+    }
+    if len(_ARCHIVE_VENDOR_LOGOS) != len(brands):
+        logger.warning("Skipping vendor logos with missing assets or invalid entries.")
 except (OSError, ValueError):
-    logger.warning("Vendor logos unavailable. Using vendor names.")
+    logger.warning("Vendor logos unavailable. Using archive placeholders.")
     _ARCHIVE_VENDOR_LOGOS = {}
 _CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 _CISA_CACHE_TTL_SECONDS = int(os.getenv("CISA_CACHE_TTL_SECONDS", str(60 * 60)))
@@ -1045,6 +1058,21 @@ async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
             "source": f"https://nvd.nist.gov/vuln/detail/{cve_id}",
         })
     return {"records": records, "fetched_at": _cisa_kev_cache.get("fetched_at_wall"), "count": len(records), "source": "CISA KEV"}
+
+
+@router.get("/archive-logo")
+async def get_archive_logo(vendor: str = Query(min_length=1, max_length=120)) -> dict:
+    """Look up brands from the current catalog only."""
+    items = _cisa_kev_cache.get("archive") or _cisa_kev_cache["items"]
+    key = vendor.strip().casefold()
+    for item in items:
+        name = (item.get("vendorProject") or "").strip()
+        if name and name.casefold() == key and not item.get("_is_fallback"):
+            brand = _ARCHIVE_VENDOR_LOGOS.get(key)
+            if brand:
+                return {"src": f"/static/img/archive-vendors/{brand['file']}", "wordmark": brand["wordmark"]}
+            return {"src": await resolve_vendor_logo(name), "wordmark": False}
+    return {"src": None, "wordmark": False}
 
 
 @router.get("/level/{level_id}", response_model=dict)

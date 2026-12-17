@@ -382,3 +382,62 @@ def test_live_identity_survives_reordering(client, normal_user, live_sql):
     assert me["labs_total"] == stats["labs_total"] == 26
     assert stats["skills"]["exploitation"] > 0
     assert stats["skills"]["analysis"] == stats["skills"]["defense"] == stats["skills"]["cloud_security"] == 0
+
+
+@pytest.mark.asyncio
+async def test_archive_logo_endpoint_only_resolves_catalog_vendors(monkeypatch):
+    monkeypatch.setattr(infrasec, "_cisa_kev_cache", {
+        "items": [], "archive": [{"vendorProject": "Example Vendor", "cveID": "CVE-2026-0001"}],
+    })
+    called = []
+
+    async def resolve(vendor):
+        called.append(vendor)
+        return "https://upload.wikimedia.org/example.png"
+
+    monkeypatch.setattr(infrasec, "resolve_vendor_logo", resolve)
+    assert (await infrasec.get_archive_logo("Other Vendor"))["src"] is None
+    assert not called
+    assert (await infrasec.get_archive_logo("example vendor"))["src"].endswith("example.png")
+    assert called == ["Example Vendor"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case, expected", [
+    ("exact", "https://thumb.wikimedia.org/wikipedia/commons/thumb/example.png"),
+    ("upload", "https://upload.wikimedia.org/wikipedia/commons/example.png"),
+    ("ambiguous", None),
+    ("unlicensed", None),
+    ("external", None),
+])
+async def test_archive_logo_lookup_validates_identity_and_image(case, expected):
+    import httpx
+    from app.services.archive_logos import _find_logo
+
+    def handle(request):
+        action = request.url.params["action"]
+        if action == "wbsearchentities":
+            items = [{"id": "Q1", "label": "Example Vendor"}, {"id": "Q2", "label": "Different Vendor"}]
+            if case == "ambiguous":
+                items[1]["label"] = "Example Vendor"
+            body = {"search": items}
+        elif action == "wbgetentities":
+            def claim(value):
+                return {"mainsnak": {"datavalue": {"value": value}}}
+            body = {"entities": {"Q1": {"claims": {
+                "P856": [claim("https://example.test")],
+                "P154": [claim("Example logo.svg")],
+            }}}}
+        else:
+            assert request.url.host == "commons.wikimedia.org"
+            assert request.url.params["titles"] == "File:Example logo.svg"
+            host = {"external": "example.test", "upload": "upload.wikimedia.org"}.get(case, "thumb.wikimedia.org")
+            path = "example.png" if case == "upload" else "thumb/example.png"
+            body = {"query": {"pages": [{"imageinfo": [{
+                "thumburl": f"https://{host}/wikipedia/commons/{path}?utm_source=example",
+                "extmetadata": {"LicenseShortName": {"value": "CC BY-SA 4.0" if case == "unlicensed" else "Public domain"}},
+            }]}]}}
+        return httpx.Response(200, json=body)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        assert await _find_logo(client, "Example Vendor") == expected
