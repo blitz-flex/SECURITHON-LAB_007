@@ -1,7 +1,14 @@
-<!-- ═══════════════ COL 2: OPERATIONS ═══════════════ -->
-<section class="col-ops">
+{% macro track_progress(track) %}
+<div class="module-progress" data-track-progress="{{ track }}" hidden>
+    <div class="module-progress-header">
+        <span>{{ tr['labs_solved'] }}</span>
+        <strong data-progress-value></strong>
+    </div>
+    <span class="dashboard-meter" aria-hidden="true"><span></span></span>
+</div>
+{% endmacro %}
 
-    {% include "components/dashboard/performance.html" %}
+<section class="col-ops">
 
     <div class="modules-grid">
 
@@ -34,6 +41,7 @@
             </ul>
             <p class="module-footnote t-mono">{{ tr['cisa_kev_live_feed_multi_language_defense'] }}</p>
  
+            {{ track_progress('infra') }}
             <div class="module-action-row">
                 <button class="tag-btn" style="--theme-color: #58a6ff; --theme-rgb: 88,166,255;">TERRAFORM</button>
                 <button class="btn-cta" style="--theme-color: #58a6ff; --theme-rgb: 88,166,255; background: #58a6ff;">{{ tr['provision'] }}</button>
@@ -69,6 +77,7 @@
             </ul>
             <p class="module-footnote t-mono">{{ tr['curated_labs_deterministic_validators_static_catalog'] }}</p>
 
+            {{ track_progress('appsec') }}
             <div class="module-action-row">
                 <button class="tag-btn" style="--theme-color: #3fb950; --theme-rgb: 63,185,80;">OWASP-TOP10</button>
                 <button class="btn-cta" style="--theme-color: #3fb950; --theme-rgb: 63,185,80; background: #3fb950;">{{ tr['deploy'] }}</button>
