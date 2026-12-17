@@ -1,39 +1,5 @@
-<!-- ═══════════════ COL 1: IDENTITY ═══════════════ -->
+<!-- ═══════════════ COL 1: TACTICAL STATUS ═══════════════ -->
 <aside class="col-identity">
-
-    <!-- Profile Card -->
-    <div class="glass-panel profile-card">
-        <div class="avatar-ring">
-            <div class="avatar-inner" id="user-initials">ST</div>
-        </div>
-        <h2 class="t-header profile-name" id="user-fullname">{{ tr['operator'] }}</h2>
-        <div class="rank-badge" id="user-rank">{{ tr['rank_recruit'] }}</div>
-    </div>
-    <script>
-        (function() {
-            var name = localStorage.getItem('full_name') || localStorage.getItem('username') || 'Operator';
-            var initials = name.trim().substring(0, 2).toUpperCase();
-            var xp = parseInt(localStorage.getItem('user_xp') || '0', 10);
-            var level = Math.floor(xp / 1000) + 1;
-            var rankMap = {
-                1: 'RECRUIT', 2: 'ROOKIE', 3: 'SCOUT', 4: 'ANALYST', 5: 'SPECIALIST',
-                6: 'EXPERT', 7: 'SENIOR', 8: 'PRINCIPAL', 9: 'ELITE', 10: 'MASTER'
-            };
-            var rank = rankMap[Math.min(level, 10)] || 'RECRUIT';
-
-            document.getElementById('user-fullname').innerText = name;
-            document.getElementById('user-initials').innerText = initials;
-            document.getElementById('user-rank').innerText = 'RANK: ' + rank;
-
-            var progress = Math.round((xp % 1000) / 10);
-            var deg = Math.round(progress * 3.6);
-            var ring = document.querySelector('.avatar-ring');
-            if (ring) {
-                ring.style.background = 'conic-gradient(var(--primary-app) 0deg ' + deg + 'deg, rgba(255, 255, 255, 0.08) ' + deg + 'deg 360deg)';
-                ring.title = 'Level Progress: ' + progress + '% (' + (xp % 1000) + ' / 1000 XP to next level)';
-            }
-        })();
-    </script>
 
     <!-- Tactical Status -->
     <div class="glass-panel status-panel">

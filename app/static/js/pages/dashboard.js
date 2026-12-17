@@ -127,38 +127,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (barEl) barEl.style.width = `${pct}%`;
     }
 
-    // 1. User Profile Sync
-    function syncUser() {
-        if (!window.currentUser) return;
-        const u = window.currentUser;
-        const points = u.points || 0;
-        const level = Math.floor(points / 1000) + 1;
-        const name = u.full_name || u.username || '';
-        const initials = name.trim().substring(0, 2).toUpperCase();
-        const rankMap = {
-            1: ui.recruit, 2: ui.rookie, 3: ui.scout, 4: ui.analyst, 5: ui.specialist,
-            6: ui.expert, 7: ui.senior, 8: ui.principal, 9: ui.elite, 10: ui.master
-        };
-        const rank = rankMap[Math.min(level, 10)] || ui.recruit;
-
-        const initialsEl = $('#user-initials');
-        const fullNameEl = $('#user-fullname');
-        const rankEl = $('#user-rank');
-
-        if (initialsEl) initialsEl.innerText = initials;
-        if (fullNameEl) fullNameEl.innerText = name;
-        if (rankEl) rankEl.innerText = `${ui.rank_label} ${rank.toUpperCase()}`;
-
-        // Dynamic Level Progress Ring around avatar
-        const progress = Math.round((points % 1000) / 10);
-        const deg = Math.round(progress * 3.6);
-        const avatarRing = $('.avatar-ring');
-        if (avatarRing) {
-            avatarRing.style.background = `conic-gradient(var(--primary-app) 0deg ${deg}deg, rgba(255, 255, 255, 0.08) ${deg}deg 360deg)`;
-            avatarRing.title = `Level Progress: ${progress}% (${points % 1000} / 1000 XP to next level)`;
-        }
-    }
-
     function renderTacticalStatus(stats) {
         if (!stats) return;
 
@@ -238,8 +206,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    document.addEventListener('userLoaded', syncUser);
-    syncUser();
     loadTacticalStatus();
 
     // Auto-refresh Tactical HUD every 30 seconds so the dashboard reflects
@@ -252,104 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (document.visibilityState === 'visible') loadTacticalStatus();
     });
 
-    // 3. Live Log Feed via WebSocket
-    const feed = $('#log-feed');
-    let threatCount = 0;
-    let dashboardLogs = [];
-
-    if (feed) {
-        let ws;
-        let wsKeepAliveInterval;
-
-        function connectWebSocket() {
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(`${protocol}//${window.location.host}/ws/logs`);
-            
-            ws.onopen = () => {
-                console.log("WebSocket connected to /ws/logs");
-                // Send keep-alive ping every 25 seconds to prevent timeout
-                wsKeepAliveInterval = setInterval(() => {
-                    if (ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({ type: 'ping' }));
-                    }
-                }, 25000);
-            };
-
-            ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                dashboardLogs.push(data);
-                if (dashboardLogs.length > 100) {
-                    dashboardLogs.shift();
-                }
-                
-                // Track overall threat counts in background
-                const cat = data.category;
-                const msg = data.message;
-                let typeClass = 'trace';
-                if (cat === 'SEC' || cat === 'AUTH' || cat === 'DB') typeClass = 'conn';
-                if (cat === 'THREAT' || msg.includes('BLOCK') || msg.includes('FAIL')) typeClass = 'threat';
-                
-                if (typeClass === 'threat') {
-                    threatCount++;
-                    const tc = $('#threat-count');
-                    if (tc) tc.innerText = threatCount;
-                }
-                
-                renderDashboardLogs();
-            };
-
-            ws.onerror = (error) => {
-                console.error("WebSocket error:", error);
-            };
-
-            ws.onclose = () => {
-                console.warn("WebSocket closed. Cleaning up and reconnecting in 5s...");
-                if (wsKeepAliveInterval) {
-                    clearInterval(wsKeepAliveInterval);
-                }
-                setTimeout(connectWebSocket, 5000);
-            };
-            
-            // Listen for filter changes
-            const filterSelect = document.getElementById('log-feed-filter');
-            if (filterSelect) {
-                filterSelect.onchange = () => {
-                    renderDashboardLogs();
-                };
-            }
-        }
-        
-        function renderDashboardLogs() {
-            const filterVal = document.getElementById('log-feed-filter')?.value || 'ALL';
-            feed.innerHTML = '';
-            
-            const filtered = filterVal === 'ALL'
-                ? dashboardLogs
-                : dashboardLogs.filter(l => l.category === filterVal);
-                
-            // Prepend logs (newest at the top)
-            const displayed = filtered.slice(-10).reverse();
-            
-            displayed.forEach(log => {
-                const time = log.time || new Date().toISOString().substring(11, 19);
-                const msg = log.message;
-                const cat = log.category;
-                
-                let typeClass = 'trace';
-                if (cat === 'SEC' || cat === 'AUTH' || cat === 'DB') typeClass = 'conn';
-                if (cat === 'THREAT' || msg.includes('BLOCK') || msg.includes('FAIL')) typeClass = 'threat';
-
-                const div = document.createElement('div');
-                div.className = `log-item ${typeClass}`;
-                div.innerHTML = `<span class="log-time">${time}</span><span>[${cat}] ${msg}</span>`;
-                feed.appendChild(div);
-            });
-        }
-        
-        connectWebSocket();
-    }
-
-    // 4. Performance Monitoring via API
+    // Performance Monitoring via API
     let lastNetworkTotal = 0;
     let lastTime = Date.now();
 
