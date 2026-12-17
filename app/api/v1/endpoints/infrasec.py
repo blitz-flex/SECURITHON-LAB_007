@@ -3,44 +3,23 @@ InfraSec Endpoint
 Serves the InfraSec curriculum combined with live CISA KEV threat intelligence.
 """
 import asyncio
-import json
 import logging
 import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Query
+from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import ReportLanguage
-from app.services.archive_logos import resolve_vendor_logo
 from app.services.lab_translation import localized_labs
 from app.web.i18n import georgian_situation_report
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-_ARCHIVE_BRANDS_PATH = Path(__file__).resolve().parents[3] / "static/img/archive-vendors/brands.json"
-try:
-    brands = json.loads(_ARCHIVE_BRANDS_PATH.read_text(encoding="utf-8"))
-    if not isinstance(brands, dict):
-        raise ValueError("Vendor logo registry must be an object")
-    _ARCHIVE_VENDOR_LOGOS = {
-        vendor: brand for vendor, brand in brands.items()
-        if isinstance(brand, dict)
-        and isinstance(filename := brand.get("file"), str)
-        and Path(filename).name == filename
-        and (_ARCHIVE_BRANDS_PATH.parent / filename).is_file()
-        and isinstance(brand.get("wordmark"), bool)
-    }
-    if len(_ARCHIVE_VENDOR_LOGOS) != len(brands):
-        logger.warning("Skipping vendor logos with missing assets or invalid entries.")
-except (OSError, ValueError):
-    logger.warning("Vendor logos unavailable. Using archive placeholders.")
-    _ARCHIVE_VENDOR_LOGOS = {}
 _CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 _CISA_CACHE_TTL_SECONDS = int(os.getenv("CISA_CACHE_TTL_SECONDS", str(60 * 60)))
 _CISA_KEV_REFRESH_MODE = os.getenv("CISA_KEV_REFRESH_MODE", "weekly").strip().lower()
@@ -1038,17 +1017,11 @@ async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
         cve_id = str(item.get("cveID", ""))
         if item.get("_is_fallback") or not _extract_cve_year(cve_id):
             continue
-        vendor = item.get("vendorProject") or "—"
-        brand = _ARCHIVE_VENDOR_LOGOS.get(vendor.strip().casefold())
         records.append({
             "cve": cve_id,
             "title": item.get("vulnerabilityName") or cve_id,
             "description": item.get("shortDescription") or "No description provided by CISA.",
-            "vendor": vendor,
-            "logo": {
-                "src": f"/static/img/archive-vendors/{brand['file']}",
-                "wordmark": brand["wordmark"],
-            } if brand else None,
+            "vendor": item.get("vendorProject") or "—",
             "product": item.get("product") or "—",
             "date_added": item.get("dateAdded"),
             "due_date": item.get("dueDate"),
@@ -1058,21 +1031,6 @@ async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
             "source": f"https://nvd.nist.gov/vuln/detail/{cve_id}",
         })
     return {"records": records, "fetched_at": _cisa_kev_cache.get("fetched_at_wall"), "count": len(records), "source": "CISA KEV"}
-
-
-@router.get("/archive-logo")
-async def get_archive_logo(vendor: str = Query(min_length=1, max_length=120)) -> dict:
-    """Look up brands from the current catalog only."""
-    items = _cisa_kev_cache.get("archive") or _cisa_kev_cache["items"]
-    key = vendor.strip().casefold()
-    for item in items:
-        name = (item.get("vendorProject") or "").strip()
-        if name and name.casefold() == key and not item.get("_is_fallback"):
-            brand = _ARCHIVE_VENDOR_LOGOS.get(key)
-            if brand:
-                return {"src": f"/static/img/archive-vendors/{brand['file']}", "wordmark": brand["wordmark"]}
-            return {"src": await resolve_vendor_logo(name), "wordmark": False}
-    return {"src": None, "wordmark": False}
 
 
 @router.get("/level/{level_id}", response_model=dict)

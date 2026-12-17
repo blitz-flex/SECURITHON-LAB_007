@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 {% block title %}{{ tr['securithon_lab_incident_archive'] }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=23">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=25">{% endblock %}
 {% block content %}
 <main id="elite-archive">
   <div class="archive-container">
@@ -54,7 +54,6 @@
   const pagination = document.getElementById('archivePagination');
   const modal = document.getElementById('incidentModal');
   const pageSize = 15;
-  const logoLookups = new Map();
   let records = [];
   const saved = history.state?.archive;
   let currentPage = saved?.page || 1;
@@ -75,42 +74,6 @@
     return dates.format(date);
   };
 
-  grid.addEventListener('error', event => {
-    const image = event.target;
-    if (!image.matches('.company-logo')) return;
-    image.hidden = true;
-    const brand = image.closest('.company-brand');
-    brand.querySelector('.company-logo-placeholder').hidden = false;
-    brand.querySelector('figcaption').hidden = false;
-  }, true);
-
-  function loadVendorLogo(brand) {
-    const vendor = brand.dataset.vendor;
-    if (!vendor || vendor === '—' || vendor.length > 120) return;
-    const key = vendor.trim().toLowerCase();
-    if (!logoLookups.has(key)) {
-      const query = new URLSearchParams({vendor});
-      logoLookups.set(key, fetch(`/api/v1/infrasec/archive-logo?${query}`)
-        .then(response => response.ok ? response.json() : null)
-        .catch(() => null));
-    }
-    logoLookups.get(key).then(logo => {
-      if (!logo?.src || !brand.isConnected) return;
-      const image = document.createElement('img');
-      image.className = 'company-logo';
-      image.alt = logo.wordmark ? vendor : '';
-      image.referrerPolicy = 'no-referrer';
-      image.hidden = true;
-      image.addEventListener('load', () => {
-        image.hidden = false;
-        brand.querySelector('.company-logo-placeholder').hidden = true;
-        brand.querySelector('figcaption').hidden = logo.wordmark;
-      }, {once: true});
-      image.src = logo.src;
-      brand.prepend(image);
-    });
-  }
-
   function render() {
     const query = search.value.trim().toLowerCase();
     clearSearch.hidden = !query;
@@ -126,19 +89,14 @@
     grid.innerHTML = pageRecords.map((record, index) => `
       <article class="incident-card">
         <div class="card-top">
-          <figure class="company-brand"${record.logo ? '' : ` data-vendor="${escapeHtml(record.vendor)}"`}>
-            ${record.logo ? `<img class="company-logo" src="${escapeHtml(record.logo.src)}" alt="${record.logo.wordmark ? escapeHtml(record.vendor) : ''}">` : ''}
-            <span class="company-logo-placeholder" aria-hidden="true" ${record.logo ? 'hidden' : ''}>▦</span>
-            <figcaption ${record.logo?.wordmark ? 'hidden' : ''}>${escapeHtml(record.vendor)}</figcaption>
-          </figure>
+          <span class="company-name">${escapeHtml(record.vendor)}</span>
           <span class="date-added">${ui.added} ${escapeHtml(formatDate(record.date_added))}</span>
         </div>
         <h2>${escapeHtml(record.title)}</h2>
-        <a class="cve-link" href="${escapeHtml(record.source)}" target="_blank" rel="noopener">${escapeHtml(record.cve)} <i class="fas fa-arrow-up-right-from-square"></i></a>
-        <div class="card-bottom"><span class="record-source">${ui.cisa_catalog_record}</span><button type="button" class="details-btn" data-record="${index}">${ui.view_details} <i class="fas fa-arrow-right"></i></button></div>
+        <a class="cve-link" href="${escapeHtml(record.source)}" target="_blank" rel="noopener">${escapeHtml(record.cve)}</a>
+        <div class="card-bottom"><span class="record-source">${ui.cisa_catalog_record}</span><button type="button" class="details-btn" data-record="${index}">${ui.view_details}</button></div>
       </article>`).join('');
 
-    grid.querySelectorAll('.company-brand[data-vendor]').forEach(loadVendorLogo);
     grid.querySelectorAll('.details-btn').forEach(button => {
       button.addEventListener('click', () => openDetails(pageRecords[Number(button.dataset.record)]));
     });

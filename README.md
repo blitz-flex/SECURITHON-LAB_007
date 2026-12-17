@@ -16,14 +16,14 @@ graph TD
     AppCore <--> |SQLAlchemy ORM | DB[(SQLite / Session Cache)]
     AppCore <--> |Docker daemon API | Daemon[Docker Container Orchestrator]
     Daemon <--> TargetApp[Isolated Sandbox Targets]
-    AppCore <--> |Dual-Factor Authentication | CryptEngine[Crypto & MFA TOTP Engine]
+    AppCore <--> |Dual-Factor Authentication | CryptEngine[Email OTP Verification]
     AppCore <--> |Structured Context Injection| GeminiAPI[Gemini LLM Security Mentor API]
 ```
 
 ### Architectural Subsystems
 - **Asynchronous Execution Layer (FastAPI & Uvicorn)**: Handles high-concurrency client sessions, real-time logging, and WebSocket terminal streams without blocking main event loops.
 - **Dynamic Virtualization Sandbox Orchestrator**: Directly interfaces with the Docker daemon API to provision, monitor, and tear down isolated target containers dynamically based on active scenarios.
-- **Cryptographic & Session Hardening Engine**: Manages secure session cookies, JWT token validation (HS256), CSRF token lifecycle, and RFC 6238-compliant TOTP multi-factor authentication (MFA).
+- **Account security** uses versioned sessions and single-use email verification codes.
 - **Context-Aware AI Mentorship Integrator**: Formulates and structures telemetry metadata from active challenge containers to provide real-time, sandbox-specific AI guidance via the Gemini API.
 
 ---
@@ -48,13 +48,26 @@ SECURITHON-LAB_007/
 
 ## Quick Start
 
-The project uses Python 3.14. To run it locally:
+Use Python 3.14. Configure a private, stable random `SECRET_KEY` in your environment or local `.env` before starting.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+# Save the generated value as SECRET_KEY before starting the app.
 python run.py
 ```
 
 Open http://127.0.0.1:8000. To run with Docker, use `docker compose up --build`.
+
+## Runtime configuration
+
+- Compose stores SQLite in the `app-data` volume. Set `DATABASE_URL` to use an existing database. Back up the database before the first startup, which adds missing columns. Set `DEV_MODE=true` only for local HTTP development.
+- Create a new administrator interactively with `python -m scripts.create_admin`. The command leaves existing accounts untouched. A username alone never grants privileges.
+- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD` for email verification and recovery. Configure `GEMINI_API_KEY` for the mentor. Logging out invalidates all sessions for that account.
+- The background translator uses the same `GEMINI_API_KEY` and provider quota, independently of learner mentor limits. It checks the local AppSec and InfraSec catalogs and the current KEV exercises at startup and once per minute after each pass. Only published exercise text and public KEV summaries are sent for translation. It never includes the editor buffer, starter files, or learner accounts.
+- Reviewed Georgian entries in `app/locales/labs.ka.json` and matching revisions in `app/locales/kev.ka.json` take precedence. New translations are cached by source text in the application's `lab_translations_ka` table. Keep the database persistent across deployments. The original text stays available if translation is pending, the provider fails, or the key is missing.
+- Static patch checks work independently of Docker. The optional terminal requires an isolated lab daemon with the lab images already provisioned. Compose uses `LAB_DOCKER_HOST` and does not mount the host socket. Use one application worker for the in-memory session registry and catalog updates.
+- Local curriculum edits update JSON files. Persist those files separately if edits must survive container replacement. Live missions are read-only. XP history is preserved. Progress uses active IDs only, since a historical numeric live ID cannot reliably identify a CVE.
+- Run `python -m pytest tests test_curriculum.py`. Tests use temporary SQLite databases.
