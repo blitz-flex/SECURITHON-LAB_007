@@ -1,0 +1,23 @@
+<section class="glass-panel perf-panel" aria-labelledby="performance-title">
+    <h3 id="performance-title" class="t-section-title">
+        <i class="fas fa-bolt" aria-hidden="true"></i> {{ tr['system_performance'] }}
+    </h3>
+    <dl class="perf-metrics">
+        <div class="perf-metric" style="--metric-color: var(--primary-app)">
+            <dt>{{ tr['cpu_core_load'] }}</dt>
+            <dd><span id="cpu-val">—</span><span class="perf-bar-container" aria-hidden="true"><span class="perf-bar" id="cpu-bar"></span></span></dd>
+        </div>
+        <div class="perf-metric" style="--metric-color: var(--primary-infra)">
+            <dt>{{ tr['memory_usage'] }}</dt>
+            <dd><span id="mem-val">—</span><span class="perf-bar-container" aria-hidden="true"><span class="perf-bar" id="mem-bar"></span></span></dd>
+        </div>
+        <div class="perf-metric" style="--metric-color: var(--primary-app)">
+            <dt>{{ tr['network_throughput'] }}</dt>
+            <dd id="net-traffic">—</dd>
+        </div>
+        <div class="perf-metric" style="--metric-color: var(--warning)">
+            <dt>{{ tr['disk_storage'] }}</dt>
+            <dd><span id="disk-val">—</span><span class="perf-bar-container" aria-hidden="true"><span class="perf-bar" id="disk-bar"></span></span></dd>
+        </div>
+    </dl>
+</section>
