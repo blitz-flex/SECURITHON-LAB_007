@@ -28,8 +28,9 @@ html:lang(ka) .archive-stats small { font-family: inherit; white-space: normal; 
 
 .archive-tools { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border-glass,rgba(255,255,255,.08)); border-radius: 10px; background: linear-gradient(110deg,rgba(22,27,34,.75),rgba(13,17,23,.58)); box-shadow: var(--inner-shadow); }
 .archive-search { display: grid; flex: 1; gap: 7px; min-width: 0; color: inherit; }
-.archive-search > span, .year-filter > span { color: var(--text-muted,#8b949e); font: 600 .66rem var(--font-mono,monospace); letter-spacing: .45px; text-transform: uppercase; }
-.search-control { display: flex; align-items: center; gap: 11px; height: 44px; padding: 0 12px; border: 1px solid rgba(255,255,255,.09); border-radius: 7px; background: rgba(3,5,8,.34); color: var(--text-muted,#8b949e); transition: border-color .18s,box-shadow .18s; }
+.archive-search > span, .year-filter > span:first-child { color: var(--text-muted,#8b949e); font: 600 .66rem var(--font-mono,monospace); letter-spacing: .45px; text-transform: uppercase; }
+.search-control, .year-filter select { box-sizing: border-box; height: 44px; border: 1px solid rgba(255,255,255,.09); border-radius: 7px; background: rgba(3,5,8,.34); transition: border-color .18s,box-shadow .18s; }
+.search-control { display: flex; align-items: center; gap: 11px; padding: 0 12px; color: var(--text-muted,#8b949e); }
 .search-control:focus-within, .year-filter select:focus { border-color: rgba(63,185,80,.55); box-shadow: 0 0 0 3px rgba(63,185,80,.08); outline: 0; }
 .search-control > i { color: var(--primary-app,#3fb950); font-size: .82rem; }
 .search-control input { width: 100%; height: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary,#e6edf3); font: 400 .84rem var(--font-main,'Space Grotesk',sans-serif); }
@@ -39,7 +40,30 @@ html:lang(ka) .archive-stats small { font-family: inherit; white-space: normal; 
 .search-control button:hover { background: rgba(255,255,255,.12); color: #fff; }
 .search-control button[hidden] { display: none; }
 .year-filter { display: grid; flex: 0 0 170px; gap: 7px; }
-.year-filter select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid rgba(255,255,255,.09); border-radius: 7px; background: rgba(3,5,8,.34); color: var(--text-primary,#e6edf3); font: 400 .82rem var(--font-main,'Space Grotesk',sans-serif); }
+.year-control { position: relative; display: block; color: var(--text-muted,#8b949e); }
+.year-control::after {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 14px;
+    width: 6px;
+    height: 6px;
+    border-inline-end: 1px solid currentColor;
+    border-block-end: 1px solid currentColor;
+    transform: translateY(-75%) rotate(45deg);
+    pointer-events: none;
+    content: "";
+}
+.year-filter select {
+    width: 100%;
+    padding-inline: 12px 34px;
+    appearance: none;
+    color-scheme: dark;
+    color: var(--text-primary,#e6edf3);
+    font: 500 .84rem var(--font-main,'Space Grotesk',sans-serif);
+    cursor: pointer;
+}
+.year-filter select:not(:focus):is(:hover, :has(option:checked:not([value=""]))) { border-color: rgba(63,185,80,.33); }
+.year-control:focus-within, .year-control:has(option:checked:not([value=""])) { color: var(--primary-app,#3fb950); }
 .year-filter option { background: #0d1117; }
 
 .archive-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }

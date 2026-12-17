@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 {% block title %}{{ tr['securithon_lab_incident_archive'] }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=25">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=26">{% endblock %}
 {% block content %}
 <main id="elite-archive">
   <div class="archive-container">
@@ -21,7 +21,12 @@
         <span>{{ tr['search_archive'] }}</span>
         <div class="search-control"><i class="fas fa-search" aria-hidden="true"></i><input id="archiveSearch" type="search" placeholder="{{ tr['cve_company_or_product'] }}" autocomplete="off"><button id="clearSearch" type="button" aria-label="{{ tr['clear_search'] }}" hidden><i class="fas fa-xmark"></i></button></div>
       </label>
-      <label class="year-filter"><span>{{ tr['added_in'] }}</span><select id="yearFilter" aria-label="{{ tr['filter_by_year'] }}"><option value="">{{ tr['any_year'] }}</option></select></label>
+      <label class="year-filter" for="yearFilter">
+        <span>{{ tr['added_in'] }}</span>
+        <span class="year-control">
+          <select id="yearFilter"><option value="">{{ tr['any_year'] }}</option></select>
+        </span>
+      </label>
     </section>
 
     <div id="archiveMessage" class="archive-message" role="status">{{ tr['loading_cisa_catalog'] }}</div>
