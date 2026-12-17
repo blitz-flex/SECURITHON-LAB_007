@@ -8,10 +8,10 @@ import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Query
 
 from app.api.deps import ReportLanguage
 from app.services.lab_translation import localized_labs
@@ -1008,7 +1008,10 @@ async def get_live_feed_status(language: ReportLanguage = "en") -> dict[str, Any
 
 
 @router.get("/archive-feed")
-async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
+async def get_archive_feed(
+    background_tasks: BackgroundTasks,
+    limit: Annotated[int | None, Query(ge=1)] = None,
+) -> dict[str, Any]:
     """Serve verified CISA KEV records for the Incident Archive UI."""
     items = await get_cached_cisa_kev(background_tasks)
     items = _cisa_kev_cache.get("archive") or items
@@ -1030,6 +1033,8 @@ async def get_archive_feed(background_tasks: BackgroundTasks) -> dict[str, Any]:
             # be rejected by its edge layer for some visitors.
             "source": f"https://nvd.nist.gov/vuln/detail/{cve_id}",
         })
+        if len(records) == limit:
+            break
     return {"records": records, "fetched_at": _cisa_kev_cache.get("fetched_at_wall"), "count": len(records), "source": "CISA KEV"}
 
 
