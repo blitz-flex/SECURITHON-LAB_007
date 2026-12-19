@@ -14,16 +14,20 @@
     <div class="dashboard-sidebar">
         {% include "components/dashboard/identity.html" %}
         <section class="glass-panel dashboard-preview" id="recent-incidents" aria-labelledby="recent-incidents-title">
-            <h3 class="t-section-title" id="recent-incidents-title">{{ tr['recent_archive_entries'] }}</h3>
+            <header class="sidebar-panel-header">
+                <h3 class="t-section-title" id="recent-incidents-title"><i class="fas fa-database" aria-hidden="true"></i> {{ tr['recent_archive_entries'] }}</h3>
+                <a class="dashboard-preview-link" href="/archive" aria-label="{{ tr['incident_archive'] }}"><span aria-hidden="true">→</span></a>
+            </header>
             <p class="dashboard-preview-status" role="status" data-empty="{{ tr['recent_archive_empty'] }}">{{ tr['loading_cisa_catalog'] }}</p>
             <ul class="dashboard-preview-list recent-incidents-list" hidden></ul>
-            <a class="dashboard-preview-link" href="/archive">{{ tr['incident_archive'] }} <span aria-hidden="true">→</span></a>
         </section>
         <section class="glass-panel dashboard-preview" id="leaderboard-preview" aria-labelledby="leaderboard-preview-title">
-            <h3 class="t-section-title" id="leaderboard-preview-title">{{ tr['leaderboard'] }}</h3>
+            <header class="sidebar-panel-header">
+                <h3 class="t-section-title" id="leaderboard-preview-title"><i class="fas fa-trophy" aria-hidden="true"></i> {{ tr['leaderboard'] }}</h3>
+                <a class="dashboard-preview-link" href="/leaderboard" aria-label="{{ tr['leaderboard'] }}"><span aria-hidden="true">→</span></a>
+            </header>
             <p class="dashboard-preview-status" role="status" data-empty="{{ tr['dashboard_leaderboard_empty'] }}">{{ tr['loading_ranking'] }}</p>
             <ol class="dashboard-preview-list leaderboard-preview-list" hidden></ol>
-            <a class="dashboard-preview-link" href="/leaderboard">{{ tr['leaderboard'] }} <span aria-hidden="true">→</span></a>
         </section>
     </div>
 </div>

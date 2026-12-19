@@ -115,16 +115,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const node = document.getElementById('security-node');
         const score = document.getElementById('security-node-pct');
-        const solved = document.getElementById('security-node-sublabel');
         setPercentMetric(node, score, stats.security_node);
-        solved.textContent = `${stats.labs_solved} / ${stats.labs_total}`;
         const percent = new Intl.NumberFormat(document.documentElement.lang, {
             style: 'percent', maximumFractionDigits: 1,
         });
         document.querySelectorAll('[data-track-progress]').forEach(panel => {
             const progress = stats.track_progress?.[panel.dataset.trackProgress];
-            panel.hidden = !progress?.total;
-            if (!panel.hidden) {
+            const started = Boolean(progress?.started);
+            const summary = panel.querySelector('.module-progress-summary');
+            summary.hidden = !started || !progress?.total;
+            if (!summary.hidden) {
                 const ratio = progress.solved / progress.total;
                 panel.querySelector('[data-progress-value]').textContent = percent.format(ratio);
                 panel.style.setProperty('--metric-progress', `${ratio * 100}%`);
@@ -200,6 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadDashboardPreview('recent-incidents', '/api/v1/infrasec/archive-feed?limit=3', 'records', record => {
         const row = document.createElement('li');
         const vendor = document.createElement('strong');
+        const summary = document.createElement('p');
         const cve = document.createElement('span');
         const time = document.createElement('time');
         const date = new Date(record.date_added + 'T00:00:00Z');
@@ -209,7 +210,13 @@ document.addEventListener('DOMContentLoaded', () => {
             time.dateTime = record.date_added;
             time.textContent = dates.format(date);
         }
-        row.append(vendor, cve, time);
+        row.append(vendor);
+        if (record.title && record.title !== record.cve) {
+            summary.lang = 'en';
+            summary.textContent = record.title;
+            row.append(summary);
+        }
+        row.append(cve, time);
         return row;
     });
 

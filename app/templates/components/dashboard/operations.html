@@ -1,10 +1,10 @@
 {% macro track_progress(track) %}
-<div class="module-progress" data-track-progress="{{ track }}" hidden>
-    <div class="module-progress-header">
-        <span>{{ tr['labs_solved'] }}</span>
+<div class="module-progress" data-track-progress="{{ track }}">
+    <div class="module-progress-summary" hidden>
         <strong data-progress-value></strong>
+        <span class="dashboard-meter" aria-hidden="true"><span></span></span>
     </div>
-    <span class="dashboard-meter" aria-hidden="true"><span></span></span>
+    <button type="button" class="btn-cta">{{ tr['open_labs'] }}</button>
 </div>
 {% endmacro %}
 
@@ -42,10 +42,6 @@
             <p class="module-footnote t-mono">{{ tr['cisa_kev_live_feed_multi_language_defense'] }}</p>
  
             {{ track_progress('infra') }}
-            <div class="module-action-row">
-                <button class="tag-btn" style="--theme-color: #58a6ff; --theme-rgb: 88,166,255;">TERRAFORM</button>
-                <button class="btn-cta" style="--theme-color: #58a6ff; --theme-rgb: 88,166,255; background: #58a6ff;">{{ tr['provision'] }}</button>
-            </div>
         </article>
  
         <!-- Module: AppSec Fortress -->
@@ -78,10 +74,6 @@
             <p class="module-footnote t-mono">{{ tr['curated_labs_deterministic_validators_static_catalog'] }}</p>
 
             {{ track_progress('appsec') }}
-            <div class="module-action-row">
-                <button class="tag-btn" style="--theme-color: #3fb950; --theme-rgb: 63,185,80;">OWASP-TOP10</button>
-                <button class="btn-cta" style="--theme-color: #3fb950; --theme-rgb: 63,185,80; background: #3fb950;">{{ tr['deploy'] }}</button>
-            </div>
         </article>
 
         <!-- Module: LLM Security Hub -->
@@ -114,8 +106,7 @@
             <p class="module-footnote t-mono">{{ tr['deployment_pending_4_prompt_rag_attack_vectors'] }}</p>
 
             <div class="module-action-row">
-                <button class="tag-btn" style="--theme-color: #f85149; --theme-rgb: 248,81,73;">PROMPTGUARD</button>
-                <button class="btn-cta" style="--theme-color: #f85149; --theme-rgb: 248,81,73; background: #f85149;">{{ tr['initialize_alt'] }}</button>
+                <button type="button" class="btn-cta">{{ tr['llm_learn_more'] }}</button>
             </div>
         </article>
 

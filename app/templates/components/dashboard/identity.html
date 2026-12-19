@@ -1,7 +1,9 @@
 <section class="glass-panel status-panel" aria-labelledby="tactical-status-title">
-    <h3 class="t-section-title" id="tactical-status-title">
-        <i class="fas fa-microchip" aria-hidden="true"></i> {{ tr['tactical_status'] }}
-    </h3>
+    <header class="sidebar-panel-header">
+        <h3 class="t-section-title" id="tactical-status-title">
+            <i class="fas fa-microchip" aria-hidden="true"></i> {{ tr['tactical_status'] }}
+        </h3>
+    </header>
 
     <div class="status-layout">
         <dl class="status-overview">
@@ -11,10 +13,6 @@
                     <span class="status-score-value" id="security-node-pct">—</span>
                     <span class="dashboard-meter" aria-hidden="true"><span></span></span>
                 </dd>
-            </div>
-            <div class="status-completion">
-                <dt>{{ tr['labs_solved'] }}</dt>
-                <dd id="security-node-sublabel">—</dd>
             </div>
         </dl>
 

@@ -72,8 +72,9 @@ def compute_tactical_stats(user: Any) -> dict[str, Any]:
     active = {lab["id"] for lab in labs}
     count = len(solved & active)
     appsec_ids = active & {lab["id"] for lab in local_labs("appsec")}
+    started = solved | {attempt.challenge_id for attempt in user.challenge_attempts}
     track_progress = {
-        track: {"solved": len(solved & ids), "total": len(ids)}
+        track: {"solved": len(solved & ids), "total": len(ids), "started": bool(started & ids)}
         for track, ids in (("appsec", appsec_ids), ("infra", active - appsec_ids))
     }
     skills = {}
