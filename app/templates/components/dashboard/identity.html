@@ -1,66 +1,40 @@
-<!-- ═══════════════ COL 1: TACTICAL STATUS ═══════════════ -->
-<aside class="col-identity">
+<section class="glass-panel status-panel" aria-labelledby="tactical-status-title">
+    <header class="sidebar-panel-header">
+        <h3 class="t-section-title" id="tactical-status-title">
+            <i class="fas fa-microchip" aria-hidden="true"></i> {{ tr['tactical_status'] }}
+        </h3>
+    </header>
 
-    <!-- Tactical Status -->
-    <div class="glass-panel status-panel">
-        <h3 class="t-section-title"><i class="fas fa-microchip"></i> {{ tr['tactical_status'] }}</h3>
-        <div class="stat-item">
-            <div class="stat-label">
-                <span class="t-mono" title="{{ tr['80_curriculum_completion_plus_20_for_mfa'] }}">{{ tr['security_node'] }}</span>
-                <span class="stat-sublabel" id="security-node-sublabel">{{ tr['standby_awaiting_ops'] }}</span>
+    <div class="status-layout">
+        <dl class="status-overview">
+            <div class="status-score" id="security-node" title="{{ tr['80_curriculum_completion_plus_20_for_mfa'] }}">
+                <dt>{{ tr['security_node'] }}</dt>
+                <dd>
+                    <span class="status-score-value" id="security-node-pct">—</span>
+                    <span class="dashboard-meter" aria-hidden="true"><span></span></span>
+                </dd>
             </div>
-            <div class="progress-ring-container">
-                <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-                    <circle fill="transparent" stroke="rgba(63,185,80,0.1)" stroke-width="4" r="24" cx="28" cy="28"/>
-                    <circle id="security-node-ring" class="progress-ring__circle" stroke="var(--primary-app)" stroke-width="4"
-                        fill="transparent" r="24" cx="28" cy="28"
-                        style="stroke-dasharray: 150.8; stroke-dashoffset: 150.8;"/>
-                </svg>
-                <div class="progress-label" id="security-node-pct" style="color: var(--primary-app);">0%</div>
-            </div>
+        </dl>
+
+        <div class="status-skills">
+            <h4 class="skill-matrix-title">{{ tr['skill_matrix'] }}</h4>
+            <dl class="skill-matrix">
+                {% for skill, description in [
+                    ('exploitation', 'solved_web_security_exploitation_labs'),
+                    ('defense', 'solved_identity_and_defensive_hardening_labs'),
+                    ('analysis', 'completed_supply_chain_analysis_labs'),
+                    ('cloud_security', 'solved_cloud_infrastructure_as_code_and_kubernetes'),
+                    ('clean_code', 'measured_static_patch_quality_score_from_successful')
+                ] %}
+                <div class="skill-card" data-tactical-skill="{{ skill }}" title="{{ tr[description] }}">
+                    <dt>{{ tr[skill] }}</dt>
+                    <dd>
+                        <span class="skill-pct">—</span>
+                        <span class="dashboard-meter" aria-hidden="true"><span></span></span>
+                    </dd>
+                </div>
+                {% endfor %}
+            </dl>
         </div>
-
-        <div class="skill-matrix-block">
-            <h4 class="t-section-title skill-matrix-title">{{ tr['skill_matrix'] }}</h4>
-
-            <div class="skill-matrix-rows">
-                <div class="skill-row" title="{{ tr['solved_web_security_exploitation_labs'] }}">
-                    <div class="skill-row-header">
-                        <span class="t-mono">{{ tr['exploitation'] }}</span>
-                        <span id="skill-exploitation-pct" class="skill-pct skill-pct--green">0%</span>
-                    </div>
-                    <div class="xp-progress-track"><div id="skill-exploitation-bar" class="xp-progress-fill skill-bar--green" style="width: 0%;"></div></div>
-                </div>
-                <div class="skill-row" title="{{ tr['solved_identity_and_defensive_hardening_labs'] }}">
-                    <div class="skill-row-header">
-                        <span class="t-mono">{{ tr['defense'] }}</span>
-                        <span id="skill-defense-pct" class="skill-pct skill-pct--blue">0%</span>
-                    </div>
-                    <div class="xp-progress-track"><div id="skill-defense-bar" class="xp-progress-fill skill-bar--blue" style="width: 0%;"></div></div>
-                </div>
-                <div class="skill-row" title="{{ tr['completed_supply_chain_analysis_labs'] }}">
-                    <div class="skill-row-header">
-                        <span class="t-mono">{{ tr['analysis'] }}</span>
-                        <span id="skill-analysis-pct" class="skill-pct skill-pct--amber">0%</span>
-                    </div>
-                    <div class="xp-progress-track"><div id="skill-analysis-bar" class="xp-progress-fill skill-bar--amber" style="width: 0%;"></div></div>
-                </div>
-                <div class="skill-row" title="{{ tr['solved_cloud_infrastructure_as_code_and_kubernetes'] }}">
-                    <div class="skill-row-header">
-                        <span class="t-mono">{{ tr['cloud_security'] }}</span>
-                        <span id="skill-cloud-pct" class="skill-pct skill-pct--purple">0%</span>
-                    </div>
-                    <div class="xp-progress-track"><div id="skill-cloud-bar" class="xp-progress-fill skill-bar--purple" style="width: 0%;"></div></div>
-                </div>
-                <div class="skill-row" title="{{ tr['measured_static_patch_quality_score_from_successful'] }}">
-                    <div class="skill-row-header">
-                        <span class="t-mono">{{ tr['clean_code'] }}</span>
-                        <span id="skill-clean-code-pct" class="skill-pct skill-pct--green">—</span>
-                    </div>
-                    <div class="xp-progress-track"><div id="skill-clean-code-bar" class="xp-progress-fill skill-bar--green" style="width: 0%;"></div></div>
-                </div>
-            </div>
-        </div>
-
     </div>
-</aside>
+</section>
