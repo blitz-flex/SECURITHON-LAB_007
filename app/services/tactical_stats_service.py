@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from app.services.arena_service import ArenaService
-from app.services.challenge_metadata_service import enabled_labs
+from app.services.challenge_metadata_service import enabled_labs, local_labs
 
 _PILLARS = ("exploitation", "defense", "analysis", "cloud_security")
 
@@ -71,6 +71,12 @@ def compute_tactical_stats(user: Any) -> dict[str, Any]:
     labs = enabled_labs()
     active = {lab["id"] for lab in labs}
     count = len(solved & active)
+    appsec_ids = active & {lab["id"] for lab in local_labs("appsec")}
+    started = solved | {attempt.challenge_id for attempt in user.challenge_attempts}
+    track_progress = {
+        track: {"solved": len(solved & ids), "total": len(ids), "started": bool(started & ids)}
+        for track, ids in (("appsec", appsec_ids), ("infra", active - appsec_ids))
+    }
     skills = {}
     for pillar in _PILLARS:
         ids = {lab["id"] for lab in labs if lab.get("skill") == pillar}
@@ -87,6 +93,7 @@ def compute_tactical_stats(user: Any) -> dict[str, Any]:
         "skills": skills,
         "labs_solved": count,
         "labs_total": len(active),
+        "track_progress": track_progress,
         "mfa_active": mfa,
         "metric_sources": {
             **{p: "completed_labs_by_skill" for p in _PILLARS},

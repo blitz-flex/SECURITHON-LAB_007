@@ -1,3 +1,5 @@
+import { $ } from '../utils/dom.js';
+
 // Immediate Auth Check
 if (!localStorage.getItem('token')) {
     window.location.href = '/login';
@@ -104,33 +106,80 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    function setPercentMetric(container, valueEl, value, precision = 0) {
-        const percent = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
-        valueEl.textContent = percent === null ? '—' : `${percent.toFixed(precision)}%`;
-        container.style.setProperty('--metric-progress', `${percent ?? 0}%`);
+    const RING_CIRCUMFERENCE = 150.8;
+
+    function setProgressRing(circleEl, labelEl, percent) {
+        const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+        if (circleEl) {
+            circleEl.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - pct / 100));
+        }
+        if (labelEl) labelEl.textContent = `${pct}%`;
+    }
+
+    function setSkillBar(pctEl, barEl, percent) {
+        if (percent === null || percent === undefined) {
+            if (pctEl) pctEl.textContent = '—';
+            if (barEl) barEl.style.width = '0%';
+            return;
+        }
+        const pct = Math.max(0, Math.min(100, Number(percent) || 0));
+        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (barEl) barEl.style.width = `${pct}%`;
     }
 
     function renderTacticalStatus(stats) {
         if (!stats) return;
 
-        const node = document.getElementById('security-node');
-        const score = document.getElementById('security-node-pct');
-        const solved = document.getElementById('security-node-sublabel');
-        setPercentMetric(node, score, stats.security_node);
-        solved.textContent = `${stats.labs_solved} / ${stats.labs_total}`;
+        const secSub = document.getElementById('security-node-sublabel');
+        if (secSub) secSub.textContent = document.documentElement.lang === 'ka' ? `${stats.labs_solved}/${stats.labs_total} ამოცანა` : stats.security_node_label || '';
 
+        // Security node ring — color-coded by posture
+        const nodeVal = stats.security_node || 0;
+        const nodeRing = document.getElementById('security-node-ring');
+        const nodePct  = document.getElementById('security-node-pct');
+        const nodeColor = nodeVal >= 70 ? '#3fb950' : nodeVal >= 35 ? '#d29922' : '#f85149';
+        if (nodeRing) nodeRing.style.stroke = nodeColor;
+        if (nodePct)  nodePct.style.color   = nodeColor;
+        setProgressRing(nodeRing, nodePct, nodeVal);
+
+        const skills = stats.skills || {};
+
+        // Helper: pick HUD color by skill score
+        function skillColor(val) {
+            if (val === null || val === undefined) return '#58a6ff';
+            return val >= 70 ? '#3fb950' : val >= 35 ? '#d29922' : '#f85149';
+        }
+
+        function setSkillBarColored(pctId, barId, value) {
+            const color = skillColor(value);
+            const pctEl = document.getElementById(pctId);
+            const barEl = document.getElementById(barId);
+            if (pctEl) pctEl.style.color = color;
+            if (barEl) barEl.style.background = color;
+            setSkillBar(pctEl, barEl, value);
+        }
+
+        setSkillBarColored('skill-exploitation-pct', 'skill-exploitation-bar', skills.exploitation);
+        setSkillBarColored('skill-defense-pct',      'skill-defense-bar',      skills.defense);
+        setSkillBarColored('skill-analysis-pct',     'skill-analysis-bar',     skills.analysis);
+        setSkillBarColored('skill-cloud-pct',        'skill-cloud-bar',        skills.cloud_security);
+        setSkillBarColored('skill-clean-code-pct',   'skill-clean-code-bar',   skills.clean_code);
+
+        const sources = stats.metric_sources || {};
         const sourceTitles = {
             completed_labs_by_skill: ui.completed_labs_as_a_share_of,
             measured_static_patch_quality: ui.real_metric_average_static_clean_code,
             not_enough_data: ui.no_measured_clean_code_submissions_yet,
         };
-
-        document.querySelectorAll('[data-tactical-skill]').forEach(card => {
-            const key = card.dataset.tacticalSkill;
-            const valueEl = card.querySelector('.skill-pct');
-            const source = stats.metric_sources?.[key];
-            setPercentMetric(card, valueEl, stats.skills?.[key]);
-            valueEl.title = sourceTitles[source] || '';
+        Object.entries({
+            exploitation: 'skill-exploitation-pct',
+            defense: 'skill-defense-pct',
+            analysis: 'skill-analysis-pct',
+            cloud_security: 'skill-cloud-pct',
+            clean_code: 'skill-clean-code-pct',
+        }).forEach(([key, id]) => {
+            const el = document.getElementById(id);
+            if (el && sources[key]) el.title = sourceTitles[sources[key]] || sources[key];
         });
     }
 
@@ -159,60 +208,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     loadTacticalStatus();
 
-    async function loadDashboardPreview(panelId, url, recordsKey, renderRow, options) {
-        const panel = document.getElementById(panelId);
-        const list = panel.querySelector('.dashboard-preview-list');
-        const status = panel.querySelector('.dashboard-preview-status');
-        try {
-            const response = await fetch(url, options);
-            if (!response.ok) throw new Error('Preview unavailable');
-            const records = (await response.json())[recordsKey];
-            if (!records.length) {
-                status.textContent = status.dataset.empty;
-                return;
-            }
-            list.replaceChildren(...records.map(renderRow));
-            list.hidden = false;
-            status.hidden = true;
-        } catch {
-            status.textContent = status.dataset.empty;
-        }
-    }
-
-    const locale = document.documentElement.lang;
-    const dates = new Intl.DateTimeFormat(locale, {
-        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-    });
-    const points = new Intl.NumberFormat(locale);
-
-    loadDashboardPreview('recent-incidents', '/api/v1/infrasec/archive-feed?limit=3', 'records', record => {
-        const row = document.createElement('li');
-        const vendor = document.createElement('strong');
-        const cve = document.createElement('span');
-        const time = document.createElement('time');
-        const date = new Date(record.date_added + 'T00:00:00Z');
-        vendor.textContent = record.vendor;
-        cve.textContent = record.cve;
-        if (Number.isFinite(date.getTime())) {
-            time.dateTime = record.date_added;
-            time.textContent = dates.format(date);
-        }
-        row.append(vendor, cve, time);
-        return row;
-    });
-
-    loadDashboardPreview('leaderboard-preview', '/api/v1/users/leaderboard?limit=3', 'top', player => {
-        const row = document.createElement('li');
-        const rank = document.createElement('span');
-        const name = document.createElement('strong');
-        const xp = document.createElement('span');
-        rank.textContent = '#' + player.rank;
-        name.textContent = player.full_name || player.username;
-        xp.textContent = points.format(player.points) + ' XP';
-        row.append(rank, name, xp);
-        return row;
-    }, { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
-
     // Auto-refresh Tactical HUD every 30 seconds so the dashboard reflects
     // challenge completions without requiring a hard page reload.
     setInterval(loadTacticalStatus, 30_000);
@@ -222,4 +217,58 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') loadTacticalStatus();
     });
+
+    // Performance Monitoring via API
+    let lastNetworkTotal = 0;
+    let lastTime = Date.now();
+
+    async function fetchSystemStats() {
+        try {
+            const res = await fetch('/api/v1/system/stats');
+            const data = await res.json();
+            const now = Date.now();
+            const deltaSec = (now - lastTime) / 1000;
+            lastTime = now;
+            
+            const cpuVal = $('#cpu-val');
+            const cpuBar = $('#cpu-bar');
+            const memVal = $('#mem-val');
+            const memBar = $('#mem-bar');
+            const netTraffic = $('#net-traffic');
+            const diskVal = $('#disk-val');
+            const diskBar = $('#disk-bar');
+            
+            if (cpuVal) cpuVal.innerText = data.cpu.toFixed(1) + '%';
+            if (cpuBar) cpuBar.style.width = data.cpu + '%';
+            
+            if (memVal) memVal.innerText = data.memory.toFixed(1) + '%';
+            if (memBar) memBar.style.width = data.memory + '%';
+            
+            if (diskVal && data.disk !== undefined) {
+                diskVal.innerText = data.disk.toFixed(1) + '%';
+            }
+            if (diskBar && data.disk !== undefined) {
+                diskBar.style.width = data.disk + '%';
+            }
+            
+            if (netTraffic) {
+                const currentTotal = data.network.bytes_sent + data.network.bytes_recv;
+                if (lastNetworkTotal > 0) {
+                    const diff = currentTotal - lastNetworkTotal;
+                    const mbps = ((diff / 1024 / 1024) / deltaSec).toFixed(2);
+                    netTraffic.innerText = mbps + ' MB/s';
+                } else {
+                    netTraffic.innerText = '0.00 MB/s';
+                }
+                lastNetworkTotal = currentTotal;
+            }
+        } catch (e) {
+            console.error("Error fetching system stats", e);
+        }
+    }
+    
+    // Initial fetch and interval
+    fetchSystemStats();
+    setInterval(fetchSystemStats, 3500);
+
 });
