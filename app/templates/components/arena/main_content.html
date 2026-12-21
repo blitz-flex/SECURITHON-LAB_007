@@ -136,6 +136,30 @@
                         <span class="editor-live-flag">{{ tr['live_patch_enabled'] }}</span>
                     </div>
                     <div class="editor-actions">
+                        <details class="arena-editor-preferences" id="arena-editor-preferences">
+                            <summary class="btn-action" aria-label="{{ tr['arena_editor_preferences'] }}" title="{{ tr['arena_editor_preferences'] }}">
+                                <i class="fas fa-gear" aria-hidden="true"></i>
+                            </summary>
+                            <div class="arena-editor-preferences-panel">
+                                <label for="arena-editor-theme">{{ tr['theme_palette'] }}</label>
+                                <select id="arena-editor-theme" name="editorTheme">
+                                    <option value="default">Securithon Dark</option>
+                                    <option value="dracula">Dracula</option>
+                                    <option value="nord">Nord</option>
+                                    <option value="gruvbox">Gruvbox</option>
+                                    <option value="cyberpunk">Cyberpunk</option>
+                                    <option value="high-contrast">{{ tr['high_contrast'] }}</option>
+                                </select>
+                                <label for="arena-editor-font">{{ tr['monospace_font'] }}</label>
+                                <select id="arena-editor-font" name="editorFont">
+                                    <option value="jetbrains">JetBrains Mono</option>
+                                    <option value="fira">Fira Code</option>
+                                    <option value="roboto">Roboto Mono</option>
+                                    <option value="source">Source Code Pro</option>
+                                    <option value="consolas">Consolas</option>
+                                </select>
+                            </div>
+                        </details>
                         <button class="btn-action" id="resetBtn">{{ tr['reset'] }}</button>
                         <button class="btn-launch" id="attackBtn">{{ tr['validate_patch'] }}</button>
                     </div>

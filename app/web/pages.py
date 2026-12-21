@@ -132,9 +132,9 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
     async def settings_notifications_page(request: Request):
         return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="notifications")
 
-    @router.get("/settings/editor", response_class=HTMLResponse)
-    async def settings_editor_page(request: Request):
-        return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="editor")
+    @router.get("/settings/editor", include_in_schema=False)
+    async def settings_editor_redirect():
+        return RedirectResponse(url="/arena", status_code=307)
 
     @router.get("/settings/terminal", include_in_schema=False)
     @router.get("/settings/developer", response_class=HTMLResponse)

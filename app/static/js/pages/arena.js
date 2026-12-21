@@ -2,8 +2,9 @@
  * Arena Page Entry Point — TryHackMe-Style Lab Engine
  * Manages lab lifecycle, status polling, and terminal connection.
  */
+import { readEditorSettings } from '../utils/editorPreferences.js';
 import { localizeLab } from '../utils/labLocale.js';
-import { Arena } from '../modules/arena.js?v=44';
+import { Arena } from '../modules/arena.js?v=45';
 import { Terminal } from '../modules/terminal.js?v=22';
 import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js';
 import { formatMarkdown } from '../utils/markdown.js?v=1';
@@ -96,6 +97,29 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     window.arena = new Arena({ challenges: {} });
     window.arena.init();
+
+    const editorPreferences = document.getElementById('arena-editor-preferences');
+    const editorSettings = readEditorSettings();
+    for (const select of editorPreferences.querySelectorAll('select')) {
+        if ([...select.options].some(option => option.value === editorSettings[select.name])) {
+            select.value = editorSettings[select.name];
+        }
+        select.addEventListener('change', () => {
+            localStorage.setItem('seclab_settings', JSON.stringify({
+                ...readEditorSettings(), [select.name]: select.value,
+            }));
+            window.arena.applyEditorAppearance();
+        });
+    }
+
+    editorPreferences.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !editorPreferences.open) return;
+        editorPreferences.open = false;
+        editorPreferences.querySelector('summary').focus();
+    });
+    document.addEventListener('click', (event) => {
+        if (!editorPreferences.contains(event.target)) editorPreferences.open = false;
+    });
 
     const CURRICULUM_POLL_MS = 5 * 60 * 1000;
     const requestedTrack = new URLSearchParams(window.location.search).get('track');

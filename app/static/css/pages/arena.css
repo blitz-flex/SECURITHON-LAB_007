@@ -5967,3 +5967,67 @@
 }
 
 .arena-curriculum-modal [hidden] { display: none !important; }
+
+.arena-editor-preferences {
+    position: relative;
+    flex: none;
+}
+
+.arena-editor-preferences > summary {
+    display: grid;
+    place-items: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    list-style: none;
+    cursor: pointer;
+}
+
+.arena-editor-preferences > summary::-webkit-details-marker { display: none; }
+
+.arena-editor-preferences[open] > summary {
+    color: var(--primary-app);
+    border-color: var(--primary-app);
+}
+
+.arena-editor-preferences-panel {
+    position: absolute;
+    z-index: 20;
+    inset-block-start: calc(100% + 8px);
+    inset-inline-end: 0;
+    display: grid;
+    gap: 6px;
+    width: 220px;
+    padding: 14px;
+    border: 1px solid var(--border-glass);
+    border-radius: 10px;
+    background: #10161d;
+    box-shadow: 0 14px 36px #0008;
+    color: var(--text-primary);
+    font-size: .83rem;
+}
+
+.arena-editor-preferences-panel select {
+    width: 100%;
+    min-height: 36px;
+    margin-bottom: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--border-glass);
+    border-radius: 6px;
+    background: #0d1117;
+    color: inherit;
+    font: inherit;
+    color-scheme: dark;
+}
+
+.arena-editor-preferences :is(summary, select):focus-visible {
+    outline: 2px solid var(--primary-app);
+    outline-offset: 2px;
+}
+
+@media (max-width: 992px) {
+    .arena-editor-preferences-panel {
+        inset-inline-start: 0;
+        inset-inline-end: auto;
+    }
+}

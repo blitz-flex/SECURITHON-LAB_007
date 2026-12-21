@@ -8,13 +8,11 @@ const sections = {
     'profile': { title: ui.public_profile, desc: ui.manage_how_you_appear_in_the },
     'security': { title: ui.security_access, desc: ui.password_and_multi_factor_authentication },
     'notifications': { title: ui.notifications_alerts, desc: ui.manage_your_email_and_in_app },
-    'editor': { title: ui.code_editor, desc: ui.arena_editor_theme_and_typography },
 };
 const tabRoutes = {
     profile: '/settings/profile',
     security: '/settings/security',
     notifications: '/settings/notifications',
-    editor: '/settings/editor',
 };
 const routeTabs = Object.fromEntries(Object.entries(tabRoutes).map(([tab, route]) => [route, tab]));
 
@@ -37,8 +35,6 @@ function collectFormState() {
         displayName: $('#display-name-input')?.value?.trim() || '',
         email: $('#email-input')?.value?.trim() || '',
         specialization: $('#specialization-input')?.value || 'Red Team / Pentesting',
-        editorTheme: $('#editor-theme-select')?.value || 'default',
-        editorFont: $('#editor-font-select')?.value || 'jetbrains',
         ...readProfileDetails(),
     };
 }
@@ -571,12 +567,6 @@ function setCustomSelectValue(wrapper, value) {
 }
 
 
-function setCustomSelectByHiddenId(hiddenId, value) {
-    const hidden = document.getElementById(hiddenId);
-    const wrapper = hidden?.closest('.custom-select-wrapper');
-    if (wrapper) setCustomSelectValue(wrapper, value);
-}
-
 function setSpecialization(value) {
     setCustomSelectValue($('#specialization-wrapper'), value);
 }
@@ -730,8 +720,6 @@ export async function saveSettings(event) {
         displayName: $('#display-name-input')?.value?.trim() || '',
         email: $('#email-input')?.value?.trim() || '',
         specialization: $('#specialization-input')?.value || 'Red Team / Pentesting',
-        editorTheme: $('#editor-theme-select')?.value || 'default',
-        editorFont: $('#editor-font-select')?.value || 'jetbrains',
     };
 
     
@@ -856,8 +844,6 @@ export function discardChanges(event) {
         setSpecialization(saved.specialization || 'Red Team / Pentesting');
         closeAllCustomSelects();
 
-        setCustomSelectByHiddenId('editor-theme-select', saved.editorTheme || 'default');
-        setCustomSelectByHiddenId('editor-font-select', saved.editorFont || 'jetbrains');
     });
 
     setTimeout(() => {
@@ -1277,8 +1263,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const eInput = $('#email-input');
     if (eInput) eInput.value = localStorage.getItem('user_email') || saved.email || '';
 
-    if (saved.editorTheme) setCustomSelectByHiddenId('editor-theme-select', saved.editorTheme);
-    if (saved.editorFont) setCustomSelectByHiddenId('editor-font-select', saved.editorFont);
 
     const defaultName = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
     const dInput = $('#display-name-input');

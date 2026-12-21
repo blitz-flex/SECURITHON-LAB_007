@@ -405,6 +405,7 @@
   "general_preferences_for_alert_delivery": "General preferences for alert delivery.",
   "in_app_banners_toasts": "In-App Banners & Toasts",
   "show_floating_notifications_while_you_are_using": "Show floating notifications while you are using the application.",
+  "arena_editor_preferences": "Editor appearance",
   "editor_theme": "Editor Theme",
   "syntax_highlighting_palette_for_the_arena_code": "Syntax highlighting palette for the arena code editor.",
   "theme_palette": "Theme Palette",
