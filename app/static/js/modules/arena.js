@@ -9,24 +9,11 @@ const themeMap = {
     'nord': 'nord',
     'gruvbox': 'gruvbox-dark'
 };
-const fontMap = {
-    'jetbrains': '"JetBrains Mono", monospace',
-    'fira': '"Fira Code", monospace',
-    'roboto': '"Roboto Mono", monospace',
-    'source': '"Source Code Pro", monospace',
-    'consolas': 'Consolas, monospace'
-};
-
 export class Arena {
-    applyEditorAppearance() {
-        const settings = readEditorSettings();
-        const editor = this.editorInstance;
-        const theme = Object.hasOwn(themeMap, settings.editorTheme) ? themeMap[settings.editorTheme] : themeMap.default;
-        const font = Object.hasOwn(fontMap, settings.editorFont) ? fontMap[settings.editorFont] : fontMap.jetbrains;
-        editor?.setOption?.('theme', theme);
-        const surface = editor?.getWrapperElement?.() || this.elements.editor.querySelector('.arena-source');
-        if (surface) surface.style.fontFamily = font;
-        if (editor?.getWrapperElement) editor.refresh();
+    applyEditorTheme() {
+        const { editorTheme } = readEditorSettings();
+        const theme = Object.hasOwn(themeMap, editorTheme) ? themeMap[editorTheme] : themeMap.default;
+        this.editorInstance?.setOption?.('theme', theme);
     }
 
     constructor(config) {
@@ -566,7 +553,7 @@ export class Arena {
             });
 
         }
-        this.applyEditorAppearance();
+        this.applyEditorTheme();
         this.elements.fileName.textContent = challenge.file;
         const rawCodeTitle = challenge.label || challenge.display_title || challenge.title || id;
         this.elements.instLabel.textContent = `Active Challenge: ${this.cleanChallengeTitle(rawCodeTitle)}`;

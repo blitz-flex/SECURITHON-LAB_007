@@ -3046,9 +3046,14 @@
     height: 100% !important;
     font-family: var(--font-mono);
     font-size: 14px !important;
-    background: #05070a !important;
+    line-height: 22px;
     padding: 20px;
     scrollbar-width: none;
+}
+
+.cm-s-material-darker.CodeMirror,
+.cm-s-material-darker .CodeMirror-gutters {
+    background: #05070a;
 }
 
 .CodeMirror::-webkit-scrollbar {
@@ -3056,7 +3061,6 @@
 }
 
 .CodeMirror-gutters {
-    background: #05070a !important;
     border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
     padding-right: 10px;
 }
@@ -3101,7 +3105,7 @@
     padding: 1rem;
     background: #0d1117;
     color: #e6edf3;
-    font: 14px/1.6 monospace;
+    font: 14px/22px var(--font-mono);
     border: 0;
     tab-size: 4;
 }
@@ -5569,7 +5573,7 @@
     .CodeMirror {
         font-size: 13px !important;
         min-height: 280px;
-        line-height: 1.55 !important;
+        line-height: 20px;
     }
     .CodeMirror-scroll {
         padding-bottom: 40vh; /* Push content above virtual keyboard */

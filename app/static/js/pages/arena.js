@@ -4,8 +4,8 @@
  */
 import { readEditorSettings } from '../utils/editorPreferences.js';
 import { localizeLab } from '../utils/labLocale.js';
-import { Arena } from '../modules/arena.js?v=45';
-import { Terminal } from '../modules/terminal.js?v=22';
+import { Arena } from '../modules/arena.js?v=48';
+import { Terminal } from '../modules/terminal.js?v=23';
 import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js';
 import { formatMarkdown } from '../utils/markdown.js?v=1';
 
@@ -99,18 +99,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.arena.init();
 
     const editorPreferences = document.getElementById('arena-editor-preferences');
-    const editorSettings = readEditorSettings();
-    for (const select of editorPreferences.querySelectorAll('select')) {
-        if ([...select.options].some(option => option.value === editorSettings[select.name])) {
-            select.value = editorSettings[select.name];
-        }
-        select.addEventListener('change', () => {
-            localStorage.setItem('seclab_settings', JSON.stringify({
-                ...readEditorSettings(), [select.name]: select.value,
-            }));
-            window.arena.applyEditorAppearance();
-        });
+    const themeSelect = document.getElementById('arena-editor-theme');
+    const { editorTheme } = readEditorSettings();
+    if ([...themeSelect.options].some(option => option.value === editorTheme)) {
+        themeSelect.value = editorTheme;
     }
+    themeSelect.addEventListener('change', () => {
+        localStorage.setItem('seclab_settings', JSON.stringify({
+            ...readEditorSettings(), editorTheme: themeSelect.value,
+        }));
+        window.arena.applyEditorTheme();
+    });
 
     editorPreferences.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape' || !editorPreferences.open) return;
