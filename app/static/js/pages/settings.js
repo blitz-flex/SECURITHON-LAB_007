@@ -1070,62 +1070,70 @@ export function toggleMfa() {
     $('#mfa-disable-password').focus();
 }
 
-async function loadNotificationPreferences() {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-    try {
-        const res = await fetch('/api/v1/users/me/notifications', { headers: { Authorization: `Bearer ${token}` } });
-        if (res.ok) {
-            const prefs = await res.json();
-            document.querySelectorAll('.notification-toggle').forEach(toggle => {
-                const key = toggle.dataset.key;
-                if (key && prefs[key] !== undefined) {
-                    toggle.checked = prefs[key];
-                }
-            });
-        }
-    } catch (e) {
-        console.error('Failed to load notification preferences:', e);
-    }
-}
-
-async function updateNotificationPreference() {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-    try {
-        const payload = {};
-        document.querySelectorAll('.notification-toggle').forEach(toggle => {
-            const k = toggle.dataset.key;
-            payload[k] = toggle.checked;
-        });
-        
-        const res = await fetch('/api/v1/users/me/notifications', {
-            method: 'PATCH',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-            if (typeof showToast === 'function') {
-                showToast(ui.notification_preferences_updated, 'success');
-            }
-        } else {
-            if (typeof showToast === 'function') {
-                showToast(ui.failed_to_update_preferences, 'error');
-            }
-        }
-    } catch (e) {
-        console.error('Failed to update notification preferences:', e);
-    }
-}
-
 function initNotificationsPage() {
-    loadNotificationPreferences();
-    document.querySelectorAll('.notification-toggle').forEach(toggle => {
-        toggle.addEventListener('change', () => updateNotificationPreference());
-    });
+    const section = $('#notifications');
+    if (!section) return;
+    const toggles = [...section.querySelectorAll('.notification-toggle[data-key]')];
+    const status = section.querySelector('#notification-save-status');
+    const retry = section.querySelector('#notification-retry');
+    let saved;
+
+    function setStatus(state, message) {
+        status.dataset.state = state;
+        status.textContent = message;
+    }
+
+    async function request(method, preferences) {
+        const response = await fetch('/api/v1/users/me/notifications', {
+            method,
+            headers: authHeaders(),
+            cache: 'no-store',
+            body: preferences ? JSON.stringify(preferences) : undefined,
+        });
+        if (!response.ok) throw new Error('Notification preferences unavailable');
+        return response.json();
+    }
+
+    function render(preferences) {
+        for (const toggle of toggles) toggle.checked = preferences[toggle.dataset.key];
+    }
+
+    async function load() {
+        retry.hidden = true;
+        setStatus('loading', ui.notification_preferences_loading);
+        try {
+            saved = await request('GET');
+            render(saved);
+            for (const toggle of toggles) toggle.disabled = false;
+            setStatus('ready', ui.settings_notifications_autosave);
+        } catch {
+            setStatus('error', ui.notification_preferences_load_error);
+            retry.hidden = false;
+        }
+    }
+
+    for (const toggle of toggles) {
+        toggle.addEventListener('change', async () => {
+            const restoreFocus = document.activeElement === toggle;
+            for (const input of toggles) input.disabled = true;
+            setStatus('loading', ui.notification_preferences_saving);
+            try {
+                saved = await request('PATCH', { ...saved, [toggle.dataset.key]: toggle.checked });
+                setStatus('saved', ui.notification_preferences_updated);
+            } catch {
+                setStatus('error', ui.failed_to_update_preferences);
+            } finally {
+                render(saved);
+                for (const input of toggles) input.disabled = false;
+                if (restoreFocus && document.activeElement === document.body && section.classList.contains('active')) {
+                    toggle.focus();
+                }
+            }
+        });
+    }
+
+    retry.addEventListener('click', load);
+    load();
 }
 
 function initProfileAvatar() {

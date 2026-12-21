@@ -1508,8 +1508,30 @@ body.settings-modal-open {
 
 .settings-notifications {
     display: grid;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
 }
+
+.settings-notification-email-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-notification-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 28px;
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    font-size: .83rem;
+}
+
+.settings-notification-feedback p { margin: 0; }
+.settings-notification-feedback [data-state="saved"] { color: var(--primary-app); }
+.settings-notification-feedback [data-state="error"] { color: var(--danger, #f85149); }
+.settings-notification-feedback button[hidden] { display: none; }
 
 .settings-notification-row {
     display: grid;
@@ -1521,8 +1543,28 @@ body.settings-modal-open {
     cursor: pointer;
 }
 
+.settings-notification-row:has(input:enabled):is(:hover, :focus-within) {
+    background: color-mix(in srgb, var(--primary-app) 5%, transparent);
+}
+
+.settings-notification-row:has(input:disabled) { cursor: default; }
+
 .settings-notification-row + .settings-notification-row {
     border-top: 1px solid var(--border-glass);
+}
+
+@media (min-width: 1080px) {
+    .settings-notification-email-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .settings-notification-email-grid .settings-notification-row:nth-child(2) {
+        border-top: 0;
+    }
+
+    .settings-notification-email-grid .settings-notification-row:nth-child(even) {
+        border-inline-start: 1px solid var(--border-glass);
+    }
 }
 
 .settings-notification-icon {

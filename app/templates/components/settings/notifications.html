@@ -7,29 +7,36 @@
     </span>
     <span class="settings-switch">
         <input type="checkbox" id="{{ id }}" class="notification-toggle" data-key="{{ key }}" role="switch"
-               aria-labelledby="{{ id }}-label" aria-describedby="{{ id }}-description" checked>
+               aria-labelledby="{{ id }}-label" aria-describedby="{{ id }}-description" disabled>
         <span class="settings-switch-track" aria-hidden="true"></span>
     </span>
 </label>
 {% endmacro %}
 
 <section class="settings-section settings-tab {% if active_settings_tab == 'notifications' %}active{% endif %}" id="notifications">
+    <div class="settings-notification-feedback">
+        <p id="notification-save-status" role="status" data-state="loading">{{ tr.client['notification_preferences_loading'] }}</p>
+        <button id="notification-retry" type="button" class="btn btn-secondary" hidden>{{ tr['settings_notifications_retry'] }}</button>
+    </div>
     <div class="settings-notifications">
-        <section class="glass-panel settings-card" aria-labelledby="settings-email-notifications">
-            <div class="settings-card-heading">
-                <h2 id="settings-email-notifications">{{ tr['settings_email_notifications'] }}</h2>
-                <p>{{ tr['settings_notifications_autosave'] }}</p>
+        <section class="glass-panel settings-card settings-security-card" aria-labelledby="settings-email-notifications">
+            <header class="settings-security-heading">
+                <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-envelope"></i></span>
+                <h3 id="settings-email-notifications">{{ tr['settings_email_notifications'] }}</h3>
+            </header>
+            <div class="settings-notification-email-grid">
+                {{ notification_row("email-security-toggle", "email_security", "email_security_alerts", "receive_an_email_immediately_when_critical_security", "fa-shield-halved") }}
+                {{ notification_row("email-labs-toggle", "email_labs", "lab_release_emails", "get_notified_when_new_content_is_available", "fa-flask") }}
+                {{ notification_row("email-rank-toggle", "email_rank", "rank_update_emails", "alerts_when_your_position_on_the_leaderboard", "fa-trophy") }}
+                {{ notification_row("email-ai-toggle", "email_ai_quota", "quota_system_emails", "notifications_for_ai_quota_resets_and_system", "fa-robot") }}
             </div>
-            {{ notification_row("email-security-toggle", "email_security", "email_security_alerts", "receive_an_email_immediately_when_critical_security", "fa-shield-halved") }}
-            {{ notification_row("email-labs-toggle", "email_labs", "lab_release_emails", "get_notified_when_new_content_is_available", "fa-flask") }}
-            {{ notification_row("email-rank-toggle", "email_rank", "rank_update_emails", "alerts_when_your_position_on_the_leaderboard", "fa-trophy") }}
-            {{ notification_row("email-ai-toggle", "email_ai_quota", "quota_system_emails", "notifications_for_ai_quota_resets_and_system", "fa-robot") }}
         </section>
 
-        <section class="glass-panel settings-card" aria-labelledby="settings-in-app-notifications">
-            <div class="settings-card-heading">
-                <h2 id="settings-in-app-notifications">{{ tr['settings_in_app_notifications'] }}</h2>
-            </div>
+        <section class="glass-panel settings-card settings-security-card" aria-labelledby="settings-in-app-notifications">
+            <header class="settings-security-heading">
+                <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-bell"></i></span>
+                <h3 id="settings-in-app-notifications">{{ tr['settings_in_app_notifications'] }}</h3>
+            </header>
             {{ notification_row("in-app-alerts-toggle", "in_app_alerts", "in_app_banners_toasts", "show_floating_notifications_while_you_are_using", "fa-bell") }}
         </section>
     </div>
