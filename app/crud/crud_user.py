@@ -4,18 +4,22 @@ All database interactions for the User model live here.
 Endpoints must NOT call db.query(User) directly — use this module instead.
 """
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Optional
 import json
 import secrets
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app.db.session import utc_now
-from app.models.user import User
+from app.models.user import User, UserSecurityEvent
 from app.schemas.user import UserCreate, UserProfileUpdate
 from app.core.security import get_password_hash, verify_totp, get_current_totp_code
+
+
+SECURITY_EVENT_RETENTION = timedelta(days=90)
 
 
 class CRUDUser:
@@ -69,10 +73,13 @@ class CRUDUser:
         if obj_in.full_name is not None:
             db_user.full_name = obj_in.full_name
         if obj_in.email is not None:
+            if obj_in.email != db_user.email:
+                self.record_security_event(db, db_user, "email_changed")
             db_user.email = obj_in.email
         if obj_in.password is not None:
             db_user.hashed_password = get_password_hash(obj_in.password)
             db_user.session_version += 1
+            self.record_security_event(db, db_user, "password_changed")
         if "profile_bio" in obj_in.model_fields_set:
             db_user.profile_bio = obj_in.profile_bio
         for field in ("github_url", "portfolio_url"):
@@ -239,15 +246,13 @@ class CRUDUser:
     # ── MFA — Enable / Disable ───────────────────────────────────────────────
 
     def enable_mfa(self, db: Session, *, db_user: User) -> User:
-        """Mark MFA as enabled after successful TOTP verification."""
-        db_user.is_mfa_enabled = True
-        db.add(db_user)
-        db.commit()
-        db.refresh(db_user)
-        return db_user
+        """Mark MFA as enabled after successful email code verification."""
+        return self.set_mfa_enabled(db, db_user=db_user, enabled=True)
 
     def set_mfa_enabled(self, db: Session, *, db_user: User, enabled: bool) -> User:
         """Toggle MFA on or off."""
+        if bool(db_user.is_mfa_enabled) != enabled:
+            self.record_security_event(db, db_user, "mfa_enabled" if enabled else "mfa_disabled")
         db_user.is_mfa_enabled = enabled
         db.add(db_user)
         db.commit()
@@ -255,6 +260,27 @@ class CRUDUser:
         return db_user
 
     # ── Activity Tracking ────────────────────────────────────────────────────
+
+    def record_security_event(self, db: Session, user: User, action: str) -> None:
+        db.add(UserSecurityEvent(user_id=user.id, action=action))
+
+    def get_recent_security_events(self, db: Session, user_id: int) -> Sequence[UserSecurityEvent]:
+        statement = (
+            select(UserSecurityEvent)
+            .where(
+                UserSecurityEvent.user_id == user_id,
+                UserSecurityEvent.occurred_at >= utc_now() - SECURITY_EVENT_RETENTION,
+            )
+            .order_by(UserSecurityEvent.occurred_at.desc(), UserSecurityEvent.id.desc())
+            .limit(7)
+        )
+        return db.scalars(statement).all()
+
+    def purge_expired_security_events(self, db: Session) -> None:
+        db.execute(delete(UserSecurityEvent).where(
+            UserSecurityEvent.occurred_at < utc_now() - SECURITY_EVENT_RETENTION,
+        ))
+        db.commit()
 
     def touch(self, db: Session, *, db_user: User, ip: str, user_agent: str | None = None) -> User:
         """Update last_active timestamp, last known IP address, and user agent."""

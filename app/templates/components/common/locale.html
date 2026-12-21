@@ -14,7 +14,7 @@
         const id = arena?.state.currentChallenge;
         const draft = arena?.editorInstance?.getValue();
         const edited = id && draft != null && draft !== arena.getOriginalCode(id) && draft !== arena.getSolvedCode(id);
-        const pending = document.querySelector('#settings-action-bar.is-visible, .auth-card input:not([type=checkbox])[placeholder]:not(:placeholder-shown), #ai-chat-input:not(:placeholder-shown)');
+        const pending = document.querySelector('#settings-action-bar.is-visible, #security-password-form[data-dirty], .auth-card input:not([type=checkbox])[placeholder]:not(:placeholder-shown), #ai-chat-input:not(:placeholder-shown)');
         if ((edited || pending) && !confirm(ui.unsaved)) return;
         if (id) history.replaceState({ ...history.state, resumeChallenge: id }, '');
         document.cookie = 'language=' + button.lang + '; Path=/; Max-Age=31536000; SameSite=Lax';

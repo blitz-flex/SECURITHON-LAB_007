@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import column_property, deferred, relationship
 from app.db.session import Base, utc_now
 
@@ -35,15 +35,28 @@ class User(Base):
     github_url = Column(Text, nullable=True)
     portfolio_url = Column(Text, nullable=True)
     notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
-
     mentor_history_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
     mentor_history_revision = Column(Integer, nullable=False, default=0, server_default="0")
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")
     challenge_attempts = relationship("ChallengeAttempt", back_populates="user", cascade="all, delete-orphan")
+    security_events = relationship("UserSecurityEvent", cascade="all, delete-orphan")
 
 
 User.has_avatar = column_property(User.avatar_photo.is_not(None))
+
+
+class UserSecurityEvent(Base):
+    __tablename__ = "user_security_events"
+    __table_args__ = (
+        Index("ix_user_security_events_account_order", "user_id", "occurred_at", "id"),
+        Index("ix_user_security_events_occurred_at", "occurred_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    action = Column(String(32), nullable=False)
+    occurred_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class AIMentorQuota(Base):

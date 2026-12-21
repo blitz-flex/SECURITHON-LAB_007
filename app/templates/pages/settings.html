@@ -3,7 +3,7 @@
 {% block title %}{{ tr['securithon_lab_settings'] }}{% endblock %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{{ url_static('css/pages/settings.css') }}?v=7.0">
+    <link rel="stylesheet" href="{{ url_static('css/pages/settings.css') }}?v=7.2">
     <style>
         .settings-viewport-locked {
             overflow: hidden !important;
@@ -65,6 +65,5 @@
             viewport.classList.add('settings-viewport-locked');
         }
     </script>
-    <script src="{{ url_static('js/utils/qrcode.min.js') }}"></script>
     <script type="module" src="{{ url_static('js/pages/settings.js') }}?v={{ range(1, 10000) | random }}"></script>
 {% endblock %}

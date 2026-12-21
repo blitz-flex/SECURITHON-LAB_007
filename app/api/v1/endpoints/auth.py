@@ -56,7 +56,8 @@ def login_access_token(
             if not issue_code(db, db_user, "login"):
                 raise HTTPException(503, "Email verification is unavailable")
             raise HTTPException(400, "INVALID_MFA_CODE" if x_mfa_code else "MFA_REQUIRED")
-        db.commit()
+    crud.user.record_security_event(db, db_user, "signed_in")
+    db.commit()
     return _session_response(response, db_user)
 
 
@@ -77,6 +78,7 @@ def logout(response: Response, db: Session = Depends(deps.get_db),
            current_user=Depends(deps.get_current_user)):
     current_user.session_version += 1
     current_user.last_active = None
+    crud.user.record_security_event(db, current_user, "sessions_ended")
     db.commit()
     sandbox_manager.remove_user_labs(current_user.id)
     response.delete_cookie("access_token")
@@ -132,6 +134,7 @@ def confirm_password_reset(
     # Update password
     hashed_password = security.get_password_hash(new_password)
     db_user.hashed_password = hashed_password
+    crud.user.record_security_event(db, db_user, "password_reset")
     db.add(db_user)
     db.commit()
     sandbox_manager.remove_user_labs(db_user.id)

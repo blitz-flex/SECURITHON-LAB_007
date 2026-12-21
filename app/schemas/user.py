@@ -105,5 +105,12 @@ class CurrentUserProfile(User):
     portfolio_url: str | None = None
 
 
+class SecurityEvent(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    action: str
+    occurred_at: datetime
+
+
 class UserInDB(UserInDBBase):
     hashed_password: str

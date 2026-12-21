@@ -1,116 +1,103 @@
+{% macro password_field(id, label, placeholder, autocomplete, toggle, toggle_label, describedby='') %}
+<div class="form-group">
+    <label class="form-label" for="{{ id }}">{{ tr[label] }}</label>
+    <div class="input-with-icon input-with-btn">
+        <i class="fas fa-lock input-icon" aria-hidden="true"></i>
+        <input type="password" id="{{ id }}" class="form-control" placeholder="{{ tr[placeholder] }}"
+               autocomplete="{{ autocomplete }}" required{% if describedby %} aria-describedby="{{ describedby }}"{% endif %}>
+        <button type="button" class="input-icon-btn" id="{{ toggle }}" aria-label="{{ tr[toggle_label] }}">
+            <i class="fas fa-eye" aria-hidden="true"></i>
+        </button>
+    </div>
+</div>
+{% endmacro %}
+
 <section class="settings-section settings-tab {% if active_settings_tab == 'security' %}active{% endif %}" id="security">
-    <div class="settings-bento settings-bento--2">
-        <div class="glass-panel glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-key"></i> {{ tr['password_credentials'] }}</h2>
-            </div>
-            <div class="panel-content">
-                <p class="panel-desc">{{ tr['update_your_security_credentials_to_protect_your'] }}</p>
-
-                <div class="form-group">
-                    <label class="form-label" for="current-password-input">
-                        <i class="fas fa-lock label-icon"></i> {{ tr['current_password'] }} <span style="color: var(--set-danger);">*</span>
-                    </label>
-                    <div class="input-with-icon input-with-btn">
-                        <i class="fas fa-shield-cat input-icon"></i>
-                        <input
-                            type="password"
-                            id="current-password-input"
-                            class="form-control"
-                            placeholder="{{ tr['enter_current_password'] }}"
-                            autocomplete="current-password"
-                            required
-                        >
-                        <button type="button" class="input-icon-btn" id="toggle-current-password" aria-label="{{ tr['show_current_password'] }}">
-                            <i class="fas fa-eye" aria-hidden="true"></i>
-                        </button>
+    <div class="settings-security-layout">
+        <div class="settings-security-side">
+            <section class="glass-panel settings-card settings-security-card" aria-labelledby="security-password-title">
+                <header class="settings-security-heading">
+                    <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-key"></i></span>
+                    <div>
+                        <h3 id="security-password-title">{{ tr['settings_change_password'] }}</h3>
+                        <p>{{ tr['settings_password_session_note'] }}</p>
                     </div>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label" for="new-password-input">
-                        <i class="fas fa-fingerprint label-icon"></i> {{ tr['new_password'] }} <span style="color: var(--set-danger);">*</span>
-                    </label>
-                    <div class="input-with-icon input-with-btn">
-                        <i class="fas fa-key input-icon"></i>
-                        <input
-                            type="password"
-                            id="new-password-input"
-                            class="form-control"
-                            placeholder="{{ tr['enter_new_strong_password'] }}"
-                            autocomplete="new-password"
-                            minlength="8"
-                            required
-                            aria-describedby="password-requirements password-match-hint"
-                        >
-                        <button type="button" class="input-icon-btn" id="toggle-new-password" aria-label="{{ tr['show_new_password'] }}">
-                            <i class="fas fa-eye" aria-hidden="true"></i>
-                        </button>
-                    </div>
+                </header>
+                <form id="security-password-form" class="settings-security-body settings-password-form" novalidate>
+                    {{ password_field("current-password-input", "current_password", "enter_current_password",
+                                      "current-password", "toggle-current-password", "show_current_password") }}
+                    {{ password_field("new-password-input", "new_password", "enter_new_strong_password",
+                                      "new-password", "toggle-new-password", "show_new_password",
+                                      "password-requirements password-match-hint") }}
                     <div class="password-strength" id="password-strength-wrap" hidden>
                         <div class="password-strength-track" aria-hidden="true">
                             <div class="password-strength-fill" id="password-strength-fill"></div>
                         </div>
                     </div>
                     <ul class="password-requirements" id="password-requirements">
-                        <li data-rule="length"><i class="fas fa-check-circle req-icon"></i> {{ tr['at_least_8_characters'] }}</li>
-                        <li data-rule="letter"><i class="fas fa-check-circle req-icon"></i> {{ tr['at_least_one_letter'] }}</li>
-                        <li data-rule="digit"><i class="fas fa-check-circle req-icon"></i> {{ tr['at_least_one_number'] }}</li>
+                        <li data-rule="length">{{ tr['at_least_8_characters'] }}</li>
+                        <li data-rule="letter">{{ tr['at_least_one_letter'] }}</li>
+                        <li data-rule="digit">{{ tr['at_least_one_number'] }}</li>
                     </ul>
-                </div>
-
-                <div class="form-group form-group--last">
-                    <label class="form-label" for="verify-password-input">
-                        <i class="fas fa-check-double label-icon"></i> {{ tr['confirm_new_password'] }} <span style="color: var(--set-danger);">*</span>
-                    </label>
-                    <div class="input-with-icon input-with-btn">
-                        <i class="fas fa-lock input-icon"></i>
-                        <input
-                            type="password"
-                            id="verify-password-input"
-                            class="form-control"
-                            placeholder="{{ tr['re_enter_new_password'] }}"
-                            autocomplete="new-password"
-                            minlength="8"
-                            required
-                            aria-describedby="password-match-hint"
-                        >
-                        <button type="button" class="input-icon-btn" id="toggle-verify-password" aria-label="{{ tr['show_confirm_password'] }}">
-                            <i class="fas fa-eye" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                    <p class="form-hint" id="password-match-hint" role="status" aria-live="polite"></p>
+                    {{ password_field("verify-password-input", "confirm_new_password", "re_enter_new_password",
+                                      "new-password", "toggle-verify-password", "show_confirm_password", "password-match-hint") }}
+                    <p class="form-hint" id="password-match-hint" role="status"></p>
                     <p class="form-error" id="password-form-error" role="alert" hidden></p>
-                </div>
-            </div>
+                    <button type="submit" class="btn settings-security-cta" id="security-password-submit">{{ tr['settings_change_password'] }}</button>
+                </form>
+            </section>
+            <section class="glass-panel settings-card settings-security-card" aria-labelledby="security-activity-title">
+                <header class="settings-security-heading">
+                    <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-clock-rotate-left"></i></span>
+                    <h3 id="security-activity-title">{{ tr['settings_security_activity'] }}</h3>
+                </header>
+                <p id="security-activity-status" class="settings-security-copy settings-security-activity-status" role="status"></p>
+                <ul id="security-activity-list" class="settings-security-activity-list" hidden></ul>
+            </section>
         </div>
 
-        <div class="glass-panel glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-envelope-shield"></i> {{ tr['email_two_factor_auth'] }}</h2>
-                <span class="badge badge-mfa" id="mfa-header-badge">{{ tr['off'] }}</span>
-            </div>
-            <div class="panel-content">
-                <p id="mfa-status-desc" class="panel-desc">{{ tr['secure_your_account_by_sending_a_6'] }}</p>
+        <div class="settings-security-side">
+            <section class="glass-panel settings-card settings-security-card" aria-labelledby="security-mfa-title">
+                <header class="settings-security-heading">
+                    <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-shield-halved"></i></span>
+                    <h3 id="security-mfa-title">{{ tr['email_two_factor_auth'] }}</h3>
+                    <span class="settings-security-status" id="mfa-status-badge" role="status">—</span>
+                </header>
+                <div class="settings-security-body">
+                    <p class="settings-security-copy" id="mfa-status-desc">{{ tr['settings_mfa_description'] }}</p>
 
-                <div class="mfa-status-card">
-                    <div class="mfa-status-badge" id="mfa-status-badge" data-state="inactive">
-                        <span class="mfa-dot" id="mfa-status-dot" aria-hidden="true"></span>
-                        <span id="mfa-status-text">{{ tr['inactive'] }}</span>
+                    <div class="settings-security-contact">
+                        <span>{{ tr['settings_recovery_email'] }}</span>
+                        <strong id="security-recovery-email">—</strong>
+                        <a href="/settings/profile#email-input">{{ tr['settings_manage_email'] }} <span aria-hidden="true">→</span></a>
                     </div>
+
+                    <button type="button" id="mfa-toggle-btn" class="btn settings-security-cta" aria-controls="mfa-disable-form" disabled>
+                        {{ tr['enable_email_2fa'] }}
+                    </button>
+                    <form id="mfa-disable-form" class="settings-mfa-disable-form" novalidate hidden>
+                        {{ password_field("mfa-disable-password", "current_password", "enter_current_password",
+                                          "current-password", "toggle-mfa-disable-password", "show_current_password") }}
+                        <p class="form-error" id="mfa-disable-error" role="alert" hidden></p>
+                        <div class="settings-security-actions">
+                            <button type="button" id="mfa-disable-cancel" class="btn btn-secondary">{{ tr['cancel'] }}</button>
+                            <button type="submit" id="mfa-disable-submit" class="btn btn-danger">{{ tr['settings_confirm_disable_mfa'] }}</button>
+                        </div>
+                    </form>
                 </div>
+            </section>
 
-                <ul class="security-tips">
-                    <li><i class="fas fa-envelope tip-icon"></i> {{ tr['verification_codes_delivered_instantly_to_your_inbox'] }}</li>
-                    <li><i class="fas fa-clock tip-icon"></i> {{ tr['each_otp_code_expires_in_5_minutes'] }}</li>
-                </ul>
-
-                <button type="button" id="mfa-toggle-btn" class="btn btn-primary btn-block mfa-toggle-btn">
-                    <i class="fas fa-shield-virus"></i> {{ tr['enable_email_2fa'] }}
-                </button>
-            </div>
-        </div>
-
+            <section class="glass-panel settings-card settings-security-card" aria-labelledby="security-sessions-title">
+                <header class="settings-security-heading">
+                    <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-right-from-bracket"></i></span>
+                    <h3 id="security-sessions-title">{{ tr['settings_sessions_title'] }}</h3>
+                </header>
+                <div class="settings-security-body">
+                    <p class="settings-security-copy">{{ tr['settings_sign_out_all_note'] }}</p>
+                    <button type="button" class="btn btn-danger" id="security-sign-out-all">{{ tr['settings_sign_out_all'] }}</button>
+                    <p class="form-error" id="security-sessions-error" role="alert" hidden></p>
+                </div>
+            </section>
             <section class="glass-panel settings-card settings-security-card" aria-labelledby="mentor-privacy-title">
                 <header class="settings-security-heading">
                     <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-user-shield"></i></span>
@@ -129,6 +116,6 @@
                     <p class="settings-security-copy" id="mentor-privacy-status" role="status"></p>
                 </div>
             </section>
+        </div>
     </div>
 </section>
-

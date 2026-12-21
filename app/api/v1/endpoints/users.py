@@ -59,6 +59,17 @@ def read_user_me(
     return current_user
 
 
+@router.get("/me/security-events", response_model=list[schemas.user.SecurityEvent])
+def read_security_events(
+    response: Response,
+    current_user: User = Depends(deps.get_current_user),
+    db: Session = Depends(deps.get_db),
+):
+    """Return the signed-in user's recent account security events."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return crud.user.get_recent_security_events(db, current_user.id)
+
+
 AVATAR_MAX_BYTES = 4 * 1024 * 1024
 AVATAR_MAX_PIXELS = 16_000_000
 AVATAR_CACHE_HEADERS = {"Cache-Control": "private, no-store"}

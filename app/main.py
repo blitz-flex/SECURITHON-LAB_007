@@ -16,8 +16,9 @@ from fastapi.templating import Jinja2Templates
 from app.api.v1.api import api_router
 from app.api.v1.endpoints.admin.shared import PLATFORM_CONFIG
 from app.core.config import settings
+from app.crud import user as user_crud
 from app.db.migrations import run_db_migrations
-from app.db.session import Base, engine
+from app.db.session import Base, SessionLocal, engine
 from app.middleware.csrf import CSRFMiddleware
 from app.models.user import AIMentorQuota, ChallengeAttempt, User  # noqa: F401 - register models
 from app.models.audit import AuditLog  # noqa: F401 - register audit_logs table
@@ -37,13 +38,30 @@ def _create_templates() -> Jinja2Templates:
     return templates
 
 
+def _purge_expired_security_events() -> None:
+    with SessionLocal() as db:
+        user_crud.purge_expired_security_events(db)
+
+
+async def _run_security_event_cleanup() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(_purge_expired_security_events)
+        except Exception:
+            logger.exception("Could not purge expired account security events")
+        await asyncio.sleep(24 * 60 * 60)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from app.api.v1.endpoints import infrasec
     from app.core.sandbox import sandbox_manager
 
     run_db_migrations(engine)
-    tasks = [asyncio.create_task(log_generator(app.state.log_manager))]
+    tasks = [
+        asyncio.create_task(log_generator(app.state.log_manager)),
+        asyncio.create_task(_run_security_event_cleanup()),
+    ]
     sandbox_manager.start_cleanup_worker()
     try:
         if "test.db" not in os.getenv("DATABASE_URL", ""):
