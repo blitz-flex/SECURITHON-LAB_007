@@ -139,7 +139,7 @@
 
 .settings-page-header {
     flex-shrink: 0;
-    padding: 28px 40px 0;
+    padding: 28px var(--page-gutter) 0;
     border-bottom: none;
 }
 
@@ -171,8 +171,7 @@
 .settings-content {
     position: relative;
     z-index: 2;
-    padding: 24px 40px 16px;
-    max-width: 1600px;
+    padding: 24px var(--page-gutter) 16px;
 }
 
 /* ── Tab sections ── */
@@ -1172,7 +1171,7 @@ body.settings-modal-open {
     }
 
     .settings-page-header {
-        padding: 20px 24px 0;
+        padding-block-start: 20px;
     }
 }
 
@@ -1273,7 +1272,7 @@ body.settings-modal-open {
     }
 
     .settings-content {
-        padding: 16px 16px 80px !important;
+        padding-block: 16px 80px !important;
     }
 
     .settings-action-bar {
@@ -1583,18 +1582,17 @@ body.settings-modal-open {
     }
     
     .settings-content {
-        padding: 16px 16px 80px !important;
+        padding-block: 16px 80px !important;
     }
 
     .settings-page-header {
-        padding: 16px 16px 0 !important;
+        padding-block-start: 16px !important;
     }
 
     .settings-action-bar {
         position: fixed !important;
         bottom: calc(68px + env(safe-area-inset-bottom)) !important;
-        left: 16px !important;
-        right: 16px !important;
+        inset-inline: var(--page-gutter) !important;
         margin: 0 !important;
         z-index: 999 !important;
         width: auto !important;

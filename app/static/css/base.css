@@ -3,11 +3,11 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 /* CORE */
-@import url('core/tokens.css?v=2');
+@import url('core/tokens.css?v=3');
 @import url('core/reset.css');
 
 /* COMPONENTS */
-@import url('components/navbar.css');
+@import url('components/navbar.css?v=2');
 @import url('components/glass.css');
 
 /* SHARED TELEMETRY */

@@ -169,7 +169,7 @@
 /* 3. Tab Content Area */
 .tab-content {
     display: none;
-    padding: 28px 40px 40px;
+    padding: 28px var(--page-gutter) 40px;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -784,7 +784,7 @@ select option {
     }
     
     .tab-content {
-        padding: 20px;
+        padding-block: 20px;
         overflow: visible;
     }
     

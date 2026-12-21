@@ -9,9 +9,7 @@
     grid-template-columns: minmax(0, 1fr) clamp(320px, 34%, 408px);
     align-items: start;
     gap: 16px;
-    max-width: 1240px;
-    margin-inline: auto;
-    padding: 20px 12px;
+    padding: 20px var(--page-gutter);
     position: relative;
 }
 
