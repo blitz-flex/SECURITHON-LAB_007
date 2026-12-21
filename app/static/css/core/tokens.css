@@ -6,6 +6,7 @@
     --space-4: 24px;
     --space-5: 32px;
     --space-6: 48px;
+    --page-gutter: clamp(12px, 2vw, 32px);
 
     /* Elite Color Palette */
     --bg-midnight: #030508;

@@ -5,7 +5,7 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     display: flex;
     align-items: center;
-    padding: 0 2rem;
+    padding-inline: var(--page-gutter);
     z-index: 1000;
     position: sticky;
     top: 0;
@@ -289,7 +289,6 @@
 
 @media (max-width: 992px) {
     .nav-tabs { display: none; }
-    .topbar { padding: 0 1rem; }
     .logo-text { font-size: 0.8rem; }
     
     .mobile-bottom-bar {
