@@ -98,7 +98,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.arena = new Arena({ challenges: {} });
     window.arena.init();
 
-    const editorPreferences = document.getElementById('arena-editor-preferences');
+    const themeTrigger = document.getElementById('arena-editor-theme-trigger');
+    const themeMenu = document.getElementById('arena-editor-theme-menu');
     const themeSelect = document.getElementById('arena-editor-theme');
     const { editorTheme } = readEditorSettings();
     if ([...themeSelect.options].some(option => option.value === editorTheme)) {
@@ -111,14 +112,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.arena.applyEditorTheme();
     });
 
-    editorPreferences.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape' || !editorPreferences.open) return;
-        editorPreferences.open = false;
-        editorPreferences.querySelector('summary').focus();
+    function positionThemeMenu() {
+        const trigger = themeTrigger.getBoundingClientRect();
+        themeMenu.dataset.placement = trigger.left >= 166 ? 'left' : 'above';
+        themeMenu.style.setProperty('--editor-theme-anchor-x', `${trigger.left}px`);
+        themeMenu.style.setProperty('--editor-theme-anchor-top', `${trigger.top}px`);
+        themeMenu.style.setProperty('--editor-theme-control-height', `${trigger.height}px`);
+        themeMenu.style.setProperty('--editor-theme-anchor-y', `${trigger.top + trigger.height / 2}px`);
+    }
+
+    themeMenu.addEventListener('beforetoggle', (event) => {
+        if (event.newState === 'open') positionThemeMenu();
     });
-    document.addEventListener('click', (event) => {
-        if (!editorPreferences.contains(event.target)) editorPreferences.open = false;
+    window.addEventListener('resize', () => {
+        if (themeMenu.matches(':popover-open')) positionThemeMenu();
     });
+    window.addEventListener('scroll', () => {
+        if (themeMenu.matches(':popover-open')) positionThemeMenu();
+    }, { capture: true, passive: true });
 
     const CURRICULUM_POLL_MS = 5 * 60 * 1000;
     const requestedTrack = new URLSearchParams(window.location.search).get('track');
