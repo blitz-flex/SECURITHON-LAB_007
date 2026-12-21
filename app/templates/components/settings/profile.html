@@ -1,55 +1,40 @@
 <section class="settings-section settings-tab {% if (active_settings_tab or 'profile') == 'profile' %}active{% endif %}" id="profile">
-    <div class="settings-bento settings-bento--2">
-        <div class="glass-panel glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-id-card"></i> {{ tr['profile_identity'] }}</h2>
-                <span class="badge badge-online"><i class="fas fa-circle badge-dot"></i> {{ tr['active'] }}</span>
-            </div>
-            <div class="panel-content">
-                <p class="panel-desc">{{ tr['manage_your_identity_and_how_you_appear'] }}</p>
-                
-                <div class="profile-avatar-section">
-                    <div class="profile-avatar-wrapper">
-                        <div class="profile-avatar-inner" id="profile-avatar-initials">
-                            <i class="fas fa-user-astronaut"></i>
-                        </div>
-                        <div class="profile-avatar-glow"></div>
-                    </div>
-                    <div class="profile-avatar-info">
-                        <span class="profile-avatar-title" id="profile-avatar-name-display">{{ tr['operative'] }}</span>
-                        <span class="profile-avatar-subtitle">{{ tr['securithon_operative'] }}</span>
-                    </div>
+    <div class="settings-profile-layout">
+        <div class="glass-panel settings-card settings-profile-card" aria-labelledby="profile-identity-title">
+            <header class="profile-avatar-section">
+                <div class="profile-avatar-inner" aria-hidden="true">
+                    <i class="fas fa-terminal" id="profile-avatar-placeholder"></i>
+                    <img id="profile-avatar-photo" alt="" width="56" height="56" hidden>
                 </div>
-
+                <div class="profile-avatar-info">
+                    <h2 class="profile-avatar-title" id="profile-identity-title">{{ tr['profile_identity'] }}</h2>
+                    <p class="settings-profile-note" id="profile-avatar-hint">{{ tr['settings_avatar_hint'] }}</p>
+                </div>
+                <div class="profile-avatar-actions">
+                    <input type="file" id="profile-avatar-file" accept="image/jpeg,image/png,image/webp" hidden>
+                    <button type="button" class="profile-avatar-button" id="profile-avatar-upload" aria-describedby="profile-avatar-hint">
+                        <i class="fas fa-upload" aria-hidden="true"></i> <span id="profile-avatar-upload-label">{{ tr['settings_avatar_upload'] }}</span>
+                    </button>
+                </div>
+                <p class="profile-avatar-status" id="profile-avatar-status" role="status"></p>
+            </header>
+            <div class="settings-profile-fields">
                 <div class="form-group">
                     <label class="form-label" for="display-name-input">
-                        <i class="fas fa-user-tag label-icon"></i> {{ tr['display_name'] }}
+                        {{ tr['display_name'] }}
                     </label>
                     <div class="input-with-icon">
-                        <i class="fas fa-user input-icon"></i>
+                        <i class="fas fa-user input-icon" aria-hidden="true"></i>
                         <input type="text" id="display-name-input" class="form-control" placeholder="{{ tr['your_operative_handle'] }}" autocomplete="nickname">
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="email-input">
-                        <i class="fas fa-envelope label-icon"></i> {{ tr['email_address'] }}
-                    </label>
-                    <div class="input-with-icon">
-                        <i class="fas fa-at input-icon"></i>
-                        <input type="email" id="email-input" class="form-control" placeholder="{{ tr['your_email_address'] }}" autocomplete="email">
-                    </div>
-                    <input type="password" id="email-confirm-password" class="form-control" autocomplete="current-password"
-                           aria-label="{{ tr['confirm_password_to_change_email'] }}" placeholder="{{ tr['current_password_to_change_email'] }}">
-                </div>
-
-
-                <div class="form-group form-group--last">
-                    <label class="form-label" for="spec-trigger">
-                        <i class="fas fa-crosshairs label-icon"></i> {{ tr['specialization'] }}
+                    <label class="form-label" id="spec-label" for="spec-trigger">
+                        {{ tr['specialization'] }}
                     </label>
                     <div class="custom-select-wrapper" id="specialization-wrapper">
-                        <div class="custom-select-trigger" id="spec-trigger" tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false">
+                        <div class="custom-select-trigger" id="spec-trigger" tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="spec-label spec-value">
                             <span class="custom-select-value" id="spec-value">{{ tr['red_team_pentesting'] }}</span>
                             <i class="fas fa-chevron-down custom-select-chevron" aria-hidden="true"></i>
                         </div>
@@ -76,40 +61,69 @@
                         <input type="hidden" id="specialization-input" value="Red Team / Pentesting">
                     </div>
                 </div>
-            </div>
-        </div>
 
-        <div class="glass-panel glass-panel--progress glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-chart-line"></i> {{ tr['operative_progress'] }}</h2>
-                <span class="badge badge-elite"><i class="fas fa-sync-alt fa-spin"></i> {{ tr['synced'] }}</span>
-            </div>
-            <div class="panel-content progress-panel">
-                <div class="progress-hero">
-                    <div class="progress-rank-badge" aria-hidden="true">
-                        <i class="fas fa-shield-halved"></i>
+                <div class="form-group settings-profile-wide">
+                    <label class="form-label" for="email-input">
+                        {{ tr['email_address'] }}
+                    </label>
+                    <div class="input-with-icon">
+                        <i class="fas fa-at input-icon" aria-hidden="true"></i>
+                        <input type="email" id="email-input" class="form-control" placeholder="{{ tr['your_email_address'] }}" autocomplete="email" aria-describedby="profile-email-note">
                     </div>
-                    <div class="progress-hero-text">
-                        <span class="progress-hero-label">{{ tr['current_rank_tier'] }}</span>
-                        <span class="progress-rank-value" id="profile-rank">{{ tr['recruit'] }}</span>
-                    </div>
-                </div>
-
-                <div class="progress-xp-card">
-                    <div class="progress-xp-row">
-                        <span class="progress-xp-label"><i class="fas fa-bolt"></i> {{ tr['experience_points'] }}</span>
-                        <span class="progress-xp-value"><span id="profile-xp">0</span> <span class="xp-unit">XP</span></span>
-                    </div>
-                    <div class="bar-container progress-bar">
-                        <div class="bar-fill xp-bar-fill" id="xp-bar-fill" style="width: 0%"></div>
-                    </div>
-                    <div class="progress-xp-meta">
-                        <span id="profile-xp-into"><i class="fas fa-bullseye"></i> 0 / 1,000 XP</span>
-                        <span id="profile-xp-next">{{ tr['1_000_xp_to_next_rank'] }}</span>
-                    </div>
+                    <p class="settings-profile-note" id="profile-email-note">{{ tr['settings_profile_email_note'] }}</p>
+                    <input type="password" id="email-confirm-password" class="form-control" autocomplete="current-password" hidden
+                           aria-label="{{ tr['confirm_password_to_change_email'] }}" placeholder="{{ tr['current_password_to_change_email'] }}">
                 </div>
             </div>
+            <section class="settings-profile-details" aria-labelledby="profile-details-title">
+                <h3 id="profile-details-title">{{ tr['settings_profile_details'] }}</h3>
+                <div class="settings-profile-fields">
+                    <div class="form-group settings-profile-wide">
+                        <label class="form-label" for="profile-bio-input">{{ tr['settings_profile_bio'] }}</label>
+                        <textarea id="profile-bio-input" class="form-control" rows="3" maxlength="240"
+                                  aria-describedby="profile-bio-note"></textarea>
+                        <p class="settings-profile-note" id="profile-bio-note">{{ tr['settings_profile_bio_hint'] }}</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="github-url-input">GitHub</label>
+                        <div class="input-with-icon">
+                            <i class="fab fa-github input-icon" aria-hidden="true"></i>
+                            <input type="url" id="github-url-input" class="form-control" placeholder="https://github.com/…" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="portfolio-url-input">{{ tr['settings_profile_portfolio'] }}</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-link input-icon" aria-hidden="true"></i>
+                            <input type="url" id="portfolio-url-input" class="form-control" placeholder="https://…" autocomplete="url">
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
+        <aside class="settings-profile-overview" aria-label="{{ tr['account'] }}">
+            <section class="glass-panel settings-card settings-profile-account" aria-labelledby="profile-account-title">
+                <div class="settings-card-heading">
+                    <h2 id="profile-account-title">{{ tr['account'] }}</h2>
+                </div>
+                <dl class="settings-profile-facts">
+                    <div>
+                        <dt>{{ tr['operator_handle'] }}</dt>
+                        <dd id="profile-account-username">—</dd>
+                    </div>
+                    <div>
+                        <dt>{{ tr['settings_member_since'] }}</dt>
+                        <dd><time id="profile-account-created">—</time></dd>
+                    </div>
+                    <div>
+                        <dt>{{ tr['email_two_factor_auth'] }}</dt>
+                        <dd><span class="settings-profile-status" id="profile-account-mfa" role="status">—</span></dd>
+                    </div>
+                </dl>
+                <a class="settings-profile-link" href="/settings/security">
+                    {{ tr['security_access'] }} <span aria-hidden="true">→</span>
+                </a>
+            </section>
+        </aside>
     </div>
 </section>
-

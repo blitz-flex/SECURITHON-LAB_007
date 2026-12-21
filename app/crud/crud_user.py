@@ -29,6 +29,12 @@ class CRUDUser:
         """Fetch a user by username (case-sensitive)."""
         return db.query(User).filter(User.username == username).first()
 
+    def get_avatar_photo(self, db: Session, username: str, *, include_inactive: bool = False) -> str | None:
+        statement = select(User.avatar_photo).where(User.username == username)
+        if not include_inactive:
+            statement = statement.where(User.is_active.is_(True))
+        return db.execute(statement).scalar_one_or_none()
+
     def get_by_email(self, db: Session, email: str) -> Optional[User]:
         """Fetch a user by email address."""
         return db.query(User).filter(User.email == email).first()
@@ -59,7 +65,7 @@ class CRUDUser:
     # ── Update — Profile ─────────────────────────────────────────────────────
 
     def update_profile(self, db: Session, *, db_user: User, obj_in: UserProfileUpdate) -> User:
-        """Update display name, email and/or password."""
+        """Update account details and explicitly supplied profile fields."""
         if obj_in.full_name is not None:
             db_user.full_name = obj_in.full_name
         if obj_in.email is not None:
@@ -67,6 +73,12 @@ class CRUDUser:
         if obj_in.password is not None:
             db_user.hashed_password = get_password_hash(obj_in.password)
             db_user.session_version += 1
+        if "profile_bio" in obj_in.model_fields_set:
+            db_user.profile_bio = obj_in.profile_bio
+        for field in ("github_url", "portfolio_url"):
+            if field in obj_in.model_fields_set:
+                value = getattr(obj_in, field)
+                setattr(db_user, field, str(value) if value else None)
         db.add(db_user)
         db.commit()
         db.refresh(db_user)
@@ -155,6 +167,7 @@ class CRUDUser:
                 User.id,
                 User.username,
                 User.full_name,
+                User.has_avatar.label("has_avatar"),
                 User.points,
                 User.solved_labs,
                 User.leaderboard_efficiency_total,

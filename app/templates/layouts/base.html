@@ -91,6 +91,7 @@
     </script>
     {% block extra_css %}{% endblock %}
     {% include "components/common/locale.html" %}
+    <script type="module" src="{{ url_static('js/utils/avatars.js') }}?v=1"></script>
 </head>
 
 <body>
@@ -187,6 +188,7 @@
             const ptsPill = document.getElementById('topbar-pts');
             const rankPill = document.getElementById('topbar-rank');
             const userMenuBtn = document.getElementById('userMenuBtn');
+            const userMenuInitials = document.getElementById('userMenuInitials');
             const userDropdown = document.getElementById('userDropdown');
 
             function isAdminUser(u) {
@@ -217,16 +219,16 @@
                 document.documentElement.classList.toggle('is-admin-mode', admin);
                 document.body.classList.toggle('is-admin-mode', admin);
 
-                if (userMenuBtn) {
+                if (userMenuBtn && userMenuInitials) {
                     if (admin) {
-                        userMenuBtn.innerHTML = '<i class="fas fa-user-shield"></i>';
+                        userMenuInitials.innerHTML = '<i class="fas fa-user-shield"></i>';
                         userMenuBtn.title = 'SYSTEM_ADMIN';
                     } else {
                         userMenuBtn.title = '';
                         if (name) {
-                            userMenuBtn.innerText = name.substring(0, 2).toUpperCase();
+                            userMenuInitials.textContent = Array.from(name).slice(0, 2).join('').toUpperCase();
                         } else {
-                            userMenuBtn.innerHTML = '<i class="fas fa-user"></i>';
+                            userMenuInitials.innerHTML = '<i class="fas fa-user"></i>';
                         }
                     }
                 }

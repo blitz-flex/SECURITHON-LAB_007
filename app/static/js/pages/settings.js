@@ -8,25 +8,28 @@ const sections = {
     'security': { title: ui.security_access, desc: ui.password_and_multi_factor_authentication },
     'notifications': { title: ui.notifications_alerts, desc: ui.manage_your_email_and_in_app },
     'editor': { title: ui.code_editor, desc: ui.arena_editor_theme_and_typography },
-    'terminal': { title: ui.terminal_ui, desc: ui.terminal_display_and_cursor_preferences }
 };
 const tabRoutes = {
     profile: '/settings/profile',
     security: '/settings/security',
     notifications: '/settings/notifications',
     editor: '/settings/editor',
-    terminal: '/settings/terminal',
 };
 const routeTabs = Object.fromEntries(Object.entries(tabRoutes).map(([tab, route]) => [route, tab]));
 
 let openCustomSelect = null;
 let settingsBaseline = null;
 let suppressDirtyCheck = false;
-
-const RANK_MAP = {
-    1: ui.recruit, 2: ui.rookie, 3: ui.scout, 4: ui.analyst, 5: ui.specialist,
-    6: ui.expert, 7: ui.senior, 8: ui.principal, 9: ui.elite, 10: ui.master,
+const profileDetailFields = {
+    profile_bio: '#profile-bio-input',
+    github_url: '#github-url-input',
+    portfolio_url: '#portfolio-url-input',
 };
+const savedProfileDetails = {};
+
+function readProfileDetails() {
+    return Object.fromEntries(Object.entries(profileDetailFields).map(([key, selector]) => [key, $(selector).value.trim()]));
+}
 
 function collectFormState() {
     return {
@@ -35,24 +38,27 @@ function collectFormState() {
         specialization: $('#specialization-input')?.value || 'Red Team / Pentesting',
         editorTheme: $('#editor-theme-select')?.value || 'default',
         editorFont: $('#editor-font-select')?.value || 'jetbrains',
-        terminalTyping: $('#terminal-typing-select')?.value || 'standard',
-        terminalCursorStyle: $('#terminal-cursor-style')?.value || 'underline',
-        terminalCursorBlink: $('#terminal-cursor-blink')?.value || 'true',
-        terminalFontSize: String(parseInt($('#terminal-font-size')?.value, 10) || 13),
         newPassword: $('#new-password-input')?.value || '',
         verifyPassword: $('#verify-password-input')?.value || '',
+        ...readProfileDetails(),
     };
 }
 
 function captureSettingsBaseline() {
-    settingsBaseline = collectFormState();
+    settingsBaseline = { ...collectFormState(), ...savedProfileDetails };
     updateDirtyState();
 }
 
 function updateDirtyState() {
     const bar = document.getElementById('settings-action-bar');
     if (!bar || suppressDirtyCheck || !settingsBaseline) return;
-    const dirty = JSON.stringify(collectFormState()) !== JSON.stringify(settingsBaseline);
+    const current = collectFormState();
+    const dirty = JSON.stringify(current) !== JSON.stringify(settingsBaseline);
+    const emailPassword = $('#email-confirm-password');
+    if (emailPassword) {
+        emailPassword.hidden = current.email === settingsBaseline.email;
+        if (emailPassword.hidden) emailPassword.value = '';
+    }
     bar.classList.toggle('is-visible', dirty);
     bar.setAttribute('aria-hidden', dirty ? 'false' : 'true');
     if (openCustomSelect?.trigger && openCustomSelect?.options) {
@@ -74,40 +80,11 @@ function runWithoutDirtyTracking(fn) {
     }
 }
 
-function updateProgressPanel(points) {
-    const pts = Math.max(0, Number(points) || 0);
-    const lvl = Math.floor(pts / 1000) + 1;
-    const rank = (RANK_MAP[Math.min(lvl, 10)] || ui.recruit).toUpperCase();
-    const xpIntoLevel = pts % 1000;
-    const pct = xpIntoLevel / 10;
-    const toNext = 1000 - xpIntoLevel;
-
-    const rankEl = $('#profile-rank');
-    if (rankEl) rankEl.textContent = rank;
-    const xpEl = $('#profile-xp');
-    if (xpEl) xpEl.textContent = pts.toLocaleString(document.documentElement.lang);
-    const fillEl = document.getElementById('xp-bar-fill');
-    if (fillEl) fillEl.style.width = pct + '%';
-
-    const intoEl = $('#profile-xp-into');
-    if (intoEl) intoEl.textContent = `${xpIntoLevel.toLocaleString(document.documentElement.lang)} / ${(1000).toLocaleString(document.documentElement.lang)} XP`;
-    const nextEl = $('#profile-xp-next');
-    if (nextEl) {
-        nextEl.textContent = toNext > 0
-            ? `${toNext.toLocaleString(document.documentElement.lang)} XP ${ui.next_rank}`
-            : ui.rank_tier_cap_reached;
-    }
-}
-
 function initSettingsDirtyTracking() {
-    ['#display-name-input', '#email-input', '#new-password-input', '#verify-password-input'].forEach((sel) => {
+    ['#display-name-input', '#email-input', '#new-password-input', '#verify-password-input', ...Object.values(profileDetailFields)].forEach((sel) => {
         const el = document.querySelector(sel);
         el?.addEventListener('input', () => {
             markSettingsDirty();
-            if (sel === '#display-name-input') {
-                const avatarName = document.getElementById('profile-avatar-name-display');
-                if (avatarName) avatarName.textContent = el.value.trim() || ui.operative;
-            }
         });
         el?.addEventListener('change', markSettingsDirty);
     });
@@ -609,9 +586,13 @@ function initCustomSelects() {
 
 export function switchTab(tabId, element, options = {}) {
     if (!sections[tabId]) return;
-    // Toggle Nav
+    document.querySelectorAll('.settings-nav-item').forEach(item => {
+        const active = item === element;
+        item.classList.toggle('active', active);
+        if (active) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
     if (element) {
-        element.classList.add('active');
         if (typeof element.scrollIntoView === 'function') {
             element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
         }
@@ -627,16 +608,6 @@ export function switchTab(tabId, element, options = {}) {
     const descEl = $('#current-section-desc');
     if (titleEl) titleEl.innerText = sections[tabId].title;
     if (descEl) descEl.innerText = sections[tabId].desc;
-
-    // Update Mobile Dropdown Label
-    const mobileLabel = document.getElementById('mobileActiveTabLabel');
-    if (mobileLabel && element) {
-        mobileLabel.innerHTML = element.innerHTML;
-    }
-    const sidebar = document.querySelector('.settings-sidebar');
-    if (sidebar) {
-        sidebar.classList.remove('open');
-    }
 
     // Reset Scroll
     const scrollEl = $('.settings-scroll');
@@ -661,10 +632,6 @@ export async function saveSettings(event) {
         specialization: $('#specialization-input')?.value || 'Red Team / Pentesting',
         editorTheme: $('#editor-theme-select')?.value || 'default',
         editorFont: $('#editor-font-select')?.value || 'jetbrains',
-        terminalTyping: $('#terminal-typing-select')?.value || 'standard',
-        terminalCursorStyle: $('#terminal-cursor-style')?.value || 'underline',
-        terminalCursorBlink: $('#terminal-cursor-blink')?.value || 'true',
-        terminalFontSize: parseInt($('#terminal-font-size')?.value, 10) || 13,
     };
 
     
@@ -685,11 +652,6 @@ export async function saveSettings(event) {
     }
     clearPasswordFormError();
     
-    // Save locally
-    const saved = JSON.parse(localStorage.getItem('seclab_settings') || '{}');
-    const updatedSettings = { ...saved, ...settings };
-    localStorage.setItem('seclab_settings', JSON.stringify(updatedSettings));
-
     // Backend API Sync
     const token = localStorage.getItem('token');
     if (token) {
@@ -697,6 +659,10 @@ export async function saveSettings(event) {
             const payload = {
                 full_name: settings.displayName
             };
+            const details = readProfileDetails();
+            for (const [key, value] of Object.entries(details)) {
+                if (value !== (savedProfileDetails[key] || '')) payload[key] = value;
+            }
             if (settings.email) {
                 payload.email = settings.email;
                 payload.current_password = $('#email-confirm-password')?.value || '';
@@ -727,6 +693,10 @@ export async function saveSettings(event) {
                     return;
                 }
                 if ($('#email-confirm-password')) $('#email-confirm-password').value = '';
+                for (const [key, selector] of Object.entries(profileDetailFields)) {
+                    const input = $(selector);
+                    if (input.value.trim() === details[key]) input.value = data[key] || '';
+                }
                 window.updateUI(data);
                 showToast(ui.profile_updated_successfully, 'success');
             } else {
@@ -753,14 +723,21 @@ export async function saveSettings(event) {
 
         } catch (e) {
             console.error("Failed to sync settings with backend:", e);
+            showToast(ui.could_not_save_profile_changes, 'error');
+            btn.innerText = originalText;
+            btn.disabled = false;
+            return;
         }
     }
 
+    const saved = JSON.parse(localStorage.getItem('seclab_settings') || '{}');
+    localStorage.setItem('seclab_settings', JSON.stringify({ ...saved, ...settings }));
+
     // Update topbar initials immediately
-    const userMenuBtn = document.getElementById('userMenuBtn');
+    const userMenuInitials = document.getElementById('userMenuInitials');
     const isSuper = localStorage.getItem('is_admin') === 'true';
-    if (userMenuBtn && settings.displayName && !isSuper) {
-        userMenuBtn.innerText = settings.displayName.substring(0, 2).toUpperCase();
+    if (userMenuInitials && settings.displayName && !isSuper) {
+        userMenuInitials.textContent = Array.from(settings.displayName).slice(0, 2).join('').toUpperCase();
     }
     
     // Update local profile name
@@ -795,7 +772,12 @@ export function discardChanges(event) {
 
     runWithoutDirtyTracking(() => {
         const dInput = $('#display-name-input');
-        if (dInput) dInput.value = saved.displayName || defaultName;
+        if (dInput) {
+            dInput.value = saved.displayName || defaultName;
+        }
+        for (const [key, selector] of Object.entries(profileDetailFields)) {
+            $(selector).value = savedProfileDetails[key] || '';
+        }
 
         const eInput = $('#email-input');
         if (eInput) eInput.value = localStorage.getItem('user_email') || saved.email || '';
@@ -803,17 +785,12 @@ export function discardChanges(event) {
         const pName = $('#user-fullname');
         if (pName) pName.innerText = saved.displayName || defaultName;
 
-
         setSpecialization(saved.specialization || 'Red Team / Pentesting');
         closeAllCustomSelects();
         resetPasswordFields();
 
         setCustomSelectByHiddenId('editor-theme-select', saved.editorTheme || 'default');
         setCustomSelectByHiddenId('editor-font-select', saved.editorFont || 'jetbrains');
-        setCustomSelectByHiddenId('terminal-typing-select', saved.terminalTyping || 'standard');
-        setCustomSelectByHiddenId('terminal-cursor-style', saved.terminalCursorStyle || 'underline');
-        setCustomSelectByHiddenId('terminal-cursor-blink', saved.terminalCursorBlink || 'true');
-        setCustomSelectByHiddenId('terminal-font-size', String(saved.terminalFontSize || 13));
     });
 
     setTimeout(() => {
@@ -831,6 +808,11 @@ let isMfaEnabled = false;
 
 export function updateMfaUI(enabled) {
     isMfaEnabled = !!enabled;
+    const profileStatus = $('#profile-account-mfa');
+    if (profileStatus) {
+        profileStatus.textContent = isMfaEnabled ? ui.active : ui.inactive;
+        profileStatus.dataset.state = isMfaEnabled ? 'active' : 'inactive';
+    }
     const desc = document.getElementById('mfa-status-desc');
     const btn = document.getElementById('mfa-toggle-btn');
     const badge = document.getElementById('mfa-status-badge');
@@ -1022,6 +1004,7 @@ export function toggleMfa() {
         openMfaSetup();
     }
 }
+
 async function loadNotificationPreferences() {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -1080,6 +1063,71 @@ function initNotificationsPage() {
     });
 }
 
+function initProfileAvatar() {
+    const fileInput = $('#profile-avatar-file');
+    if (!fileInput) return;
+    const upload = $('#profile-avatar-upload');
+    const uploadLabel = $('#profile-avatar-upload-label');
+    const photo = $('#profile-avatar-photo');
+    const placeholder = $('#profile-avatar-placeholder');
+    const status = $('#profile-avatar-status');
+    let photoUrl;
+
+    const showPhoto = (blob) => {
+        if (photoUrl) URL.revokeObjectURL(photoUrl);
+        photoUrl = blob ? URL.createObjectURL(blob) : null;
+        if (photoUrl) photo.src = photoUrl;
+        else photo.removeAttribute('src');
+        photo.hidden = !photoUrl;
+        placeholder.hidden = !!photoUrl;
+        uploadLabel.textContent = photoUrl ? ui.avatar_replace : ui.avatar_upload;
+    };
+
+    const request = async (method, file) => {
+        upload.disabled = true;
+        status.dataset.error = 'false';
+        status.textContent = method === 'GET' ? '' : ui.avatar_uploading;
+        try {
+            const response = await fetch('/api/v1/users/me/avatar', {
+                method,
+                headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+                body: file,
+            });
+            if (!response.ok) {
+                status.dataset.error = 'true';
+                status.textContent = response.status === 413 ? ui.avatar_too_large
+                    : response.status === 415 ? ui.avatar_invalid_image : ui.avatar_request_failed;
+                return;
+            }
+            const photo = response.status === 204 ? null : await response.blob();
+            showPhoto(photo);
+            if (method !== 'GET') {
+                document.dispatchEvent(new CustomEvent('profileAvatarChanged', { detail: photo }));
+                status.textContent = ui.avatar_saved;
+            }
+        } catch {
+            status.dataset.error = 'true';
+            status.textContent = ui.avatar_request_failed;
+        } finally {
+            upload.disabled = false;
+        }
+    };
+
+    upload.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        fileInput.value = '';
+        if (!file) return;
+        if (file.size > 4 * 1024 * 1024) {
+            status.dataset.error = 'true';
+            status.textContent = ui.avatar_too_large;
+            return;
+        }
+        request('PUT', file);
+    });
+    request('GET');
+}
+
 
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1090,7 +1138,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const sync = (user) => {
         const points = user.points || 0;
         localStorage.setItem('user_xp', String(points));
-        updateProgressPanel(points);
+        const username = $('#profile-account-username');
+        if (username && user.username) username.textContent = user.username;
+        const memberSince = $('#profile-account-created');
+        if (memberSince && user.created_at) {
+            const date = user.created_at.slice(0, 10);
+            const joined = new Date(date);
+            const lang = document.documentElement.lang;
+            memberSince.dateTime = date;
+            memberSince.textContent = lang === 'ka'
+                ? `${joined.getUTCDate()} ${ui.months[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`
+                : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(joined);
+        }
 
         if (user.email) {
             const emailInput = $('#email-input');
@@ -1109,14 +1168,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (input) input.value = name;
             const profileName = $('#user-fullname');
             if (profileName) profileName.innerText = name;
-            const avatarName = $('#profile-avatar-name-display');
-            if (avatarName) avatarName.innerText = name;
-            captureSettingsBaseline();
-        } else {
-            const avatarName = $('#profile-avatar-name-display');
-            if (avatarName) avatarName.innerText = saved.displayName;
-            captureSettingsBaseline();
         }
+        for (const [key, selector] of Object.entries(profileDetailFields)) {
+            if (!Object.hasOwn(user, key)) continue;
+            const input = $(selector);
+            const value = user[key] || '';
+            if (input.value.trim() === (savedProfileDetails[key] || '')) input.value = value;
+            savedProfileDetails[key] = value;
+        }
+        captureSettingsBaseline();
 
         // Sync MFA UI state with user database record
         if (user.hasOwnProperty('is_mfa_enabled')) {
@@ -1144,16 +1204,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (saved.editorTheme) setCustomSelectByHiddenId('editor-theme-select', saved.editorTheme);
     if (saved.editorFont) setCustomSelectByHiddenId('editor-font-select', saved.editorFont);
-    if (saved.terminalTyping) setCustomSelectByHiddenId('terminal-typing-select', saved.terminalTyping);
-    if (saved.terminalCursorStyle) setCustomSelectByHiddenId('terminal-cursor-style', saved.terminalCursorStyle);
-    if (saved.terminalCursorBlink) setCustomSelectByHiddenId('terminal-cursor-blink', saved.terminalCursorBlink);
-    if (saved.terminalFontSize) setCustomSelectByHiddenId('terminal-font-size', String(saved.terminalFontSize));
-
-    // Profile progress from cache when API user is not loaded yet
-    const cachedPoints = parseInt(localStorage.getItem('user_xp') || '0', 10);
-    if (!window.currentUser) {
-        updateProgressPanel(cachedPoints);
-    }
 
     const defaultName = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
     const dInput = $('#display-name-input');
@@ -1170,6 +1220,7 @@ document.addEventListener('DOMContentLoaded', () => {
     captureSettingsBaseline();
 
     if (window.currentUser) sync(window.currentUser);
+    initProfileAvatar();
 
     refreshMfaStatusFromServer();
 
@@ -1191,14 +1242,6 @@ document.addEventListener('DOMContentLoaded', () => {
             switchTab(tab, item);
         });
     });
-
-    const toggle = document.getElementById('mobileSettingsToggle');
-    const sidebar = document.querySelector('.settings-sidebar');
-    if (toggle && sidebar) {
-        toggle.addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-        });
-    }
 
     const initialTab = getTabFromPath();
     if (initialTab) {

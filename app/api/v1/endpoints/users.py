@@ -3,9 +3,12 @@ Users Router
 Uses CRUDUser repository — no direct db.query() calls here.
 MFA request/response schemas are defined locally (small, endpoint-specific models).
 """
+from base64 import b64decode, b64encode
+from io import BytesIO
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
@@ -47,13 +50,72 @@ class LabProgressSync(BaseModel):
 
 # ── Profile ──────────────────────────────────────────────────────────────────
 
-@router.get("/me", response_model=schemas.user.User)
+@router.get("/me", response_model=schemas.user.CurrentUserProfile)
 def read_user_me(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Return the currently authenticated user's profile."""
     return current_user
+
+
+AVATAR_MAX_BYTES = 4 * 1024 * 1024
+AVATAR_MAX_PIXELS = 16_000_000
+AVATAR_CACHE_HEADERS = {"Cache-Control": "private, no-store"}
+
+
+async def read_avatar_upload(request: Request) -> bytes:
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > AVATAR_MAX_BYTES:
+            raise HTTPException(413, "AVATAR_TOO_LARGE")
+        data.extend(chunk)
+    return bytes(data)
+
+
+def avatar_response(photo: str | None) -> Response:
+    if not photo:
+        return Response(status_code=204, headers=AVATAR_CACHE_HEADERS)
+    return Response(b64decode(photo), media_type="image/jpeg", headers=AVATAR_CACHE_HEADERS)
+
+
+@router.get("/me/avatar", response_class=Response)
+def read_avatar(current_user: User = Depends(deps.get_current_user)) -> Response:
+    return avatar_response(current_user.avatar_photo)
+
+
+@router.get("/avatars/{username}", response_class=Response)
+def read_account_avatar(
+    username: str,
+    viewer: User = Depends(deps.get_current_user),
+    db: Session = Depends(deps.get_db),
+) -> Response:
+    photo = crud.user.get_avatar_photo(db, username, include_inactive=viewer.is_superuser)
+    return avatar_response(photo)
+
+
+@router.put("/me/avatar", response_class=Response)
+def update_avatar(
+    current_user: User = Depends(deps.get_current_user),
+    upload: bytes = Depends(read_avatar_upload),
+    db: Session = Depends(deps.get_db),
+) -> Response:
+    try:
+        with Image.open(BytesIO(upload), formats=("JPEG", "PNG", "WEBP")) as image:
+            if image.width * image.height > AVATAR_MAX_PIXELS:
+                raise HTTPException(413, "AVATAR_TOO_LARGE")
+            normalized = ImageOps.fit(ImageOps.exif_transpose(image).convert("RGB"), (256, 256))
+            output = BytesIO()
+            normalized.save(output, format="JPEG", quality=86)
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(413, "AVATAR_TOO_LARGE") from exc
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as exc:
+        raise HTTPException(415, "AVATAR_INVALID_IMAGE") from exc
+
+    photo = output.getvalue()
+    current_user.avatar_photo = b64encode(photo).decode("ascii")
+    db.commit()
+    return Response(photo, media_type="image/jpeg", headers=AVATAR_CACHE_HEADERS)
 
 
 @router.get("/me/tactical-stats", response_model=dict)
@@ -101,6 +163,7 @@ def read_leaderboard(
             "rank": user.rank,
             "username": user.username,
             "full_name": user.full_name or user.username,
+            "has_avatar": user.has_avatar,
             "points": points,
             "labs_solved": solved,
             "labs_total": total_labs,
@@ -137,7 +200,7 @@ def sync_lab_progress(
     return compute_tactical_stats(current_user)
 
 
-@router.put("/me", response_model=schemas.user.User)
+@router.put("/me", response_model=schemas.user.CurrentUserProfile)
 def update_user_me(
     *,
     db: Session = Depends(deps.get_db),

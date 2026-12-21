@@ -1,6 +1,7 @@
 import re
+from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
 
 
 class UserBase(BaseModel):
@@ -67,6 +68,25 @@ class UserProfileUpdate(BaseModel):
     email: Optional[EmailStr] = None
     password: Optional[str] = None
     current_password: Optional[str] = None
+    profile_bio: str | None = Field(default=None, max_length=240)
+    github_url: HttpUrl | None = None
+    portfolio_url: HttpUrl | None = None
+
+    @field_validator("profile_bio", "github_url", "portfolio_url", mode="before")
+    @classmethod
+    def trim_profile_details(cls, value):
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("github_url", "portfolio_url")
+    @classmethod
+    def validate_profile_links(cls, value: HttpUrl | None, info) -> HttpUrl | None:
+        if value is None:
+            return None
+        if value.username or value.password:
+            raise ValueError("Profile links cannot contain credentials.")
+        if info.field_name == "github_url" and value.host not in {"github.com", "www.github.com"}:
+            raise ValueError("Enter a link on github.com.")
+        return value
 
 
 class UserInDBBase(UserBase):
@@ -75,6 +95,14 @@ class UserInDBBase(UserBase):
 
 class User(UserInDBBase):
     pass
+
+
+class CurrentUserProfile(User):
+    created_at: Optional[datetime] = None
+    has_avatar: bool = False
+    profile_bio: str | None = None
+    github_url: str | None = None
+    portfolio_url: str | None = None
 
 
 class UserInDB(UserInDBBase):

@@ -31,6 +31,7 @@ def get_sessions(db: Session = Depends(deps.get_db)) -> list[dict[str, Any]]:
         {
             "id": u.id,
             "username": u.username,
+            "has_avatar": u.has_avatar,
             "ip": u.last_ip or "0.0.0.0",
             "activity": "Active in Dashboard" if u.last_active > five_mins_ago else "Idle",
             "last_active": u.last_active.strftime("%H:%M:%S"),

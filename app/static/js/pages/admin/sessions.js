@@ -1,5 +1,6 @@
 /* Admin — Session Management */
 import { fetchWithAuth, showToast } from './shared.js';
+import { loadAccountAvatars } from '../../utils/avatars.js?v=1';
 
 let currentSessionsData = [];
 
@@ -25,7 +26,7 @@ export async function loadSessions() {
         const initial = (s.username[0] || '?').toUpperCase();
         return `
         <div class="session-card">
-            <div class="session-avatar">
+            <div class="session-avatar"${s.has_avatar ? ` data-avatar-username="${encodeURIComponent(s.username)}"` : ''}>
                 ${initial}
                 <div class="session-pulse"></div>
             </div>
@@ -43,6 +44,7 @@ export async function loadSessions() {
             <button class="session-kick-btn" onclick="kickSession(${s.id})">${ui.disconnect}</button>
         </div>`;
     }).join('');
+    loadAccountAvatars(list);
 }
 
 export function openSessionGeoModal(user_id) {

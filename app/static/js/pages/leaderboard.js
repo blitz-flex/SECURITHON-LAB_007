@@ -3,6 +3,8 @@
    Renders a real, XP-ranked leaderboard from the backend.
    ═══════════════════════════════════════════════════════════ */
 
+import { loadAccountAvatars } from '../utils/avatars.js?v=1';
+
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 10;
 const MAX_RANKS = 100;
@@ -46,9 +48,10 @@ function metricMarkup(value) {
     return `<span class="lb-metric">${numberFormat.format(value)}</span>`;
 }
 
-function avatarMarkup(name) {
+function avatarMarkup(entry, name) {
     const initials = Array.from(name).slice(0, 2).join('').toUpperCase();
-    return `<span class="lb-avatar" aria-hidden="true">${escapeHtml(initials)}</span>`;
+    const photo = entry.has_avatar ? ` data-avatar-username="${escapeHtml(entry.username)}"` : '';
+    return `<span class="lb-avatar" aria-hidden="true"${photo}>${escapeHtml(initials)}</span>`;
 }
 
 function rowMarkup(entry, { sticky = false } = {}) {
@@ -62,7 +65,7 @@ function rowMarkup(entry, { sticky = false } = {}) {
         <div class="${classes.join(' ')}" role="row"${sticky ? ` aria-label="${ui.your_ranking}"` : ''}>
             <span class="lb-col-rank" role="cell">${rankCell(entry.rank)}</span>
             <span class="lb-col-player" role="cell">
-                ${avatarMarkup(name)}
+                ${avatarMarkup(entry, name)}
                 <span class="lb-player-id">
                     <span class="lb-player-line"><span class="lb-player-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span> ${meTag}</span>
                     <span class="lb-player-handle">@${handle}</span>
@@ -149,7 +152,7 @@ function renderPodium(leaders) {
                     <span>${places[rank - 1]}</span>
                 </div>
                 <div class="lb-podium-player">
-                    ${avatarMarkup(name)}
+                    ${avatarMarkup(entry, name)}
                     <div class="lb-player-id">
                         <h3 title="${escapeHtml(name)}">${escapeHtml(name)}</h3>
                         <span class="lb-player-handle">@${escapeHtml(entry.username)}</span>
@@ -172,6 +175,7 @@ function renderPage(data, totalPages) {
     yourRank.textContent = me ? `#${numberFormat.format(me.rank)}` : '—';
     body.innerHTML = top.map(entry => rowMarkup(entry)).join('');
     pinned.innerHTML = showPinned ? rowMarkup(me, { sticky: true }) : '';
+    loadAccountAvatars(document.getElementById('leaderboard-page'));
     pinned.hidden = !showPinned;
     tableHead.hidden = top.length === 0 && !showPinned;
     status.hidden = !tableHead.hidden;

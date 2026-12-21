@@ -1,5 +1,5 @@
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import column_property, deferred, relationship
 from app.db.session import Base, utc_now
 
 class User(Base):
@@ -30,10 +30,17 @@ class User(Base):
     last_ip = Column(String, nullable=True)
     user_agent = Column(String, nullable=True)
     created_at = Column(DateTime, default=utc_now)
+    avatar_photo = deferred(Column(Text, nullable=True))
+    profile_bio = Column(Text, nullable=True)
+    github_url = Column(Text, nullable=True)
+    portfolio_url = Column(Text, nullable=True)
     notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")
     challenge_attempts = relationship("ChallengeAttempt", back_populates="user", cascade="all, delete-orphan")
+
+
+User.has_avatar = column_property(User.avatar_photo.is_not(None))
 
 
 class AIMentorQuota(Base):

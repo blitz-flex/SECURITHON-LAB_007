@@ -1,3 +1,5 @@
+import { loadAccountAvatars } from '../utils/avatars.js?v=1';
+
 // Immediate Auth Check
 if (!localStorage.getItem('token')) {
     window.location.href = '/login';
@@ -184,6 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             list.replaceChildren(...records.map(renderRow));
+            loadAccountAvatars(list);
             list.hidden = false;
             status.hidden = true;
         } catch {
@@ -227,6 +230,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const xp = document.createElement('span');
         rank.textContent = '#' + player.rank;
         name.textContent = player.full_name || player.username;
+        if (player.has_avatar) {
+            const avatar = document.createElement('span');
+            avatar.className = 'dashboard-player-avatar';
+            avatar.dataset.avatarUsername = player.username;
+            avatar.setAttribute('aria-hidden', 'true');
+            avatar.textContent = Array.from(name.textContent).slice(0, 2).join('').toUpperCase();
+            const label = document.createElement('span');
+            label.textContent = name.textContent;
+            name.replaceChildren(avatar, label);
+            name.classList.add('dashboard-player-with-avatar');
+        }
         xp.textContent = points.format(player.points) + ' XP';
         row.append(rank, name, xp);
         return row;

@@ -30,7 +30,7 @@
         <div class="rank-pill" id="topbar-rank">{{ tr['recruit'] }}</div>
         <div class="pts-pill" id="topbar-pts">0 XP</div>
         <div class="user-menu-container">
-            <button class="user-profile" id="userMenuBtn" type="button" aria-label="{{ tr['account_menu'] }}" aria-controls="userDropdown" aria-expanded="false"><i class="fas fa-user"></i></button>
+            <button class="user-profile" id="userMenuBtn" type="button" aria-label="{{ tr['account_menu'] }}" aria-controls="userDropdown" aria-expanded="false"><span id="userMenuInitials" aria-hidden="true"><i class="fas fa-user"></i></span></button>
             <script>
                 (function() {
                     const name = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
@@ -47,7 +47,7 @@
                         if (rankPill) rankPill.innerText = rank;
                     }
 
-                    const btn = document.getElementById('userMenuBtn');
+                    const btn = document.getElementById('userMenuInitials');
                     if (btn && isAdmin) {
                         btn.innerHTML = '<i class="fas fa-user-shield"></i>';
                     } else if (btn && name) {

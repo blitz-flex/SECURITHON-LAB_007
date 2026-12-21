@@ -1,191 +1,36 @@
-<style>
-.custom-toggle {
-    position: relative;
-    display: inline-block;
-    width: 44px;
-    height: 24px;
-    flex-shrink: 0;
-}
-.custom-toggle input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-.toggle-slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--bg-level-3, #2a2d3d);
-    transition: .3s ease;
-    border-radius: 24px;
-    border: 1px solid var(--border-dim, #3e445e);
-}
-.toggle-slider:before {
-    position: absolute;
-    content: "";
-    height: 18px;
-    width: 18px;
-    left: 2px;
-    bottom: 2px;
-    background-color: var(--text-muted, #9ca3af);
-    transition: .3s ease;
-    border-radius: 50%;
-}
-.custom-toggle input:checked + .toggle-slider {
-    background-color: rgba(56, 139, 253, 0.15);
-    border-color: var(--primary, #388bfd);
-    box-shadow: 0 0 12px rgba(56, 139, 253, 0.2);
-}
-.custom-toggle input:checked + .toggle-slider:before {
-    transform: translateX(20px);
-    background-color: var(--primary, #388bfd);
-    box-shadow: 0 0 10px var(--primary, #388bfd);
-}
-.setting-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--border-dim, #2a2a2a);
-}
-.setting-row:last-child {
-    border-bottom: none;
-}
-.setting-info {
-    padding-right: 16px;
-}
-.setting-info label {
-    display: block;
-    font-weight: 500;
-    color: var(--text-bright, #fff);
-    margin-bottom: 4px;
-    font-size: 0.95rem;
-}
-.setting-info .setting-hint {
-    display: block;
-    font-size: 0.85rem;
-    color: var(--text-muted, #9ca3af);
-}
-</style>
+{% macro notification_row(id, key, title, description, icon) %}
+<label class="settings-notification-row" for="{{ id }}">
+    <span class="settings-notification-icon" aria-hidden="true"><i class="fas {{ icon }}"></i></span>
+    <span class="settings-notification-copy">
+        <strong id="{{ id }}-label">{{ tr[title] }}</strong>
+        <span id="{{ id }}-description">{{ tr[description] }}</span>
+    </span>
+    <span class="settings-switch">
+        <input type="checkbox" id="{{ id }}" class="notification-toggle" data-key="{{ key }}" role="switch"
+               aria-labelledby="{{ id }}-label" aria-describedby="{{ id }}-description" checked>
+        <span class="settings-switch-track" aria-hidden="true"></span>
+    </span>
+</label>
+{% endmacro %}
 
 <section class="settings-section settings-tab {% if active_settings_tab == 'notifications' %}active{% endif %}" id="notifications">
-    <div class="settings-bento settings-bento--2">
-        <div class="glass-panel glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-shield-alt text-neon"></i> {{ tr['security_authentication'] }}</h2>
+    <div class="settings-notifications">
+        <section class="glass-panel settings-card" aria-labelledby="settings-email-notifications">
+            <div class="settings-card-heading">
+                <h2 id="settings-email-notifications">{{ tr['settings_email_notifications'] }}</h2>
+                <p>{{ tr['settings_notifications_autosave'] }}</p>
             </div>
-            <div class="panel-content">
-                <p class="panel-desc">{{ tr['alerts_for_new_device_logins_password_changes'] }}</p>
-                <div class="setting-group">
-                    <div class="setting-row">
-                        <div class="setting-info">
-                            <label>{{ tr['email_security_alerts'] }}</label>
-                            <span class="setting-hint">{{ tr['receive_an_email_immediately_when_critical_security'] }}</span>
-                        </div>
-                        <div class="setting-control">
-                            <label class="custom-toggle">
-                                <input type="checkbox" id="email-security-toggle" class="notification-toggle" data-key="email_security" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+            {{ notification_row("email-security-toggle", "email_security", "email_security_alerts", "receive_an_email_immediately_when_critical_security", "fa-shield-halved") }}
+            {{ notification_row("email-labs-toggle", "email_labs", "lab_release_emails", "get_notified_when_new_content_is_available", "fa-flask") }}
+            {{ notification_row("email-rank-toggle", "email_rank", "rank_update_emails", "alerts_when_your_position_on_the_leaderboard", "fa-trophy") }}
+            {{ notification_row("email-ai-toggle", "email_ai_quota", "quota_system_emails", "notifications_for_ai_quota_resets_and_system", "fa-robot") }}
+        </section>
 
-        <div class="glass-panel glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-flag-checkered text-neon"></i> {{ tr['platform_lab_activity'] }}</h2>
+        <section class="glass-panel settings-card" aria-labelledby="settings-in-app-notifications">
+            <div class="settings-card-heading">
+                <h2 id="settings-in-app-notifications">{{ tr['settings_in_app_notifications'] }}</h2>
             </div>
-            <div class="panel-content">
-                <p class="panel-desc">{{ tr['stay_updated_on_new_lab_deployments_and'] }}</p>
-                <div class="setting-group">
-                    <div class="setting-row">
-                        <div class="setting-info">
-                            <label>{{ tr['lab_release_emails'] }}</label>
-                            <span class="setting-hint">{{ tr['get_notified_when_new_content_is_available'] }}</span>
-                        </div>
-                        <div class="setting-control">
-                            <label class="custom-toggle">
-                                <input type="checkbox" id="email-labs-toggle" class="notification-toggle" data-key="email_labs" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="glass-panel glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-trophy text-neon"></i> {{ tr['leaderboard_updates'] }}</h2>
-            </div>
-            <div class="panel-content">
-                <p class="panel-desc">{{ tr['updates_regarding_your_global_ranking'] }}</p>
-                <div class="setting-group">
-                    <div class="setting-row">
-                        <div class="setting-info">
-                            <label>{{ tr['rank_update_emails'] }}</label>
-                            <span class="setting-hint">{{ tr['alerts_when_your_position_on_the_leaderboard'] }}</span>
-                        </div>
-                        <div class="setting-control">
-                            <label class="custom-toggle">
-                                <input type="checkbox" id="email-rank-toggle" class="notification-toggle" data-key="email_rank" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="glass-panel glass-panel--interactive">
-            <div class="panel-header">
-                <h2><i class="fas fa-robot text-neon"></i> {{ tr['ai_mentor_quotas'] }}</h2>
-            </div>
-            <div class="panel-content">
-                <p class="panel-desc">{{ tr['notifications_for_ai_quota_resets_and_system'] }}</p>
-                <div class="setting-group">
-                    <div class="setting-row">
-                        <div class="setting-info">
-                            <label>{{ tr['quota_system_emails'] }}</label>
-                            <span class="setting-hint">{{ tr['quota_refresh_alerts'] }}</span>
-                        </div>
-                        <div class="setting-control">
-                            <label class="custom-toggle">
-                                <input type="checkbox" id="email-ai-toggle" class="notification-toggle" data-key="email_ai_quota" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="glass-panel glass-panel--interactive" style="grid-column: 1 / -1;">
-            <div class="panel-header">
-                <h2><i class="fas fa-satellite-dish text-neon"></i> {{ tr['delivery_channels'] }}</h2>
-            </div>
-            <div class="panel-content">
-                <p class="panel-desc">{{ tr['general_preferences_for_alert_delivery'] }}</p>
-                <div class="setting-group">
-                    <div class="setting-row">
-                        <div class="setting-info">
-                            <label>{{ tr['in_app_banners_toasts'] }}</label>
-                            <span class="setting-hint">{{ tr['show_floating_notifications_while_you_are_using'] }}</span>
-                        </div>
-                        <div class="setting-control">
-                            <label class="custom-toggle">
-                                <input type="checkbox" id="in-app-alerts-toggle" class="notification-toggle" data-key="in_app_alerts" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+            {{ notification_row("in-app-alerts-toggle", "in_app_alerts", "in_app_banners_toasts", "show_floating_notifications_while_you_are_using", "fa-bell") }}
+        </section>
     </div>
 </section>

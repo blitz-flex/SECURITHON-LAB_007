@@ -24,6 +24,10 @@ USER_COLUMN_MIGRATIONS: dict[str, str] = {
     "leaderboard_clean_code_count": "ALTER TABLE users ADD COLUMN leaderboard_clean_code_count INTEGER DEFAULT 0",
     "leaderboard_current_rank": "ALTER TABLE users ADD COLUMN leaderboard_current_rank INTEGER",
     "leaderboard_previous_rank": "ALTER TABLE users ADD COLUMN leaderboard_previous_rank INTEGER",
+    "avatar_photo": "ALTER TABLE users ADD COLUMN avatar_photo TEXT",
+    "profile_bio": "ALTER TABLE users ADD COLUMN profile_bio TEXT",
+    "github_url": "ALTER TABLE users ADD COLUMN github_url TEXT",
+    "portfolio_url": "ALTER TABLE users ADD COLUMN portfolio_url TEXT",
     "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{\"email_security\": true, \"email_labs\": true, \"email_rank\": true, \"email_ai_quota\": true, \"in_app_alerts\": true}'",
 }
 

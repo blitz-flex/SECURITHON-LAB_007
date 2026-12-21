@@ -1,5 +1,6 @@
 /* Admin — User / Fleet Management */
 import { fetchWithAuth, showToast } from './shared.js';
+import { loadAccountAvatar, loadAccountAvatars } from '../../utils/avatars.js?v=1';
 
 let allUsers = [];
 let selectedUserIds = new Set();
@@ -162,7 +163,7 @@ function renderFleetTable(users) {
 
         return `<div class="fleet-row">
             <div class="cell-user">
-                <span class="fleet-avatar">${initial}</span>
+                <span class="fleet-avatar"${u.has_avatar ? ` data-avatar-username="${encodeURIComponent(u.username)}"` : ''}>${initial}</span>
                 <span class="fleet-name-cell${u.username.length > 10 ? ' is-truncated' : ''}"${u.username.length > 10 ? ` data-tooltip="${u.username}"` : ''}>${u.username.length > 10 ? u.username.slice(0, 10) + '\u2026' : u.username}</span>
             </div>
             <div><span class="badge ${rank}">${ui[rank]}</span></div>
@@ -189,6 +190,7 @@ function renderFleetTable(users) {
 
     }).join('');
 
+    loadAccountAvatars(listContainer);
     updateBulkBarState();
 }
 
@@ -300,7 +302,9 @@ export function openOperativeModal(uid) {
 
     // Identity
     document.getElementById('modal-username').innerText = user.username;
-    document.getElementById('modal-avatar').innerText   = user.username[0].toUpperCase();
+    const avatar = document.getElementById('modal-avatar');
+    avatar.firstElementChild.textContent = user.username[0].toUpperCase();
+    loadAccountAvatar(avatar, user.has_avatar ? user.username : null);
     document.getElementById('modal-xp').innerText       = (user.points || 0).toLocaleString();
 
     // Rank
