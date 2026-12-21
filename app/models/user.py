@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import column_property, deferred, relationship
 from app.db.session import Base, utc_now
 
@@ -35,6 +35,9 @@ class User(Base):
     github_url = Column(Text, nullable=True)
     portfolio_url = Column(Text, nullable=True)
     notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
+
+    mentor_history_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    mentor_history_revision = Column(Integer, nullable=False, default=0, server_default="0")
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")
     challenge_attempts = relationship("ChallengeAttempt", back_populates="user", cascade="all, delete-orphan")

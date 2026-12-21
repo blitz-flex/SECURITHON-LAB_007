@@ -111,6 +111,24 @@
             </div>
         </div>
 
+            <section class="glass-panel settings-card settings-security-card" aria-labelledby="mentor-privacy-title">
+                <header class="settings-security-heading">
+                    <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-user-shield"></i></span>
+                    <h3 id="mentor-privacy-title">{{ tr['mentor_privacy_title'] }}</h3>
+                </header>
+                <div class="settings-security-body">
+                    <label class="mentor-privacy-toggle">
+                        <span class="settings-switch">
+                            <input type="checkbox" class="notification-toggle" role="switch" id="mentor-history-enabled" disabled>
+                            <span class="settings-switch-track" aria-hidden="true"></span>
+                        </span>
+                        <span>{{ tr['mentor_privacy_save'] }}</span>
+                    </label>
+                    <p class="settings-security-copy">{{ tr['mentor_privacy_description'] }}</p>
+                    <button type="button" class="btn btn-danger" id="mentor-history-delete" disabled>{{ tr['mentor_privacy_delete'] }}</button>
+                    <p class="settings-security-copy" id="mentor-privacy-status" role="status"></p>
+                </div>
+            </section>
     </div>
 </section>
 

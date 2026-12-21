@@ -9,6 +9,8 @@ logger = logging.getLogger(__name__)
 
 
 USER_COLUMN_MIGRATIONS: dict[str, str] = {
+    "mentor_history_enabled": "ALTER TABLE users ADD COLUMN mentor_history_enabled BOOLEAN NOT NULL DEFAULT TRUE",
+    "mentor_history_revision": "ALTER TABLE users ADD COLUMN mentor_history_revision INTEGER NOT NULL DEFAULT 0",
     "sms_otp": "ALTER TABLE users ADD COLUMN sms_otp TEXT",
     "otp_expires_at": "ALTER TABLE users ADD COLUMN otp_expires_at TIMESTAMP",
     "session_version": "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0",

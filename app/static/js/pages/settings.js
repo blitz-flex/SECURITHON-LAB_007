@@ -2,6 +2,7 @@
  * Settings Page Entry Point
  */
 import { $ } from '../utils/dom.js';
+import { requestMentorPrivacy } from '../utils/mentorPrivacy.js';
 
 const sections = {
     'profile': { title: ui.public_profile, desc: ui.manage_how_you_appear_in_the },
@@ -340,6 +341,43 @@ async function refreshMfaStatusFromServer() {
     }
 }
 
+let mentorPrivacyRequest;
+
+function loadMentorPrivacy() {
+    const toggle = $('#mentor-history-enabled');
+    const remove = $('#mentor-history-delete');
+    const status = $('#mentor-privacy-status');
+    if (!toggle || !remove || !status) return;
+
+    async function update(method = 'GET') {
+        if (mentorPrivacyRequest) return;
+        const previous = method === 'PUT' ? !toggle.checked : toggle.checked;
+        toggle.disabled = remove.disabled = true;
+        status.textContent = ui.mentor_privacy_loading;
+        mentorPrivacyRequest = requestMentorPrivacy(method, toggle.checked);
+        try {
+            const privacy = await mentorPrivacyRequest;
+            toggle.checked = privacy.enabled;
+            status.textContent = method === 'DELETE' ? ui.mentor_privacy_deleted
+                : privacy.enabled ? ui.mentor_privacy_on : ui.mentor_privacy_off;
+            toggle.disabled = remove.disabled = false;
+        } catch {
+            toggle.checked = previous;
+            status.textContent = ui.mentor_privacy_error;
+            toggle.disabled = method === 'GET';
+            remove.disabled = false;
+        } finally {
+            mentorPrivacyRequest = null;
+        }
+    }
+
+    toggle.onchange = () => update('PUT');
+    remove.onclick = () => {
+        if (window.confirm(ui.mentor_privacy_confirm)) update('DELETE');
+    };
+    update();
+}
+
 function setMfaToggleLoading(loading) {
     const btn = document.getElementById('mfa-toggle-btn');
     if (!btn) return;
@@ -602,6 +640,7 @@ export function switchTab(tabId, element, options = {}) {
     document.querySelectorAll('.settings-section').forEach(el => el.classList.remove('active'));
     const target = document.getElementById(tabId);
     if (target) target.classList.add('active');
+    if (tabId === 'security') loadMentorPrivacy();
 
     // Update Header
     const titleEl = $('#current-section-title');

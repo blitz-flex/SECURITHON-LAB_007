@@ -1824,3 +1824,18 @@ body.settings-modal-open {
     display: flex;
     align-items: center;
 }
+
+.mentor-privacy-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-primary);
+    font-size: .88rem;
+    width: fit-content;
+    cursor: pointer;
+}
+
+.mentor-privacy-toggle:has(input:disabled) {
+    opacity: .7;
+    cursor: default;
+}
