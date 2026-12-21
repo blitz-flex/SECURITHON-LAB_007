@@ -3044,7 +3044,7 @@
 
 .CodeMirror {
     height: 100% !important;
-    font-family: var(--font-mono) !important;
+    font-family: var(--font-mono);
     font-size: 14px !important;
     background: #05070a !important;
     padding: 20px;
