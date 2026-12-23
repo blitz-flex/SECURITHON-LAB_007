@@ -1,6 +1,6 @@
 /* Admin — Session Management */
 import { fetchWithAuth, showToast } from './shared.js';
-import { loadAccountAvatars } from '../../utils/avatars.js?v=1';
+import { loadAccountAvatars } from '../../utils/avatars.js?v=2';
 
 let currentSessionsData = [];
 

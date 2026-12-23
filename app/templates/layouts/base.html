@@ -92,7 +92,7 @@
     </script>
     {% block extra_css %}{% endblock %}
     {% include "components/common/locale.html" %}
-    <script type="module" src="{{ url_static('js/utils/avatars.js') }}?v=1"></script>
+    <script type="module" src="{{ url_static('js/utils/avatars.js') }}?v=2"></script>
 </head>
 
 <body>
@@ -276,8 +276,13 @@
                     if (res.ok) {
                         const data = await res.json();
                         if (token === localStorage.getItem('token')) updateUI(data);
+                        if (!Object.hasOwn(data, 'has_avatar')) userMenuBtn?.removeAttribute('aria-busy');
+                    } else {
+                        userMenuBtn?.removeAttribute('aria-busy');
                     }
-                } catch (e) { }
+                } catch (e) {
+                    userMenuBtn?.removeAttribute('aria-busy');
+                }
             }
 
             // 4. Global XP Manager

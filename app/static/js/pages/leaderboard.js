@@ -3,7 +3,7 @@
    Renders a real, XP-ranked leaderboard from the backend.
    ═══════════════════════════════════════════════════════════ */
 
-import { loadAccountAvatars } from '../utils/avatars.js?v=1';
+import { loadAccountAvatars } from '../utils/avatars.js?v=2';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 10;

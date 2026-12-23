@@ -36,6 +36,9 @@
             <button class="user-profile" id="userMenuBtn" type="button" aria-label="{{ tr['account_menu'] }}" aria-controls="userDropdown" aria-expanded="false"><span id="userMenuInitials" aria-hidden="true"><i class="fas fa-user"></i></span></button>
             <script>
                 (function() {
+                    if (localStorage.getItem('token')) {
+                        document.getElementById('userMenuBtn').setAttribute('aria-busy', 'true');
+                    }
                     const name = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
                     const points = parseInt(localStorage.getItem('user_xp') || '0', 10);
                     const lvl = Math.floor(points / 1000) + 1;

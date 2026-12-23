@@ -22,7 +22,10 @@ function paintAvatar(avatar, photo) {
         URL.revokeObjectURL(previous.src);
         previous.remove();
     }
-    if (!photo) return;
+    if (!photo) {
+        avatar.removeAttribute('aria-busy');
+        return;
+    }
 
     const photoUrl = URL.createObjectURL(photo);
     const image = document.createElement('img');
@@ -31,9 +34,11 @@ function paintAvatar(avatar, photo) {
     image.hidden = true;
     image.addEventListener('load', () => {
         image.hidden = false;
+        if (image.parentElement === avatar) avatar.removeAttribute('aria-busy');
         URL.revokeObjectURL(photoUrl);
     }, { once: true });
     image.addEventListener('error', () => {
+        if (image.parentElement === avatar) avatar.removeAttribute('aria-busy');
         image.remove();
         URL.revokeObjectURL(photoUrl);
     }, { once: true });
@@ -46,8 +51,10 @@ export function loadAccountAvatar(avatar, username) {
     if (!avatar || avatarState.get(avatar)?.username === username) return;
     const state = { username };
     avatarState.set(avatar, state);
+    const waiting = avatar.id === 'userMenuBtn' && username;
     paintAvatar(avatar, null);
     if (!username) return;
+    if (waiting) avatar.setAttribute('aria-busy', 'true');
     fetchAvatar(username).then(photo => {
         if (avatar.isConnected && avatarState.get(avatar) === state) paintAvatar(avatar, photo);
     });

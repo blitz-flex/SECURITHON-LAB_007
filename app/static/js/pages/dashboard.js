@@ -1,4 +1,4 @@
-import { loadAccountAvatars } from '../utils/avatars.js?v=1';
+import { loadAccountAvatars } from '../utils/avatars.js?v=2';
 
 // Immediate Auth Check
 if (!localStorage.getItem('token')) {
