@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         terminal?.disconnect();
         terminalNode.hidden = true;
         terminalConnectionLabel.textContent = ui.static_checks;
-        if (!lab || !window.Terminal) return;
+        if (arenaLayout.dataset.terminalConfigured !== 'true' || !lab || !window.Terminal) return;
 
         terminalConnectionLabel.textContent = ui.connecting;
         try {
