@@ -4,9 +4,20 @@
         <h3 id="security-data-heading">{{ tr['security_my_data'] }}</h3>
     </header>
     <div class="settings-security-body security-data-body">
-        <p class="settings-security-copy">{{ tr['security_data_description'] }}</p>
-        <div class="settings-security-actions">
-            <button type="button" class="btn btn-secondary" id="security-export" disabled>{{ tr['security_export'] }}</button>
+        <div class="security-data-option">
+            <span class="security-data-icon" aria-hidden="true"><i class="fas fa-file-arrow-down"></i></span>
+            <div class="security-data-copy">
+                <h4>{{ tr['security_export'] }}</h4>
+                <p class="settings-security-copy">{{ tr['security_export_description'] }}</p>
+            </div>
+            <button type="button" class="btn btn-secondary" id="security-export" disabled>{{ tr['security_download_json'] }}</button>
+        </div>
+        <div class="security-data-option security-data-option--delete">
+            <span class="security-data-icon" aria-hidden="true"><i class="fas fa-user-xmark"></i></span>
+            <div class="security-data-copy">
+                <h4>{{ tr['security_account_removal'] }}</h4>
+                <p class="settings-security-copy">{{ tr['security_delete_description'] }}</p>
+            </div>
             <button type="button" class="btn btn-danger" id="security-delete-account" disabled>{{ tr['security_delete_account'] }}</button>
         </div>
     </div>

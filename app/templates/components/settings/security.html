@@ -64,10 +64,12 @@
                     <span class="settings-security-status" id="security-session-summary" role="status">—</span>
                 </header>
                 <div class="settings-security-body">
-                    <p class="settings-security-copy">{{ tr['settings_sign_out_all_note'] }}</p>
+                    <p class="settings-security-copy">{{ tr['security_sessions_intro'] }}</p>
                     <ul id="security-session-list" class="security-option-list" hidden></ul>
+                    <p id="security-sessions-empty" class="settings-security-copy" hidden>{{ tr['security_sessions_empty'] }}</p>
                     <p class="form-error" id="security-sessions-error" role="alert" hidden></p>
                     <div class="settings-security-footer">
+                        <p class="settings-security-copy">{{ tr['settings_sign_out_all_note'] }}</p>
                         <button type="button" class="btn btn-danger" id="security-sign-out-all">{{ tr['settings_sign_out_all'] }}</button>
                     </div>
                 </div>

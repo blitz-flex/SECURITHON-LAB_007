@@ -36,19 +36,23 @@ function button(text, run, danger = false) {
     return node;
 }
 
-function entry(title, detail, buttons) {
+function sessionRow(title, detail, actions) {
     const item = document.createElement('li');
+    const icon = document.createElement('span');
+    icon.className = 'security-session-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    const glyph = document.createElement('i');
+    glyph.className = 'fas fa-laptop';
+    icon.append(glyph);
     const identity = document.createElement('div');
+    identity.className = 'security-session-identity';
     const heading = document.createElement('strong');
     const note = document.createElement('p');
     heading.textContent = title;
     note.className = 'settings-security-copy';
     note.textContent = detail;
     identity.append(heading, note);
-    const actions = document.createElement('div');
-    actions.className = 'settings-security-actions';
-    actions.append(...buttons);
-    item.append(identity, actions);
+    item.append(icon, identity, actions);
     return item;
 }
 
@@ -96,9 +100,10 @@ function render(data) {
                 revoke.disabled = false;
             }
         });
-        return entry(title, date(session.last_active), [revoke]);
+        return sessionRow(title, ui.security_last_active.replace('{time}', date(session.last_active)), revoke);
     }));
     sessionList.hidden = !data.sessions.length;
+    $('security-sessions-empty').hidden = !!data.sessions.length;
     $('security-session-summary').textContent = ui.security_session_summary.replace('{count}', data.sessions.length);
     $('security-profile-summary').textContent = data.privacy.profile_visible && !data.privacy.alias
         ? ui.security_profile_shown : ui.security_profile_hidden;
