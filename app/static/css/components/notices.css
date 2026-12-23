@@ -1,0 +1,39 @@
+.account-notice[hidden] { display: none; }
+
+.account-notice {
+    position: fixed;
+    z-index: 1200;
+    inset-inline-end: clamp(12px, 3vw, 32px);
+    inset-block-end: calc(24px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    width: min(350px, calc(100% - 24px));
+    padding: 12px 14px;
+    border: 1px solid var(--border-glass);
+    border-inline-start: 3px solid var(--primary-app);
+    border-radius: 9px;
+    background: #10161d;
+    box-shadow: 0 10px 30px #0008;
+    color: var(--text-primary);
+    font-size: .85rem;
+}
+
+.account-notice-copy p { margin: 4px 0 0; color: var(--text-muted); }
+.account-notice a { grid-column: 1; color: var(--primary-app); justify-self: start; }
+.account-notice button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    min-width: 32px;
+    min-height: 32px;
+    border: 1px solid var(--border-glass);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+@media (max-width: 992px) {
+    .account-notice { inset-block-end: calc(84px + env(safe-area-inset-bottom)); }
+}

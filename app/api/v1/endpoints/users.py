@@ -10,15 +10,16 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
-from sqlalchemy import delete
+from sqlalchemy import delete, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
 from app.services.account_security import require_confirmation
+from app.services import notifications
 from app.api import deps
 from app.core.email import issue_code, consume_code
-from app.models.user import AccountAuthenticator, AccountRecoveryCode, User
+from app.models.user import AccountAuthenticator, AccountNotification, AccountRecoveryCode, User
 from app.services.tactical_stats_service import (
     compute_tactical_stats,
     leaderboard_lab_ids,
@@ -332,9 +333,7 @@ def get_notifications(
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Fetch current notification preferences."""
-    import json
-    prefs_str = current_user.notification_preferences or '{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}'
-    return json.loads(prefs_str)
+    return notifications.preferences(current_user)
 
 
 @router.patch("/me/notifications", response_model=NotificationPreferences)
@@ -345,11 +344,40 @@ def update_notifications(
     prefs_in: NotificationPreferences,
 ) -> Any:
     """Update notification preferences."""
-    import json
-    prefs_dict = prefs_in.dict()
-    current_user.notification_preferences = json.dumps(prefs_dict)
-    db.add(current_user)
+    prefs = prefs_in.model_dump()
+    notifications.apply_preferences(db, current_user, prefs)
     db.commit()
-    db.refresh(current_user)
-    return prefs_dict
+    return prefs
 
+
+@router.get("/me/notices")
+def read_notices(
+    response: Response,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    language = "ka" if request.cookies.get("language") == "ka" else "en"
+    if current_user.notification_language != language:
+        current_user.notification_language = language
+        db.commit()
+    if not notifications.preferences(current_user)["in_app_alerts"]:
+        return []
+    items = db.scalars(select(AccountNotification).where(
+        AccountNotification.user_id == current_user.id, AccountNotification.unread.is_(True),
+    ).order_by(AccountNotification.id).limit(5))
+    return [notifications.notification_text(item, language) for item in items]
+
+
+@router.post("/me/notices/{notification_id}/read", status_code=204)
+def mark_notice_read(
+    notification_id: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+):
+    db.execute(update(AccountNotification).where(
+        AccountNotification.user_id == current_user.id, AccountNotification.id == notification_id,
+    ).values(unread=False))
+    db.commit()
+    return Response(status_code=204)

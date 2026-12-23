@@ -35,6 +35,7 @@ class User(Base):
     github_url = Column(Text, nullable=True)
     portfolio_url = Column(Text, nullable=True)
     notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
+    notification_language = Column(String(2), nullable=False, default="en", server_default="en")
     mentor_history_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
     public_profile_visible = Column(Boolean, nullable=False, default=True, server_default=true())
     public_avatar_visible = Column(Boolean, nullable=False, default=True, server_default=true())
@@ -50,6 +51,7 @@ class User(Base):
     recovery_codes = relationship("AccountRecoveryCode", cascade="all, delete-orphan")
     passkeys = relationship("AccountPasskey", cascade="all, delete-orphan")
     security_challenges = relationship("AccountSecurityChallenge", cascade="all, delete-orphan")
+    notification_events = relationship("AccountNotification", cascade="all, delete-orphan")
     security_events = relationship("UserSecurityEvent", cascade="all, delete-orphan")
 
 
@@ -160,3 +162,26 @@ class AccountSecurityRate(Base):
     key = Column(String(80), primary_key=True)
     window = Column(Integer, primary_key=True)
     attempts = Column(Integer, nullable=False, default=0)
+
+
+class AccountNotification(Base):
+    __tablename__ = "account_notifications"
+    __table_args__ = (UniqueConstraint("user_id", "dedupe", name="uq_account_notification_dedupe"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    detail = Column(String(50), nullable=True)
+    dedupe = Column(String(96), nullable=True)
+    unread = Column(Boolean, nullable=False, default=False)
+    email_pending = Column(Boolean, nullable=False, default=False)
+    email_attempts = Column(Integer, nullable=False, default=0)
+    email_after = Column(DateTime, nullable=False, default=utc_now, index=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now, index=True)
+
+
+class NotificationCatalog(Base):
+    __tablename__ = "notification_catalogs"
+
+    track = Column(String(12), primary_key=True)
+    seen_ids = Column(Text, nullable=False)

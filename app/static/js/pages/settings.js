@@ -997,6 +997,7 @@ function initNotificationsPage() {
     const status = section.querySelector('#notification-save-status');
     const retry = section.querySelector('#notification-retry');
     let saved;
+    let feedbackRow;
 
     function setStatus(state, message) {
         status.dataset.state = state;
@@ -1019,6 +1020,7 @@ function initNotificationsPage() {
     }
 
     async function load() {
+        for (const toggle of toggles) toggle.disabled = true;
         retry.hidden = true;
         setStatus('loading', ui.notification_preferences_loading);
         try {
@@ -1035,13 +1037,24 @@ function initNotificationsPage() {
     for (const toggle of toggles) {
         toggle.addEventListener('change', async () => {
             const restoreFocus = document.activeElement === toggle;
+            const label = document.getElementById(toggle.id + '-label').textContent;
+            const key = toggle.dataset.key;
+            if (feedbackRow) delete feedbackRow.dataset.saveState;
+            feedbackRow = toggle.closest('.settings-notification-row');
+            feedbackRow.dataset.saveState = 'saving';
             for (const input of toggles) input.disabled = true;
             setStatus('loading', ui.notification_preferences_saving);
             try {
-                saved = await request('PATCH', { ...saved, [toggle.dataset.key]: toggle.checked });
-                setStatus('saved', ui.notification_preferences_updated);
+                saved = await request('PATCH', { ...saved, [key]: toggle.checked });
+                if (key === 'in_app_alerts') {
+                    window.dispatchEvent(new CustomEvent('in-app-alerts-changed', { detail: saved[key] }));
+                }
+                const message = saved[key] ? ui.notification_preference_enabled : ui.notification_preference_disabled;
+                feedbackRow.dataset.saveState = 'saved';
+                setStatus('saved', message.replace('{name}', () => label));
             } catch {
-                setStatus('error', ui.failed_to_update_preferences);
+                feedbackRow.dataset.saveState = 'error';
+                setStatus('error', ui.notification_preference_rollback.replace('{name}', () => label));
             } finally {
                 render(saved);
                 for (const input of toggles) input.disabled = false;

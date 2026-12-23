@@ -14,13 +14,9 @@
 {% endmacro %}
 
 <section class="settings-section settings-tab {% if active_settings_tab == 'notifications' %}active{% endif %}" id="notifications">
-    <div class="settings-notification-feedback">
-        <p id="notification-save-status" role="status" data-state="loading">{{ tr.client['notification_preferences_loading'] }}</p>
-        <button id="notification-retry" type="button" class="btn btn-secondary" hidden>{{ tr['settings_notifications_retry'] }}</button>
-    </div>
-    <div class="settings-notifications">
-        <section class="glass-panel settings-card settings-security-card" aria-labelledby="settings-email-notifications">
-            <header class="settings-security-heading">
+    <div class="glass-panel settings-card settings-security-card settings-notifications">
+        <section class="settings-notification-group" aria-labelledby="settings-email-notifications">
+            <header class="settings-security-heading settings-notification-heading">
                 <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-envelope"></i></span>
                 <h3 id="settings-email-notifications">{{ tr['settings_email_notifications'] }}</h3>
             </header>
@@ -32,12 +28,17 @@
             </div>
         </section>
 
-        <section class="glass-panel settings-card settings-security-card" aria-labelledby="settings-in-app-notifications">
-            <header class="settings-security-heading">
+        <section class="settings-notification-group" aria-labelledby="settings-in-app-notifications">
+            <header class="settings-security-heading settings-notification-heading">
                 <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-bell"></i></span>
                 <h3 id="settings-in-app-notifications">{{ tr['settings_in_app_notifications'] }}</h3>
             </header>
             {{ notification_row("in-app-alerts-toggle", "in_app_alerts", "in_app_banners_toasts", "show_floating_notifications_while_you_are_using", "fa-bell") }}
         </section>
+
+        <div class="settings-notification-feedback">
+            <p id="notification-save-status" role="status" data-state="loading">{{ tr.client['notification_preferences_loading'] }}</p>
+            <button id="notification-retry" type="button" class="btn btn-secondary" hidden>{{ tr['settings_notifications_retry'] }}</button>
+        </div>
     </div>
 </section>

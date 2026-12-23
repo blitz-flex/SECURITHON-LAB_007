@@ -24,6 +24,7 @@ from app.models.user import AIMentorQuota, ChallengeAttempt, User  # noqa: F401 
 from app.models.audit import AuditLog  # noqa: F401 - register audit_logs table
 from app.services.account_security import purge_expired_security_state
 from app.services.lab_translation import run_translation_worker
+from app.services.notifications import run_notification_worker
 from app.services.log_feed import LogManager, log_generator
 from app.web.pages import create_pages_router
 
@@ -71,6 +72,7 @@ async def lifespan(app: FastAPI):
             tasks.append(asyncio.create_task(run_translation_worker(infrasec._cisa_kev_cache)))
             if infrasec._CISA_KEV_REFRESH_MODE == "weekly":
                 tasks.append(asyncio.create_task(infrasec.run_cisa_kev_weekly_refresh_worker()))
+        tasks.append(asyncio.create_task(run_notification_worker()))
         yield
     finally:
         for task in tasks:

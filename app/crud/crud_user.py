@@ -18,6 +18,8 @@ from app.models.user import User, UserSecurityEvent
 from app.schemas.user import UserCreate, UserProfileUpdate
 from app.core.security import get_password_hash, verify_totp, get_current_totp_code
 
+from app.services.notifications import SECURITY_ALERTS, enqueue
+
 
 SECURITY_EVENT_RETENTION = timedelta(days=90)
 
@@ -149,7 +151,7 @@ class CRUDUser:
         db.flush()
         ranked = self._ranked_players()
         # Advance rank history only for players whose rank changed.
-        db.execute(
+        changed = db.execute(
             update(User)
             .where(
                 User.id == ranked.c.id,
@@ -159,8 +161,13 @@ class CRUDUser:
                 leaderboard_previous_rank=func.coalesce(User.leaderboard_current_rank, ranked.c.rank),
                 leaderboard_current_rank=ranked.c.rank,
             )
+            .returning(User.id, User.leaderboard_previous_rank, User.leaderboard_current_rank)
             .execution_options(synchronize_session=False)
-        )
+        ).all()
+        ranks = {uid: current for uid, previous, current in changed if previous != current}
+        if ranks:
+            for user in db.scalars(select(User).where(User.id.in_(ranks))):
+                enqueue(db, user, "rank", str(ranks[user.id]))
 
     def get_leaderboard(
         self, db: Session, *, viewer_id: int, limit: int, offset: int, include_leaders: bool = False
@@ -269,6 +276,8 @@ class CRUDUser:
 
     def record_security_event(self, db: Session, user: User, action: str) -> None:
         db.add(UserSecurityEvent(user_id=user.id, action=action))
+        if action in SECURITY_ALERTS:
+            enqueue(db, user, "security", action)
 
     def get_recent_security_events(self, db: Session, user_id: int) -> Sequence[UserSecurityEvent]:
         statement = (

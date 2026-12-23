@@ -1607,26 +1607,33 @@ body.settings-modal-open {
     }
 }
 
-.settings-notifications {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-}
+#notifications { container: notification-layout / inline-size; }
 
 .settings-notification-email-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
 }
 
+.settings-notification-group + .settings-notification-group,
+.settings-notification-feedback {
+    border-top: 1px solid var(--border-glass);
+}
+
+.settings-notification-heading {
+    padding-block: 12px;
+    border-radius: 0;
+}
+
+.settings-notification-group:first-child .settings-notification-heading { border-radius: 9px 9px 0 0; }
+
 .settings-notification-feedback {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
-    min-height: 28px;
-    margin-bottom: 10px;
+    padding: 10px clamp(16px, 3vw, 24px);
     color: var(--text-muted);
-    font-size: .83rem;
+    font-size: .8rem;
 }
 
 .settings-notification-feedback p { margin: 0; }
@@ -1639,8 +1646,8 @@ body.settings-modal-open {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
-    min-height: 65px;
-    padding: 10px clamp(16px, 3vw, 26px);
+    min-height: 62px;
+    padding: 8px clamp(16px, 3vw, 24px);
     cursor: pointer;
 }
 
@@ -1650,20 +1657,29 @@ body.settings-modal-open {
 
 .settings-notification-row:has(input:disabled) { cursor: default; }
 
+.settings-notification-row[data-save-state="saved"] {
+    box-shadow: inset 3px 0 var(--primary-app);
+    background: color-mix(in srgb, var(--primary-app) 5%, transparent);
+}
+
+.settings-notification-row[data-save-state="error"] {
+    box-shadow: inset 3px 0 var(--danger, #f85149);
+}
+
 .settings-notification-row + .settings-notification-row {
     border-top: 1px solid var(--border-glass);
 }
 
-@media (min-width: 1080px) {
+@container notification-layout (min-width: 720px) {
     .settings-notification-email-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .settings-notification-email-grid .settings-notification-row:nth-child(2) {
+    .settings-notification-email-grid > .settings-notification-row:nth-child(2) {
         border-top: 0;
     }
 
-    .settings-notification-email-grid .settings-notification-row:nth-child(even) {
+    .settings-notification-email-grid > .settings-notification-row:nth-child(even) {
         border-inline-start: 1px solid var(--border-glass);
     }
 }

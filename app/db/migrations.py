@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 USER_COLUMN_MIGRATIONS: dict[str, str] = {
+    "notification_language": "ALTER TABLE users ADD COLUMN notification_language VARCHAR(2) NOT NULL DEFAULT 'en'",
     "public_profile_visible": "ALTER TABLE users ADD COLUMN public_profile_visible BOOLEAN NOT NULL DEFAULT TRUE",
     "public_avatar_visible": "ALTER TABLE users ADD COLUMN public_avatar_visible BOOLEAN NOT NULL DEFAULT TRUE",
     "public_bio_visible": "ALTER TABLE users ADD COLUMN public_bio_visible BOOLEAN NOT NULL DEFAULT TRUE",

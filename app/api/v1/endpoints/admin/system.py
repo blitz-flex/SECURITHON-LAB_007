@@ -6,10 +6,12 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.models.user import User
+from app.services.notifications import enqueue
 from app.api.v1.endpoints.admin.shared import (
     PLATFORM_CONFIG,
     AUDIT_LOGS,
@@ -32,6 +34,7 @@ def get_settings() -> dict[str, Any]:
 def update_settings(
     config: dict,
     current_admin: User = Depends(get_current_admin_user),
+    db: Session = Depends(deps.get_db),
 ) -> dict[str, Any]:
     """Update platform configuration keys."""
     allowed_keys = {
@@ -43,6 +46,10 @@ def update_settings(
     if unknown:
         raise HTTPException(status_code=400, detail=f"Unknown config keys: {unknown}")
 
+    if bool(config.get("maintenance_mode")) and not PLATFORM_CONFIG["maintenance_mode"]:
+        for user in db.scalars(select(User).where(User.is_active.is_(True))):
+            enqueue(db, user, "maintenance")
+        db.commit()
     PLATFORM_CONFIG.update(config)
     add_audit_log(current_admin.id, "SETTINGS_UPDATE", f"Maintenance: {PLATFORM_CONFIG['maintenance_mode']}")
     logger.info("Admin %s updated platform config: %s", current_admin.username, config)
