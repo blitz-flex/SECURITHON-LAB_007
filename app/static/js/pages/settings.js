@@ -2,7 +2,6 @@
  * Settings Page Entry Point
  */
 import { $ } from '../utils/dom.js';
-import { requestMentorPrivacy } from '../utils/mentorPrivacy.js';
 import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js';
 
 const sections = {
@@ -357,86 +356,6 @@ function authHeaders() {
         : { 'Content-Type': 'application/json' };
 }
 
-let securityActivityRequest;
-let mentorPrivacyRequest;
-
-function loadMentorPrivacy() {
-    const toggle = $('#mentor-history-enabled');
-    const remove = $('#mentor-history-delete');
-    const status = $('#mentor-privacy-status');
-    if (!toggle || !remove || !status) return;
-
-    async function update(method = 'GET') {
-        if (mentorPrivacyRequest) return;
-        const previous = method === 'PUT' ? !toggle.checked : toggle.checked;
-        toggle.disabled = remove.disabled = true;
-        status.textContent = ui.mentor_privacy_loading;
-        mentorPrivacyRequest = requestMentorPrivacy(method, toggle.checked);
-        try {
-            const privacy = await mentorPrivacyRequest;
-            toggle.checked = privacy.enabled;
-            status.textContent = method === 'DELETE' ? ui.mentor_privacy_deleted
-                : privacy.enabled ? ui.mentor_privacy_on : ui.mentor_privacy_off;
-            toggle.disabled = remove.disabled = false;
-        } catch {
-            toggle.checked = previous;
-            status.textContent = ui.mentor_privacy_error;
-            toggle.disabled = method === 'GET';
-            remove.disabled = false;
-        } finally {
-            mentorPrivacyRequest = null;
-        }
-    }
-
-    toggle.onchange = () => update('PUT');
-    remove.onclick = () => {
-        if (window.confirm(ui.mentor_privacy_confirm)) update('DELETE');
-    };
-    update();
-}
-
-async function loadSecurityActivity() {
-    const list = $('#security-activity-list');
-    const status = $('#security-activity-status');
-    if (!list || !status) return;
-    securityActivityRequest?.abort();
-    const request = new AbortController();
-    securityActivityRequest = request;
-    if (list.hidden) status.textContent = ui.security_activity_loading;
-    try {
-        const response = await fetch('/api/v1/users/me/security-events', {
-            headers: authHeaders(), signal: request.signal,
-        });
-        if (!response.ok) throw new Error('Security history unavailable');
-        const events = await response.json();
-        if (request.signal.aborted) return;
-        const lang = document.documentElement.lang;
-        const dates = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
-        const formatDate = (date) => lang === 'ka' && !dates.resolvedOptions().locale.startsWith('ka')
-            ? `${date.getDate()} ${ui.months[date.getMonth()]} ${date.getFullYear()}, ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-            : dates.format(date);
-        const rows = [];
-        for (const event of events) {
-            if (!Object.hasOwn(ui.security_activity_events, event.action)) continue;
-            const date = new Date(event.occurred_at + 'Z');
-            if (!Number.isFinite(date.getTime())) continue;
-            const row = document.createElement('li');
-            const label = document.createElement('strong');
-            const time = document.createElement('time');
-            label.textContent = ui.security_activity_events[event.action];
-            time.dateTime = date.toISOString();
-            time.textContent = formatDate(date);
-            row.append(label, time);
-            rows.push(row);
-        }
-        list.replaceChildren(...rows);
-        list.hidden = rows.length === 0;
-        status.textContent = list.hidden ? ui.security_activity_empty : '';
-    } catch {
-        if (!request.signal.aborted) status.textContent = ui.security_activity_error;
-    }
-}
-
 async function refreshMfaStatusFromServer() {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -480,7 +399,6 @@ function initSecurityPage() {
 
     initMfaFlow();
     initAccountSecurity();
-    window.addEventListener('security:activity-updated', loadSecurityActivity);
 }
 
 function mountMfaModalPortal() {
@@ -695,8 +613,6 @@ export function switchTab(tabId, element, options = {}) {
     const target = document.getElementById(tabId);
     if (target) target.classList.add('active');
     if (tabId === 'security') {
-        loadSecurityActivity();
-        loadMentorPrivacy();
         loadAccountSecurity();
     }
 
@@ -982,7 +898,6 @@ export async function verifyMfaCode() {
 
         if (res.ok) {
             await refreshMfaStatusFromServer();
-            loadSecurityActivity();
             loadAccountSecurity();
             setMfaSetupPhase('success');
             setTimeout(() => closeMfaModal(true), 2000);
@@ -1051,7 +966,6 @@ async function disableMfa(event) {
         updateMfaUI(false);
         await refreshMfaStatusFromServer();
         loadAccountSecurity();
-        loadSecurityActivity();
         $('#mfa-toggle-btn').focus();
     } catch {
         error.textContent = ui.network_error_while_disabling_mfa;
@@ -1231,8 +1145,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (user.email) {
-            const securityEmail = $('#security-recovery-email');
-            if (securityEmail) securityEmail.textContent = user.email;
+            const mfaEmail = $('#security-mfa-email');
+            if (mfaEmail) mfaEmail.textContent = user.email;
             const emailInput = $('#email-input');
             if (emailInput) emailInput.value = user.email;
             localStorage.setItem('user_email', user.email);

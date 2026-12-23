@@ -2,6 +2,7 @@
     <header class="settings-security-heading">
         <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-eye"></i></span>
         <h3 id="security-profile-visibility-heading">{{ tr['security_profile_visibility'] }}</h3>
+        <span class="settings-security-status" id="security-profile-summary" role="status">—</span>
     </header>
     <form class="settings-security-body security-visibility-form" id="security-privacy-form">
         <div class="security-visibility-group">
@@ -43,7 +44,7 @@
                 <p class="settings-security-copy" id="security-alias-note">{{ tr['security_alias_note'] }}</p>
             </div>
         </div>
-        <div class="security-visibility-footer">
+        <div class="settings-security-footer security-visibility-footer">
             <button type="submit" class="btn settings-security-cta" id="security-privacy-save" disabled>
                 <i class="fas fa-check" aria-hidden="true"></i>
                 <span>{{ tr['security_save_privacy'] }}</span>

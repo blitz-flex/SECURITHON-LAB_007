@@ -99,6 +99,9 @@ function render(data) {
         return entry(title, date(session.last_active), [revoke]);
     }));
     sessionList.hidden = !data.sessions.length;
+    $('security-session-summary').textContent = ui.security_session_summary.replace('{count}', data.sessions.length);
+    $('security-profile-summary').textContent = data.privacy.profile_visible && !data.privacy.alias
+        ? ui.security_profile_shown : ui.security_profile_hidden;
     $('security-profile-visible').checked = data.privacy.profile_visible;
     $('security-use-alias').checked = !!data.privacy.alias;
     $('security-alias').value = data.privacy.alias || '';
@@ -205,7 +208,6 @@ export function initAccountSecurity() {
                 password: $('account-security-dialog-password').value,
                 code: $('account-security-dialog-code').value.trim(),
             });
-            window.dispatchEvent(new Event('security:activity-updated'));
             if (!keep) {
                 dialog.close();
                 await loadAccountSecurity();

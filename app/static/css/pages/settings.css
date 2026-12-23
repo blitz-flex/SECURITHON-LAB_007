@@ -1072,18 +1072,57 @@ body.settings-modal-open {
     border-radius: inherit;
 }
 
+#security,
+.settings-main:has(#security.active) .settings-page-header__text {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+}
+
 .settings-security-layout {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(12px, 1.3vw, 18px);
 }
+
+#security { container: security-layout / inline-size; }
 
 .settings-security-wide { grid-column: 1 / -1; }
 
-.settings-security-side {
+.settings-security-column {
     display: grid;
-    gap: 16px;
     min-width: 0;
+    gap: inherit;
+}
+
+@container security-layout (min-width: 1040px) {
+    .settings-security-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+
+    .settings-security-column {
+        grid-row: span 2;
+        grid-template-rows: subgrid;
+    }
+
+    .settings-security-column:nth-child(2) .settings-security-heading {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-inline: 10px;
+    }
+
+    .settings-security-column:nth-child(2) .settings-security-heading h3 {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .settings-security-column:nth-child(2) .settings-security-status {
+        margin-inline-start: 0;
+        white-space: normal;
+    }
+
+    .settings-security-column:nth-child(2) .settings-security-body {
+        padding-inline: 10px;
+    }
 }
 
 .settings-layout .settings-security-card {
@@ -1097,7 +1136,7 @@ body.settings-modal-open {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 16px clamp(16px, 3vw, 24px);
+    padding: clamp(11px, 1.4cqi, 15px) clamp(14px, 2cqi, 22px);
     background: linear-gradient(100deg, color-mix(in srgb, var(--primary-app) 8%, #10161d), #10161d 68%);
     border-bottom: 1px solid var(--border-glass);
     border-radius: 9px 9px 0 0;
@@ -1147,8 +1186,8 @@ body.settings-modal-open {
 
 .settings-security-body {
     display: grid;
-    gap: 16px;
-    padding: clamp(16px, 3vw, 24px);
+    gap: 12px;
+    padding: clamp(14px, 2cqi, 22px);
 }
 
 .settings-security-body .form-group { margin: 0; }
@@ -1165,7 +1204,31 @@ body.settings-modal-open {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-app) 19%, transparent);
 }
 
-.settings-security-body > .btn { justify-self: start; }
+.settings-security-card > .settings-security-body {
+    flex: 1;
+    grid-auto-rows: max-content;
+}
+
+.settings-security-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-glass);
+}
+
+@container security-layout (min-width: 1040px) {
+    .settings-security-card > .settings-security-body:not(.settings-password-form):not(.security-data-body) {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .settings-security-card > .settings-security-body > .settings-security-footer {
+        margin-top: auto;
+    }
+}
 
 .settings-security-body .btn.settings-security-cta {
     border-color: color-mix(in srgb, var(--primary-app) 37%, transparent);
@@ -1173,31 +1236,90 @@ body.settings-modal-open {
     color: var(--primary-app);
 }
 
+.settings-password-card { container: password-card / inline-size; }
+
+.settings-password-fields {
+    display: grid;
+    align-content: start;
+    gap: 11px;
+    min-width: 0;
+}
+
+.settings-password-guidance {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--border-glass);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--panel-raised) 46%, transparent);
+}
+
+.settings-password-guidance h4 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: .87rem;
+}
+
+.settings-password-guidance i { color: var(--primary-app); }
+
+.settings-password-session-note {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-glass);
+}
+
 .settings-password-form :is(.password-strength, .password-requirements, .form-hint, .form-error) { margin: 0; }
 .settings-password-form .form-hint:empty { display: none; }
 
-.settings-security-contact {
+.settings-password-form .password-requirements {
     display: grid;
-    gap: 5px;
-    padding: 11px 13px;
-    border: 1px solid var(--border-glass);
-    border-radius: 7px;
-    color: var(--text-muted);
-    font-size: .8rem;
+    gap: 6px;
 }
 
-.settings-security-contact strong {
+@container password-card (min-width: 550px) {
+    .settings-password-form {
+        grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
+    }
+
+    .settings-password-form > .settings-security-footer { grid-column: 1 / -1; }
+}
+
+.settings-mfa-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 8px;
+    margin: 0;
+}
+
+.settings-mfa-details > div {
+    padding: 10px 12px;
+    min-width: 0;
+    border: 1px solid var(--border-glass);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--panel-raised) 46%, transparent);
+}
+
+.settings-mfa-details dt {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--text-muted);
+    font-size: .78rem;
+}
+
+.settings-mfa-details dt i { color: var(--primary-app); }
+
+.settings-mfa-details dd {
+    margin: 4px 0 0;
     color: var(--text-primary);
+    font-size: .87rem;
+    font-weight: 600;
     overflow-wrap: anywhere;
 }
-
-.settings-security-contact a {
-    justify-self: start;
-    color: var(--primary-app);
-    text-decoration: none;
-}
-
-.settings-security-contact a:hover { text-decoration: underline; }
 
 .settings-mfa-disable-form {
     display: grid;
@@ -1209,32 +1331,10 @@ body.settings-modal-open {
 .settings-mfa-disable-form[hidden] { display: none; }
 .settings-security-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.settings-security-activity-list {
-    margin: 0;
-    padding: 0 clamp(16px, 3vw, 24px);
-    list-style: none;
+@media (max-width: 480px) {
+    .settings-security-heading:has(.settings-security-status) { flex-wrap: wrap; }
+    .settings-security-heading .settings-security-status { font-size: .68rem; }
 }
-
-.settings-security-activity-list li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 5px 16px;
-    padding: 12px 0;
-}
-
-.settings-security-activity-list li + li { border-top: 1px solid var(--border-glass); }
-.settings-security-activity-list strong { font-size: .88rem; color: var(--text-primary); }
-.settings-security-activity-list time { font-size: .78rem; color: var(--text-muted); }
-.settings-security-activity-status { padding: 14px clamp(16px, 3vw, 24px); }
-.settings-security-activity-status:empty { display: none; }
-
-@media (max-width: 1080px) {
-    .settings-security-layout { grid-template-columns: minmax(0, 1fr); }
-}
-
-.settings-security-heading:has(.settings-security-status) { flex-wrap: wrap; }
 
 .settings-profile-layout {
     display: grid;
@@ -1989,31 +2089,21 @@ body.settings-modal-open {
     padding: 0 12px 12px;
 }
 
-.security-visibility-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-}
-
 .security-visibility-footer [data-state="saved"] { color: var(--primary-app); }
 .security-visibility-footer [data-state="error"] { color: var(--error); }
 
-.security-data-body {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+.security-data-body .settings-security-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
 }
 
-@media (min-width: 1081px) {
-    .settings-security-activity-list:not([hidden]) {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 24px;
+@container security-layout (min-width: 690px) {
+    .security-data-body {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
     }
 
-    .settings-security-activity-list li:nth-child(2) { border-top: 0; }
-}
-
-@media (max-width: 640px) {
-    .security-data-body { grid-template-columns: minmax(0, 1fr); }
+    .security-data-body .settings-security-actions {
+        grid-template-columns: repeat(2, max-content);
+    }
 }
