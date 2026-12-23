@@ -4,12 +4,16 @@
 import { $ } from '../utils/dom.js';
 import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js';
 
+import { loadSupport } from './support.js';
+
 const sections = {
+    support: { title: ui.support_title, desc: ui.support_intro },
     'profile': { title: ui.public_profile, desc: ui.manage_how_you_appear_in_the },
     'security': { title: ui.security_access, desc: ui.password_and_multi_factor_authentication },
     'notifications': { title: ui.notifications_alerts, desc: ui.manage_your_email_and_in_app },
 };
 const tabRoutes = {
+    support: '/settings/support',
     profile: '/settings/profile',
     security: '/settings/security',
     notifications: '/settings/notifications',
@@ -615,6 +619,8 @@ export function switchTab(tabId, element, options = {}) {
     if (tabId === 'security') {
         loadAccountSecurity();
     }
+
+    if (tabId === 'support') loadSupport();
 
     // Update Header
     const titleEl = $('#current-section-title');

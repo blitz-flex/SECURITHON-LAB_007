@@ -52,6 +52,7 @@ class User(Base):
     passkeys = relationship("AccountPasskey", cascade="all, delete-orphan")
     security_challenges = relationship("AccountSecurityChallenge", cascade="all, delete-orphan")
     notification_events = relationship("AccountNotification", cascade="all, delete-orphan")
+    support_tickets = relationship("SupportTicket", cascade="all, delete-orphan")
     security_events = relationship("UserSecurityEvent", cascade="all, delete-orphan")
 
 
@@ -185,3 +186,25 @@ class NotificationCatalog(Base):
 
     track = Column(String(12), primary_key=True)
     seen_ids = Column(Text, nullable=False)
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject = Column(String(120), nullable=False)
+    status = Column(String(12), nullable=False, default="open")
+    updated_at = Column(DateTime, nullable=False, default=utc_now)
+    archived_at = Column(DateTime, nullable=True, index=True)
+    messages = relationship("SupportMessage", cascade="all, delete-orphan", order_by="SupportMessage.id")
+
+
+class SupportMessage(Base):
+    __tablename__ = "support_messages"
+
+    id = Column(Integer, primary_key=True)
+    ticket_id = Column(Integer, ForeignKey("support_tickets.id", ondelete="CASCADE"), nullable=False, index=True)
+    body = Column(Text, nullable=False)
+    from_support = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=utc_now)

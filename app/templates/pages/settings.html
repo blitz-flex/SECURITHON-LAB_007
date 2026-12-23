@@ -4,6 +4,7 @@
 
 {% block extra_css %}
     <link rel="stylesheet" href="{{ url_static('css/pages/settings.css') }}?v=7.27">
+    <link rel="stylesheet" href="{{ url_static('css/pages/support.css') }}?v=2">
     <style>
         .settings-viewport-locked {
             overflow: hidden !important;
@@ -46,6 +47,7 @@
                 {% include "components/settings/profile.html" %}
                 {% include "components/settings/security.html" %}
                 {% include "components/settings/notifications.html" %}
+                {% include "components/settings/support.html" %}
             </div>
             {% include "components/settings/action_bar.html" %}
         </div>

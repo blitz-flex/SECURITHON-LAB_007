@@ -13,6 +13,8 @@ from app.core.email import send_email
 from app.db.session import SessionLocal, utc_now
 from app.models.user import AIMentorQuota, AccountNotification, NotificationCatalog, User
 
+from app.services.support import purge_expired_archives
+
 logger = logging.getLogger(__name__)
 EMAIL_KEYS = {
     "security": "email_security",
@@ -148,6 +150,8 @@ def _tick():
 
     now = utc_now()
     with SessionLocal() as db:
+        purge_expired_archives(db, now)
+        db.commit()
         sync_catalog(db, "appsec", {lab["id"] for lab in local_labs("appsec") if not lab.get("disabled")})
         sync_catalog(db, "infra", {lab["id"] for lab in local_labs("infra") if not lab.get("disabled")})
         sync_catalog(db, "infra-live", {lab["id"] for lab in live_labs()}, notice_track="infra")

@@ -30,6 +30,9 @@
         <div class="rank-pill" id="topbar-rank">{{ tr['recruit'] }}</div>
         <div class="pts-pill" id="topbar-pts">0 XP</div>
         <div class="user-menu-container">
+            <a id="support-inbox-alert" class="support-inbox-alert" href="/settings/support?inbox=1" hidden>
+                <i class="fas fa-bell" aria-hidden="true"></i><span></span>
+            </a>
             <button class="user-profile" id="userMenuBtn" type="button" aria-label="{{ tr['account_menu'] }}" aria-controls="userDropdown" aria-expanded="false"><span id="userMenuInitials" aria-hidden="true"><i class="fas fa-user"></i></span></button>
             <script>
                 (function() {

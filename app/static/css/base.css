@@ -7,7 +7,7 @@
 @import url('core/reset.css');
 
 /* COMPONENTS */
-@import url('components/navbar.css?v=2');
+@import url('components/navbar.css?v=3');
 @import url('components/glass.css');
 
 /* SHARED TELEMETRY */
