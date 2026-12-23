@@ -1,0 +1,20 @@
+<dialog class="settings-security-dialog glass-panel" id="account-security-dialog" aria-labelledby="account-security-dialog-title">
+    <form class="settings-security-body" id="account-security-dialog-form">
+        <h3 id="account-security-dialog-title"></h3>
+        <p id="account-security-dialog-instructions" class="settings-security-copy" hidden></p>
+        <div class="form-group" id="account-security-dialog-password-field">
+            <label class="form-label" for="account-security-dialog-password">{{ tr['current_password'] }}</label>
+            <input type="password" class="form-control" id="account-security-dialog-password" autocomplete="current-password" maxlength="100">
+        </div>
+        <div class="form-group" id="account-security-dialog-code-field" hidden>
+            <label class="form-label" for="account-security-dialog-code">{{ tr['two_factor_auth_code'] }}</label>
+            <input type="text" class="form-control" id="account-security-dialog-code" autocomplete="one-time-code" maxlength="60">
+            <button type="button" class="btn btn-secondary" id="account-security-dialog-send" hidden>{{ tr['security_send_code'] }}</button>
+        </div>
+        <p id="account-security-dialog-status" class="settings-security-copy" role="status"></p>
+        <div class="settings-security-actions">
+            <button type="button" class="btn btn-secondary" id="account-security-dialog-close">{{ tr['cancel'] }}</button>
+            <button type="submit" class="btn settings-security-cta" id="account-security-dialog-submit">{{ tr['security_continue'] }}</button>
+        </div>
+    </form>
+</dialog>

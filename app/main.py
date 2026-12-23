@@ -22,6 +22,7 @@ from app.db.session import Base, SessionLocal, engine
 from app.middleware.csrf import CSRFMiddleware
 from app.models.user import AIMentorQuota, ChallengeAttempt, User  # noqa: F401 - register models
 from app.models.audit import AuditLog  # noqa: F401 - register audit_logs table
+from app.services.account_security import purge_expired_security_state
 from app.services.lab_translation import run_translation_worker
 from app.services.log_feed import LogManager, log_generator
 from app.web.pages import create_pages_router
@@ -41,6 +42,7 @@ def _create_templates() -> Jinja2Templates:
 def _purge_expired_security_events() -> None:
     with SessionLocal() as db:
         user_crud.purge_expired_security_events(db)
+        purge_expired_security_state(db)
 
 
 async def _run_security_event_cleanup() -> None:

@@ -1,0 +1,54 @@
+<section class="glass-panel settings-card settings-security-card" aria-labelledby="security-profile-visibility-heading">
+    <header class="settings-security-heading">
+        <span class="settings-security-icon" aria-hidden="true"><i class="fas fa-eye"></i></span>
+        <h3 id="security-profile-visibility-heading">{{ tr['security_profile_visibility'] }}</h3>
+    </header>
+    <form class="settings-security-body security-visibility-form" id="security-privacy-form">
+        <div class="security-visibility-group">
+            <label class="security-visibility-row">
+                <span class="security-visibility-label">
+                    <i class="fas fa-user-shield" aria-hidden="true"></i>
+                    <span>{{ tr['security_show_profile'] }}</span>
+                </span>
+                <span class="settings-switch">
+                    <input type="checkbox" role="switch" id="security-profile-visible" disabled>
+                    <span class="settings-switch-track" aria-hidden="true"></span>
+                </span>
+            </label>
+            <div class="security-profile-fields" id="security-profile-fields" hidden>
+                {% for field, icon in [('avatar', 'fa-circle-user'), ('bio', 'fa-align-left'), ('links', 'fa-link')] %}
+                <label class="security-visibility-field" title="{{ tr['security_show_' + field] }}">
+                    <i class="fas {{ icon }}" aria-hidden="true"></i>
+                    <span>{{ tr['security_visibility_' + field] }}</span>
+                    <input type="checkbox" id="security-show-{{ field }}" aria-label="{{ tr['security_show_' + field] }}">
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="security-visibility-group">
+            <label class="security-visibility-row">
+                <span class="security-visibility-label">
+                    <i class="fas fa-id-badge" aria-hidden="true"></i>
+                    <span>{{ tr['security_use_alias'] }}</span>
+                </span>
+                <span class="settings-switch">
+                    <input type="checkbox" role="switch" id="security-use-alias" disabled>
+                    <span class="settings-switch-track" aria-hidden="true"></span>
+                </span>
+            </label>
+            <div class="form-group security-alias-field" id="security-alias-field" hidden>
+                <label class="form-label" for="security-alias">{{ tr['security_alias'] }}</label>
+                <input type="text" class="form-control" id="security-alias" maxlength="32" autocomplete="off"
+                       aria-describedby="security-alias-note">
+                <p class="settings-security-copy" id="security-alias-note">{{ tr['security_alias_note'] }}</p>
+            </div>
+        </div>
+        <div class="security-visibility-footer">
+            <button type="submit" class="btn settings-security-cta" id="security-privacy-save" disabled>
+                <i class="fas fa-check" aria-hidden="true"></i>
+                <span>{{ tr['security_save_privacy'] }}</span>
+            </button>
+            <p class="settings-security-copy" id="security-privacy-status" role="status"></p>
+        </div>
+    </form>
+</section>

@@ -33,10 +33,12 @@ class CRUDUser:
         """Fetch a user by username (case-sensitive)."""
         return db.query(User).filter(User.username == username).first()
 
-    def get_avatar_photo(self, db: Session, username: str, *, include_inactive: bool = False) -> str | None:
+    def get_avatar_photo(self, db: Session, username: str, *, include_private: bool = False) -> str | None:
         statement = select(User.avatar_photo).where(User.username == username)
-        if not include_inactive:
-            statement = statement.where(User.is_active.is_(True))
+        if not include_private:
+            statement = statement.where(User.is_active.is_(True),
+                                        User.public_profile_visible.is_(True), User.public_avatar_visible.is_(True),
+                                        User.leaderboard_alias.is_(None))
         return db.execute(statement).scalar_one_or_none()
 
     def get_by_email(self, db: Session, email: str) -> Optional[User]:
@@ -53,13 +55,14 @@ class CRUDUser:
 
     # ── Create ──────────────────────────────────────────────────────────────
 
-    def create(self, db: Session, *, obj_in: UserCreate) -> User:
+    def create(self, db: Session, *, obj_in: UserCreate, session_version: int = 0) -> User:
         """Create a new user with a bcrypt-hashed password."""
         db_user = User(
             username=obj_in.username,
             email=obj_in.email,
             full_name=obj_in.full_name,
             hashed_password=get_password_hash(obj_in.password),
+            session_version=session_version,
         )
         db.add(db_user)
         db.commit()
@@ -175,6 +178,9 @@ class CRUDUser:
                 User.username,
                 User.full_name,
                 User.has_avatar.label("has_avatar"),
+                User.public_profile_visible,
+                User.public_avatar_visible,
+                User.leaderboard_alias,
                 User.points,
                 User.solved_labs,
                 User.leaderboard_efficiency_total,

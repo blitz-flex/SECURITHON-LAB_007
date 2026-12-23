@@ -16,6 +16,8 @@ CSRF_PROTECTED_METHODS = {"POST", "PUT", "DELETE", "PATCH"}
 # Paths that are exempt from CSRF (e.g., API login endpoints)
 CSRF_EXEMPT_PATHS = {
     "/api/v1/auth/login/access-token",
+    "/api/v1/auth/passkey/options",
+    "/api/v1/auth/passkey/confirm",
     "/api/v1/auth/register",
     "/api/v1/auth/password-reset/request",
     "/api/v1/auth/password-reset/confirm",

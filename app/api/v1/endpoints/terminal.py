@@ -8,11 +8,13 @@ import select
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, Depends
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, Depends, Request
 from sqlalchemy.orm import Session
 from app.api import deps
 from app.api.deps import get_db
+from app.db.session import SessionLocal
 from app.models.user import User
+from app.services.account_sessions import get_session
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -34,6 +36,7 @@ def _cleanup_expired_ws_tickets() -> None:
 
 @router.post("/ws-ticket")
 def create_terminal_ws_ticket(
+    request: Request,
     session_id: str = "",
     current_user: User = Depends(deps.get_current_user),
 ) -> dict:
@@ -46,6 +49,7 @@ def create_terminal_ws_ticket(
     _ws_tickets[ticket] = {
         "user_id": current_user.id,
         "version": current_user.session_version,
+        "account_session_id": getattr(request.state, "account_session_id", None),
         "session_id": session_id,
         "expires_at": expires_at,
     }
@@ -206,6 +210,19 @@ class DockerTerminalSession:
                 pass
 
 
+def _terminal_account_active(db: Session, grant: dict) -> bool:
+    user = db.get(User, grant["user_id"])
+    if not user or not user.is_active or grant["version"] != user.session_version:
+        return False
+    account_session_id = grant.get("account_session_id")
+    return not account_session_id or get_session(db, user, account_session_id) is not None
+
+
+def _terminal_grant_active(grant: dict) -> bool:
+    with SessionLocal() as db:
+        return _terminal_account_active(db, grant)
+
+
 @router.websocket("/ws")
 async def terminal_websocket(
     websocket: WebSocket,
@@ -214,9 +231,8 @@ async def terminal_websocket(
 ):
     ticket, selected_protocol = _extract_ws_ticket(websocket)
     grant = _consume_ws_ticket(ticket, session_id) if ticket else None
-    user = db.get(User, grant["user_id"]) if grant else None
-    if (not user or not user.is_active or grant["version"] != user.session_version
-            or not sandbox_manager.owns_lab(session_id, user.id)):
+    if (not grant or not _terminal_account_active(db, grant)
+            or not sandbox_manager.owns_lab(session_id, grant["user_id"])):
         await websocket.accept()
         await websocket.send_text("\r\n\x1b[1;31m[ERROR] Connection unauthorized. Invalid or expired terminal ticket.\x1b[0m\r\n")
         await websocket.close(code=4003)
@@ -224,7 +240,7 @@ async def terminal_websocket(
 
     await websocket.accept(subprotocol=selected_protocol)
 
-    owner_id = user.id
+    owner_id = grant["user_id"]
     db.close()
     docker_session = DockerTerminalSession(websocket, session_id)
     if not await asyncio.to_thread(docker_session.attach_to_lab):
@@ -232,10 +248,19 @@ async def terminal_websocket(
         return
     read_task = asyncio.create_task(docker_session.read_loop())
 
+    clock = asyncio.get_running_loop().time
+    checked_at = 0.0
     try:
         while True:
-            # Handle incoming ASGI message directly to check for disconnects safely
-            message = await websocket.receive()
+            if clock() - checked_at >= 5:
+                if not await asyncio.to_thread(_terminal_grant_active, grant):
+                    await websocket.close(code=4003)
+                    break
+                checked_at = clock()
+            try:
+                message = await asyncio.wait_for(websocket.receive(), timeout=5)
+            except TimeoutError:
+                continue
             
             # Check if connection was closed or requested shutdown
             if message.get("type") == "websocket.disconnect":

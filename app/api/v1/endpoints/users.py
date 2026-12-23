@@ -9,15 +9,16 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy import delete
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
+from app.services.account_security import require_confirmation
 from app.api import deps
-from app.core.security import verify_password
 from app.core.email import issue_code, consume_code
-from app.models.user import User
+from app.models.user import AccountAuthenticator, AccountRecoveryCode, User
 from app.services.tactical_stats_service import (
     compute_tactical_stats,
     leaderboard_lab_ids,
@@ -34,6 +35,7 @@ class MfaCodeVerify(BaseModel):
 
 class MfaToggle(BaseModel):
     enabled: bool
+    security_code: str = Field(default="", max_length=60)
     current_password: str = ""
 
 class NotificationPreferences(BaseModel):
@@ -101,8 +103,27 @@ def read_account_avatar(
     viewer: User = Depends(deps.get_current_user),
     db: Session = Depends(deps.get_db),
 ) -> Response:
-    photo = crud.user.get_avatar_photo(db, username, include_inactive=viewer.is_superuser)
+    photo = crud.user.get_avatar_photo(db, username, include_private=viewer.is_superuser or viewer.username == username)
     return avatar_response(photo)
+
+
+@router.get("/profiles/{username}")
+def read_visible_profile(username: str, response: Response, db: Session = Depends(deps.get_db),
+                         viewer: User = Depends(deps.get_current_user)):
+    profile = crud.user.get_by_username(db, username)
+    if not profile or not profile.is_active or (
+        viewer.id != profile.id and (not profile.public_profile_visible or profile.leaderboard_alias)
+    ):
+        raise HTTPException(404, "Profile not found")
+    response.headers["Cache-Control"] = "private, no-store"
+    own = viewer.id == profile.id
+    return {
+        "username": profile.username, "full_name": profile.full_name,
+        "bio": profile.profile_bio if own or profile.public_bio_visible else None,
+        "github_url": profile.github_url if own or profile.public_links_visible else None,
+        "portfolio_url": profile.portfolio_url if own or profile.public_links_visible else None,
+        "has_avatar": bool(profile.has_avatar and (own or profile.public_avatar_visible)),
+    }
 
 
 @router.put("/me/avatar", response_class=Response)
@@ -172,9 +193,11 @@ def read_leaderboard(
         )
         return {
             "rank": user.rank,
-            "username": user.username,
-            "full_name": user.full_name or user.username,
-            "has_avatar": user.has_avatar,
+            "username": user.leaderboard_alias or user.username,
+            "full_name": user.leaderboard_alias or (user.full_name if user.public_profile_visible else None) or user.username,
+            "has_avatar": bool(user.has_avatar and user.public_profile_visible and user.public_avatar_visible and not user.leaderboard_alias),
+            "profile_visible": bool(user.public_profile_visible and not user.leaderboard_alias),
+            "is_alias": bool(user.leaderboard_alias),
             "points": points,
             "labs_solved": solved,
             "labs_total": total_labs,
@@ -219,24 +242,13 @@ def update_user_me(
     user_in: schemas.user.UserProfileUpdate,
 ) -> Any:
     """Update display name, email, and/or password for the current user."""
-    if user_in.email and user_in.email != current_user.email:
-        if not user_in.current_password or not verify_password(user_in.current_password, current_user.hashed_password):
-            raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    email_changed = user_in.email and user_in.email != current_user.email
+    if email_changed or user_in.password:
+        require_confirmation(db, current_user, user_in.current_password or "", user_in.security_code)
+    if email_changed:
         existing = crud.user.get_by_email(db, email=user_in.email)
         if existing and existing.id != current_user.id:
-            raise HTTPException(
-                status_code=400,
-                detail="EMAIL_ALREADY_REGISTERED",
-            )
-
-    if user_in.password:
-        if not user_in.current_password or not verify_password(
-            user_in.current_password, current_user.hashed_password
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="INCORRECT_CURRENT_PASSWORD",
-            )
+            raise HTTPException(400, "EMAIL_ALREADY_REGISTERED")
     updated = crud.user.update_profile(db, db_user=current_user, obj_in=user_in)
     if user_in.password:
         from app.core.sandbox import sandbox_manager
@@ -290,8 +302,9 @@ def toggle_mfa(
     """Enable or disable MFA for the current user."""
     if mfa_in.enabled:
         raise HTTPException(400, "Verify the email code to enable MFA")
-    if not verify_password(mfa_in.current_password, current_user.hashed_password):
-        raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    require_confirmation(db, current_user, mfa_in.current_password, mfa_in.security_code)
+    if db.get(AccountAuthenticator, current_user.id) is None:
+        db.execute(delete(AccountRecoveryCode).where(AccountRecoveryCode.user_id == current_user.id))
     crud.user.set_mfa_enabled(db, db_user=current_user, enabled=mfa_in.enabled)
     status_str = "enabled" if mfa_in.enabled else "disabled"
     return {"status": "success", "message": f"MFA {status_str} successfully."}

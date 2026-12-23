@@ -84,7 +84,7 @@ def compute_tactical_stats(user: Any) -> dict[str, Any]:
 
     samples = user.leaderboard_clean_code_count or 0
     skills["clean_code"] = round((user.leaderboard_clean_code_total or 0) / samples) if samples else None
-    mfa = bool(user.is_mfa_enabled)
+    mfa = bool(user.is_mfa_enabled or getattr(user, "authenticator", None))
     node = max(1, round(80 * count / len(active))) + 20 * mfa if count else 0
     state = "HARDENED" if node >= 80 and mfa else "ACTIVE" if count else "STANDBY"
     return {

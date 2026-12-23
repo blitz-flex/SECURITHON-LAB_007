@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import column_property, deferred, relationship
 from app.db.session import Base, utc_now
 
@@ -36,10 +36,20 @@ class User(Base):
     portfolio_url = Column(Text, nullable=True)
     notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
     mentor_history_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    public_profile_visible = Column(Boolean, nullable=False, default=True, server_default=true())
+    public_avatar_visible = Column(Boolean, nullable=False, default=True, server_default=true())
+    public_bio_visible = Column(Boolean, nullable=False, default=True, server_default=true())
+    public_links_visible = Column(Boolean, nullable=False, default=True, server_default=true())
+    leaderboard_alias = Column(String(32), nullable=True)
     mentor_history_revision = Column(Integer, nullable=False, default=0, server_default="0")
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")
     challenge_attempts = relationship("ChallengeAttempt", back_populates="user", cascade="all, delete-orphan")
+    sessions = relationship("AccountSession", cascade="all, delete-orphan")
+    authenticator = relationship("AccountAuthenticator", cascade="all, delete-orphan", uselist=False)
+    recovery_codes = relationship("AccountRecoveryCode", cascade="all, delete-orphan")
+    passkeys = relationship("AccountPasskey", cascade="all, delete-orphan")
+    security_challenges = relationship("AccountSecurityChallenge", cascade="all, delete-orphan")
     security_events = relationship("UserSecurityEvent", cascade="all, delete-orphan")
 
 
@@ -93,3 +103,60 @@ class ChallengeAttempt(Base):
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
     user = relationship("User", back_populates="challenge_attempts")
+
+
+class AccountSession(Base):
+    __tablename__ = "account_sessions"
+
+    id = Column(String(48), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+    user_agent = Column(String(240), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+    last_active = Column(DateTime, nullable=False, default=utc_now)
+    expires_at = Column(DateTime, nullable=False, index=True)
+
+
+class AccountAuthenticator(Base):
+    __tablename__ = "account_authenticators"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    encrypted_secret = Column(Text, nullable=False)
+    last_counter = Column(Integer, nullable=False)
+
+
+class AccountRecoveryCode(Base):
+    __tablename__ = "account_recovery_codes"
+
+    digest = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
+class AccountPasskey(Base):
+    __tablename__ = "account_passkeys"
+
+    credential_id = Column(String(512), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    public_key = Column(LargeBinary, nullable=False)
+    sign_count = Column(Integer, nullable=False)
+    name = Column(String(60), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+
+class AccountSecurityChallenge(Base):
+    __tablename__ = "account_security_challenges"
+
+    id = Column(String(48), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    session_id = Column(String(48), nullable=True)
+    purpose = Column(String(20), nullable=False)
+    value = Column(Text, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+
+
+class AccountSecurityRate(Base):
+    __tablename__ = "account_security_rates"
+
+    key = Column(String(80), primary_key=True)
+    window = Column(Integer, primary_key=True)
+    attempts = Column(Integer, nullable=False, default=0)

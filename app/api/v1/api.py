@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import ai, appsec, appsec_intel, arena, auth, infrasec, lab, system, terminal, users
+from app.api.v1.endpoints import account_security, ai, appsec, appsec_intel, arena, auth, infrasec, lab, system, terminal, users
 from app.api.v1.endpoints.admin import router as admin_router
 
 api_router = APIRouter()
@@ -14,3 +14,6 @@ api_router.include_router(admin_router,     prefix="/admin",        tags=["admin
 api_router.include_router(terminal.router,  prefix="/terminal",     tags=["terminal"])
 api_router.include_router(lab.router,       prefix="/lab",          tags=["lab"])
 api_router.include_router(ai.router,        prefix="/ai",           tags=["ai"])
+
+api_router.include_router(account_security.router, prefix="/users/me/security", tags=["security"])
+api_router.include_router(account_security.passkey_login_router, prefix="/auth/passkey", tags=["auth"])

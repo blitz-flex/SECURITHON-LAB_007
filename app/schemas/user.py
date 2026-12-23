@@ -68,6 +68,7 @@ class UserProfileUpdate(BaseModel):
     email: Optional[EmailStr] = None
     password: Optional[str] = None
     current_password: Optional[str] = None
+    security_code: str = Field(default="", max_length=60)
     profile_bio: str | None = Field(default=None, max_length=240)
     github_url: HttpUrl | None = None
     portfolio_url: HttpUrl | None = None

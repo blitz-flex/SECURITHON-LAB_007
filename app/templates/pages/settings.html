@@ -3,7 +3,7 @@
 {% block title %}{{ tr['securithon_lab_settings'] }}{% endblock %}
 
 {% block extra_css %}
-    <link rel="stylesheet" href="{{ url_static('css/pages/settings.css') }}?v=7.4">
+    <link rel="stylesheet" href="{{ url_static('css/pages/settings.css') }}?v=7.8">
     <style>
         .settings-viewport-locked {
             overflow: hidden !important;
@@ -50,6 +50,7 @@
             {% include "components/settings/action_bar.html" %}
         </div>
     </div>
+    {% include "components/settings/security_dialog.html" %}
 </main>
 
 {% include "components/settings/mfa_modal.html" %}

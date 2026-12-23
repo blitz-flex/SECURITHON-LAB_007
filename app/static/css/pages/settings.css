@@ -1074,10 +1074,11 @@ body.settings-modal-open {
 
 .settings-security-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(285px, 39%);
-    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
 }
+
+.settings-security-wide { grid-column: 1 / -1; }
 
 .settings-security-side {
     display: grid;
@@ -1591,7 +1592,7 @@ body.settings-modal-open {
     height: 24px;
 }
 
-.settings-switch > .notification-toggle {
+.settings-switch > input {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -1856,4 +1857,163 @@ body.settings-modal-open {
 .mentor-privacy-toggle:has(input:disabled) {
     opacity: .7;
     cursor: default;
+}
+
+.security-overview-status { margin-bottom: 10px; }
+.security-overview-status:empty { display: none; }
+
+.security-option-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    font-size: .85rem;
+}
+
+.security-option-list li + li {
+    padding-top: 10px;
+    border-top: 1px solid var(--border-glass);
+}
+
+.security-option-list { display: grid; gap: 10px; padding: 0; margin: 0; }
+.security-option-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.security-option-list[hidden],
+#security [hidden],
+.settings-security-dialog [hidden] { display: none !important; }
+
+.settings-security-dialog {
+    width: min(460px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--border-glass);
+    border-radius: 12px;
+    background: #0d1117;
+    color: var(--text-primary);
+}
+
+.settings-security-dialog:not([open]) { display: none; }
+.settings-security-dialog::backdrop { background: #05070ac9; }
+.settings-security-dialog h3 { margin: 0; }
+.settings-security-dialog .form-control {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 4px 0;
+    padding: 8px;
+    border: 1px solid var(--border-glass);
+    border-radius: 6px;
+    background: #10161d;
+    color: inherit;
+}
+
+.security-visibility-form {
+    gap: 12px;
+    align-content: start;
+}
+
+.security-visibility-group {
+    min-width: 0;
+    border: 1px solid var(--border-glass);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--panel-raised) 46%, transparent);
+}
+
+.security-visibility-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 8px 12px;
+    color: var(--text-primary);
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.security-visibility-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.security-visibility-label i {
+    flex: none;
+    width: 16px;
+    color: var(--primary-app);
+    text-align: center;
+}
+
+.security-visibility-row .settings-switch { flex: none; }
+
+.security-profile-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+    gap: 6px;
+    padding: 0 8px 8px;
+}
+
+.security-visibility-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 5px 7px;
+    border: 1px solid var(--border-glass);
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-size: .78rem;
+    cursor: pointer;
+}
+
+.security-visibility-field:has(input:checked) {
+    border-color: color-mix(in srgb, var(--primary-app) 32%, var(--border-glass));
+    color: var(--text-primary);
+}
+
+.security-visibility-field i { color: var(--primary-app); }
+
+.security-visibility-field input {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin: 0 0 0 auto;
+    accent-color: var(--primary-app);
+}
+
+.security-alias-field {
+    display: grid;
+    gap: 5px;
+    padding: 0 12px 12px;
+}
+
+.security-visibility-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+.security-visibility-footer [data-state="saved"] { color: var(--primary-app); }
+.security-visibility-footer [data-state="error"] { color: var(--error); }
+
+.security-data-body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+
+@media (min-width: 1081px) {
+    .settings-security-activity-list:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 24px;
+    }
+
+    .settings-security-activity-list li:nth-child(2) { border-top: 0; }
+}
+
+@media (max-width: 640px) {
+    .security-data-body { grid-template-columns: minmax(0, 1fr); }
 }

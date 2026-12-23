@@ -9,6 +9,11 @@ logger = logging.getLogger(__name__)
 
 
 USER_COLUMN_MIGRATIONS: dict[str, str] = {
+    "public_profile_visible": "ALTER TABLE users ADD COLUMN public_profile_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "public_avatar_visible": "ALTER TABLE users ADD COLUMN public_avatar_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "public_bio_visible": "ALTER TABLE users ADD COLUMN public_bio_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "public_links_visible": "ALTER TABLE users ADD COLUMN public_links_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "leaderboard_alias": "ALTER TABLE users ADD COLUMN leaderboard_alias VARCHAR(32)",
     "mentor_history_enabled": "ALTER TABLE users ADD COLUMN mentor_history_enabled BOOLEAN NOT NULL DEFAULT TRUE",
     "mentor_history_revision": "ALTER TABLE users ADD COLUMN mentor_history_revision INTEGER NOT NULL DEFAULT 0",
     "sms_otp": "ALTER TABLE users ADD COLUMN sms_otp TEXT",

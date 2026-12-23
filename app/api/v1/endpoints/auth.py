@@ -2,11 +2,15 @@
 Authentication Router
 Uses CRUDUser repository — no direct db.query() calls here.
 """
+from datetime import timedelta
+from hashlib import sha256
+from secrets import randbelow
+
 from app.core.email import issue_code, consume_code
 from app.core.sandbox import sandbox_manager
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Response
+from fastapi import APIRouter, Depends, HTTPException, Header, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -14,7 +18,8 @@ from app import crud, schemas
 from app.api import deps
 from app.core import security
 from app.core.config import settings
-from app.db.session import get_db
+from app.db.session import get_db, utc_now
+from app.services import account_security, account_sessions
 
 router = APIRouter()
 
@@ -32,11 +37,13 @@ def register(user_in: schemas.user.UserCreate, db: Session = Depends(get_db)) ->
             status_code=400,
             detail="User with this username or email already exists.",
         )
-    return crud.user.create(db, obj_in=user_in)
+    # A newly registered account must not inherit a deleted account's legacy JWTs.
+    return crud.user.create(db, obj_in=user_in, session_version=1 + randbelow(2**29))
 
 
 @router.post("/login/access-token", response_model=schemas.token.Token)
 def login_access_token(
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
     form_data: OAuth2PasswordRequestForm = Depends(),
@@ -51,32 +58,77 @@ def login_access_token(
     if not db_user.is_active:
         raise HTTPException(400, "Inactive user")
 
-    if db_user.is_mfa_enabled:
-        if not x_mfa_code or not consume_code(db, db_user, "login", x_mfa_code):
-            if not issue_code(db, db_user, "login"):
-                raise HTTPException(503, "Email verification is unavailable")
-            raise HTTPException(400, "INVALID_MFA_CODE" if x_mfa_code else "MFA_REQUIRED")
-    crud.user.record_security_event(db, db_user, "signed_in")
+    method = account_security.method_for(db, db_user)
+    if method:
+        if not x_mfa_code:
+            if method == "email":
+                account_security.limit_attempts(db, f"email-login:{db_user.id}", maximum=3)
+                if not issue_code(db, db_user, "login"):
+                    raise HTTPException(400, "MFA_REQUIRED_EMAIL_UNAVAILABLE")
+            raise HTTPException(400, "MFA_REQUIRED_TOTP" if method == "totp" else "MFA_REQUIRED")
+        account_security.limit_attempts(db, f"mfa-login:{db_user.id}")
+        if method == "totp":
+            accepted = account_security.consume_authenticator(db, db_user, x_mfa_code)
+        else:
+            accepted = consume_code(db, db_user, "login", x_mfa_code)
+        if not accepted and not account_security.consume_recovery_code(db, db_user, x_mfa_code):
+            raise HTTPException(400, "INVALID_MFA_CODE")
+    return start_account_session(db, request, response, db_user)
+
+
+def start_account_session(db, request, response, user):
+    session = account_sessions.create_session(db, user, request)
+    crud.user.record_security_event(db, user, "signed_in")
     db.commit()
-    return _session_response(response, db_user)
+    return _session_response(response, user, session)
 
 
-def _session_response(response: Response, user) -> dict:
-    token = security.create_access_token(user.username, version=user.session_version)
+def _session_response(response: Response, user, session) -> dict:
+    remaining = session.expires_at - utc_now()
+    lifetime = min(remaining, timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
+    token = security.create_access_token(user.username, expires_delta=lifetime,
+                                         version=user.session_version, session_id=session.id)
     response.set_cookie("access_token", token, httponly=True, samesite="lax",
-                        secure=settings.COOKIE_SECURE, max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+                        secure=settings.COOKIE_SECURE, max_age=int(lifetime.total_seconds()))
+    response.headers["Cache-Control"] = "no-store"
     return {"access_token": token, "token_type": "bearer"}
 
 
 @router.post("/refresh", response_model=schemas.token.Token)
-def refresh_access_token(response: Response, current_user=Depends(deps.get_current_user)):
-    return _session_response(response, current_user)
+def refresh_access_token(request: Request, response: Response, db: Session = Depends(get_db),
+                         current_user=Depends(deps.get_current_user)):
+    session_id = getattr(request.state, "account_session_id", None)
+    if not session_id:
+        # Previously issued tokens can upgrade during their original lifetime.
+        session = account_sessions.create_session(db, current_user, request)
+        db.commit()
+    else:
+        session = account_sessions.get_session(db, current_user, session_id)
+        if not session:
+            raise HTTPException(401, "Session expired")
+    return _session_response(response, current_user, session)
 
 
 @router.post("/logout")
-def logout(response: Response, db: Session = Depends(deps.get_db),
+def logout(request: Request, response: Response, db: Session = Depends(get_db),
            current_user=Depends(deps.get_current_user)):
-    current_user.session_version += 1
+    session_id = getattr(request.state, "account_session_id", None)
+    if session_id:
+        session = account_sessions.get_session(db, current_user, session_id)
+        if session is not None:
+            db.delete(session)
+    else:
+        account_sessions.revoke_all(db, current_user)
+    crud.user.record_security_event(db, current_user, "session_ended" if session_id else "sessions_ended")
+    db.commit()
+    sandbox_manager.remove_user_labs(current_user.id)
+    response.delete_cookie("access_token")
+    return {"status": "signed_out"}
+
+
+@router.post("/logout/all")
+def logout_all(response: Response, db: Session = Depends(get_db), current_user=Depends(deps.get_current_user)):
+    account_sessions.revoke_all(db, current_user)
     current_user.last_active = None
     crud.user.record_security_event(db, current_user, "sessions_ended")
     db.commit()
@@ -97,6 +149,8 @@ def request_password_reset(
     if not account:
         raise HTTPException(status_code=400, detail="ACCOUNT_REQUIRED")
 
+    account_key = sha256(account.casefold().encode()).hexdigest()[:40]
+    account_security.limit_attempts(db, f"reset-request:{account_key}", maximum=3)
     db_user = crud.user.get_by_username(db, username=account)
     if not db_user:
         db_user = crud.user.get_by_email(db, email=account)
@@ -127,10 +181,17 @@ def confirm_password_reset(
     if not db_user:
         db_user = crud.user.get_by_email(db, email=account)
 
+    account_key = sha256(account.casefold().encode()).hexdigest()[:40]
+    account_security.limit_attempts(db, f"reset-confirm:{account_key}")
     if not db_user or not db_user.is_active or not consume_code(db, db_user, "reset", otp_code):
         raise HTTPException(400, "INVALID_OTP_CODE")
 
-    db_user.session_version += 1
+    if account_security.method_for(db, db_user) == "totp":
+        factor_code = str(reset_in.get("factor_code") or "")[:60]
+        if not (account_security.consume_authenticator(db, db_user, factor_code)
+                or account_security.consume_recovery_code(db, db_user, factor_code)):
+            raise HTTPException(400, "AUTHENTICATOR_CODE_REQUIRED")
+    account_sessions.revoke_all(db, db_user)
     # Update password
     hashed_password = security.get_password_hash(new_password)
     db_user.hashed_password = hashed_password

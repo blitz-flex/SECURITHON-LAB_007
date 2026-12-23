@@ -17,7 +17,7 @@ TOTP_MAX_VALUE = 10**TOTP_CODE_DIGITS  # 1,000,000
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-def create_access_token(subject: Union[str, Any], expires_delta: timedelta = None, *, version: int = 0) -> str:
+def create_access_token(subject: Union[str, Any], expires_delta: timedelta = None, *, version: int = 0, session_id: str | None = None) -> str:
     if expires_delta:
         expire = datetime.now(UTC) + expires_delta
     else:
@@ -25,6 +25,8 @@ def create_access_token(subject: Union[str, Any], expires_delta: timedelta = Non
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
     to_encode = {"exp": expire, "sub": str(subject), "ver": version}
+    if session_id is not None:
+        to_encode["sid"] = session_id
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 

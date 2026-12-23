@@ -3,6 +3,7 @@
  */
 import { $ } from '../utils/dom.js';
 import { requestMentorPrivacy } from '../utils/mentorPrivacy.js';
+import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js';
 
 const sections = {
     'profile': { title: ui.public_profile, desc: ui.manage_how_you_appear_in_the },
@@ -212,12 +213,15 @@ async function submitSecurityPassword(event) {
     button.disabled = true;
     clearPasswordFormError();
     try {
+        const factor = await requestSecurityFactor($('#current-password-input').value);
+        if (factor === null) return;
         const response = await fetch('/api/v1/users/me', {
             method: 'PUT',
             headers: authHeaders(),
             body: JSON.stringify({
                 password: $('#new-password-input').value,
                 current_password: $('#current-password-input').value,
+                security_code: factor,
             }),
         });
         if (!response.ok) {
@@ -241,7 +245,7 @@ async function signOutAllSessions(event) {
     error.hidden = true;
     button.disabled = true;
     try {
-        const response = await fetch('/api/v1/auth/logout', { method: 'POST', headers: authHeaders() });
+        const response = await fetch('/api/v1/auth/logout/all', { method: 'POST', headers: authHeaders() });
         if (!response.ok) throw new Error('Session revocation failed');
         localStorage.clear();
         window.location.replace('/login');
@@ -475,6 +479,8 @@ function initSecurityPage() {
     bindPasswordVisibility('mfa-disable-password', 'toggle-mfa-disable-password');
 
     initMfaFlow();
+    initAccountSecurity();
+    window.addEventListener('security:activity-updated', loadSecurityActivity);
 }
 
 function mountMfaModalPortal() {
@@ -691,6 +697,7 @@ export function switchTab(tabId, element, options = {}) {
     if (tabId === 'security') {
         loadSecurityActivity();
         loadMentorPrivacy();
+        loadAccountSecurity();
     }
 
     // Update Header
@@ -737,6 +744,15 @@ export async function saveSettings(event) {
             if (settings.email) {
                 payload.email = settings.email;
                 payload.current_password = $('#email-confirm-password')?.value || '';
+                if (settings.email !== localStorage.getItem('user_email') && payload.current_password) {
+                    const factor = await requestSecurityFactor(payload.current_password);
+                    if (factor === null) {
+                        btn.innerText = originalText;
+                        btn.disabled = false;
+                        return;
+                    }
+                    payload.security_code = factor;
+                }
             }
             const res = await fetch('/api/v1/users/me', {
                 method: 'PUT',
@@ -967,6 +983,7 @@ export async function verifyMfaCode() {
         if (res.ok) {
             await refreshMfaStatusFromServer();
             loadSecurityActivity();
+            loadAccountSecurity();
             setMfaSetupPhase('success');
             setTimeout(() => closeMfaModal(true), 2000);
         } else {
@@ -1019,10 +1036,12 @@ async function disableMfa(event) {
     error.hidden = true;
     button.disabled = true;
     try {
+        const factor = await requestSecurityFactor(input.value);
+        if (factor === null) return;
         const response = await fetch('/api/v1/users/me/mfa-email', {
             method: 'PUT',
             headers: authHeaders(),
-            body: JSON.stringify({ enabled: false, current_password: input.value }),
+            body: JSON.stringify({ enabled: false, current_password: input.value, security_code: factor }),
         });
         if (!response.ok) {
             error.textContent = parseApiDetail(await response.json(), ui.could_not_disable_mfa);
@@ -1031,6 +1050,7 @@ async function disableMfa(event) {
         }
         updateMfaUI(false);
         await refreshMfaStatusFromServer();
+        loadAccountSecurity();
         loadSecurityActivity();
         $('#mfa-toggle-btn').focus();
     } catch {

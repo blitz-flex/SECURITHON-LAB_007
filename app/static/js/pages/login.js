@@ -1,3 +1,5 @@
+import { getPasskey } from '../utils/passkeys.js';
+
 /* ═══════════════════════════════════════════════════════════
    SECURITHON LAB — LOGIN MODULE v2.0 (Email OTP + TOTP)
    ═══════════════════════════════════════════════════════════ */
@@ -15,21 +17,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!loginForm) return;
 
-    if (mfaInput) {
-        mfaInput.addEventListener('input', () => {
-            if (mfaInput.value.trim().length === 6) {
-                loginForm.dispatchEvent(new Event('submit'));
-            }
-        });
-    }
-
     let isMfaStep = false;
-    let mfaType = null; // 'email' | 'totp'
 
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (submitBtn.disabled) return;
         errorDiv.style.display = 'none';
 
+        submitBtn.disabled = true;
         const formData = new FormData();
         formData.append('username', usernameInput.value);
         formData.append('password', passwordInput.value);
@@ -49,40 +44,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
 
             if (response.ok) {
-                localStorage.clear();
-                localStorage.setItem('token', data.access_token);
-
-                const userRes = await fetch('/api/v1/users/me', {
-                    headers: { 'Authorization': `Bearer ${data.access_token}` }
-                });
-                if (userRes.ok) {
-                    const userData = await userRes.json();
-                    const isAdmin = !!userData.is_superuser;
-                    localStorage.setItem('username', userData.username);
-                    localStorage.setItem('full_name', userData.full_name || userData.username);
-                    localStorage.setItem('user_xp', String(userData.points || 0));
-                    localStorage.setItem('is_admin', isAdmin ? 'true' : 'false');
-                    if (userData.solved_labs) {
-                        try {
-                            const solved = JSON.parse(userData.solved_labs);
-                            if (Array.isArray(solved)) {
-                                localStorage.setItem('solved_challenges', JSON.stringify(solved));
-                            }
-                        } catch (e) {}
-                    } else {
-                        localStorage.removeItem('solved_challenges');
-                    }
-                }
-
-                window.location.href = '/dashboard';
+                await completeLogin(data);
 
             } else {
-                const detail = data.detail || '';
+                const detail = typeof data.detail === 'string' ? data.detail : '';
 
                 // Email OTP required
                 if (detail.startsWith('MFA_REQUIRED')) {
                     isMfaStep = true;
-                    mfaType = 'email';
                     showMfaStep();
 
                     const mfaLabel = mfaGroup ? mfaGroup.querySelector('label') : null;
@@ -94,14 +63,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     if (submitBtn) submitBtn.innerHTML = ui.otp + ' <i class="fas fa-shield-cat"></i>';
 
-                    showInfoHint(ui.check_your_email_inbox_and_enter);
+                    const hint = detail === 'MFA_REQUIRED_TOTP' ? ui.security_mfa_app_hint
+                        : detail === 'MFA_REQUIRED_EMAIL_UNAVAILABLE' ? ui.security_mfa_recovery_hint : ui.security_mfa_email_hint;
+                    showInfoHint(hint);
 
                 // Email OTP Code Invalid
                 } else if (detail.startsWith('INVALID_MFA_CODE')) {
-                    errorDiv.textContent = ui.invalid_otp_code_please_check_your;
+                    errorDiv.textContent = ui.errors.INVALID_MFA_CODE || ui.invalid_otp_code_please_check_your;
                     errorDiv.style.display = 'block';
                     if (mfaInput) { mfaInput.value = ''; mfaInput.focus(); }
-                    showInfoHint(ui.enter_the_latest_6_digit_otp);
+
                 }
  else {
                     errorDiv.textContent = ui.errors[detail] || detail || ui.access_denied_check_credentials;
@@ -111,8 +82,66 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
             errorDiv.textContent = ui.telemetry_link_failure_try_again;
             errorDiv.style.display = 'block';
+        } finally {
+            submitBtn.disabled = false;
         }
     });
+
+    async function completeLogin(data) {
+    localStorage.clear();
+    localStorage.setItem('token', data.access_token);
+
+    const userRes = await fetch('/api/v1/users/me', {
+        headers: { 'Authorization': `Bearer ${data.access_token}` }
+    });
+    if (userRes.ok) {
+        const userData = await userRes.json();
+        const isAdmin = !!userData.is_superuser;
+        localStorage.setItem('username', userData.username);
+        localStorage.setItem('full_name', userData.full_name || userData.username);
+        localStorage.setItem('user_xp', String(userData.points || 0));
+        localStorage.setItem('is_admin', isAdmin ? 'true' : 'false');
+        if (userData.solved_labs) {
+            try {
+                const solved = JSON.parse(userData.solved_labs);
+                if (Array.isArray(solved)) {
+                    localStorage.setItem('solved_challenges', JSON.stringify(solved));
+                }
+            } catch (e) {}
+        } else {
+            localStorage.removeItem('solved_challenges');
+        }
+    }
+
+    window.location.href = '/dashboard';
+    }
+
+    const passkey = document.getElementById('passkey-login');
+    if (window.PublicKeyCredential && window.isSecureContext) {
+        passkey.hidden = false;
+        passkey.addEventListener('click', async () => {
+            passkey.disabled = true;
+            errorDiv.style.display = 'none';
+            try {
+                const request = async (step, body) => {
+                    const response = await fetch('/api/v1/auth/passkey/' + step, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body),
+                    });
+                    if (!response.ok) throw new Error('PASSKEY_INVALID');
+                    return response.json();
+                };
+                const start = await request('options', {});
+                const credential = await getPasskey(start.options);
+                await completeLogin(await request('confirm', { challenge_id: start.challenge_id, credential }));
+            } catch {
+                errorDiv.textContent = ui.security_passkey_error;
+                errorDiv.style.display = 'block';
+            } finally {
+                passkey.disabled = false;
+            }
+        });
+    }
 
     function showMfaStep() {
         if (usernameGroup) usernameGroup.style.display = 'none';
@@ -121,28 +150,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mfaInput) mfaInput.required = true;
         if (usernameInput) usernameInput.required = false;
         if (passwordInput) passwordInput.required = false;
-    }
-
-    function resetToCredentials() {
-        isMfaStep = false;
-        mfaType = null;
-        if (usernameGroup) usernameGroup.style.display = '';
-        if (passwordGroup) passwordGroup.style.display = '';
-        if (mfaGroup) mfaGroup.style.display = 'none';
-        if (mfaInput) { mfaInput.required = false; mfaInput.value = ''; }
-        if (usernameInput) usernameInput.required = true;
-        if (passwordInput) passwordInput.required = true;
-        if (submitBtn) submitBtn.innerHTML = ui.initialize_login + ' <i class="fas fa-bolt"></i>';
-        removeHint();
-    }
-
-    function showCodeHint(code, label) {
-        removeHint();
-        const hintEl = document.createElement('p');
-        hintEl.id = 'mfa-hint';
-        hintEl.style.cssText = 'font-size:0.85rem;color:#3fb950;margin-top:8px;text-align:center;';
-        hintEl.innerHTML = `${label} <span style="font-weight:bold;cursor:pointer;text-decoration:underline;background:rgba(63,185,80,0.1);padding:2px 8px;border-radius:4px;" onclick="document.getElementById('mfa_code').value='${code}'; document.getElementById('loginForm').dispatchEvent(new Event('submit'));">${code}</span> (Click to fill)`;
-        if (mfaGroup) mfaGroup.appendChild(hintEl);
     }
 
     function showInfoHint(text) {
@@ -272,7 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/api/v1/auth/password-reset/confirm', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ account, code, new_password: newPassword }),
+                body: JSON.stringify({ account, code, new_password: newPassword, factor_code: document.getElementById('reset-factor').value.trim() }),
             });
             const data = await res.json();
             if (res.ok) {

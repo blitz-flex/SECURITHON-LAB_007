@@ -45,12 +45,15 @@
 
             <div class="form-group" id="mfa-group" style="display: none;">
                 <label>{{ tr['two_factor_auth_code'] }}</label>
-                <input type="text" id="mfa_code" placeholder="{{ tr['6_digit_code'] }}" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+                <input type="text" id="mfa_code" placeholder="{{ tr['6_digit_code'] }}" maxlength="60" autocomplete="one-time-code">
             </div>
             <button type="submit" class="btn-auth" id="submitBtn">
                 {{ tr['initialize_login'] }} <i class="fas fa-bolt"></i>
             </button>
         </form>
+        <button type="button" class="btn-auth passkey-login" id="passkey-login" hidden>
+            <i class="fas fa-key" aria-hidden="true"></i> {{ tr['security_passkey_login'] }}
+        </button>
 
         <!-- Forgot Password Modal -->
         <div id="resetModal" class="reset-modal" hidden>
@@ -76,6 +79,10 @@
                             <input type="text" id="resetOtpInput" placeholder="000000" maxlength="6">
                         </div>
                         <div class="form-group">
+                            <label for="reset-factor">{{ tr['security_optional_reset_factor'] }}</label>
+                            <input type="text" id="reset-factor" autocomplete="off" maxlength="60">
+                        </div>
+                        <div class="form-group">
                             <label>{{ tr['new_password'] }}</label>
                             <div class="password-input-wrapper">
                                 <input type="password" id="newPasswordInput" placeholder="{{ tr['new_secure_password'] }}">
@@ -96,6 +103,6 @@
 
 
     <!-- Page Logic -->
-    <script src="{{ url_static('js/pages/login.js') }}?v={{ range(1, 10000) | random }}"></script>
+    <script type="module" src="{{ url_static('js/pages/login.js') }}?v={{ range(1, 10000) | random }}"></script>
 </body>
 </html>
