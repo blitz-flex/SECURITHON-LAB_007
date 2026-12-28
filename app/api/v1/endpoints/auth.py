@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import crud, schemas
 from app.api import deps
+from app.api.v1.endpoints.admin.shared import PLATFORM_CONFIG
 from app.core import security
 from app.core.config import settings
 from app.db.session import get_db, utc_now
@@ -52,7 +53,11 @@ def login_access_token(
     """Authenticate and return a JWT access token."""
     db_user = crud.user.get_by_username(db, username=form_data.username)
 
-    if not db_user or not security.verify_password(form_data.password, db_user.hashed_password):
+    if not account_security.check_password_login(
+        db, db_user, username=form_data.username, password=form_data.password,
+        address=request.client.host if request.client else "unknown",
+        maximum=int(PLATFORM_CONFIG["max_login_attempts"]),
+    ):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
     if not db_user.is_active:

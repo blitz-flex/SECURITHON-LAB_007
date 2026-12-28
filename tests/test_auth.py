@@ -82,3 +82,24 @@ def test_login_never_reactivates_disabled_admin(client, admin_user, db):
         "username": user.username, "password": admin_user["password"],
     })
     assert response.status_code == 400 and not user.is_active
+
+
+def _sign_in(client, username, password):
+    return client.post("/api/v1/auth/login/access-token", data={"username": username, "password": password})
+
+
+@pytest.mark.parametrize("username", ["testuser", "nobody"])
+def test_password_guessing_is_throttled(client, normal_user, username):
+    for _ in range(5):
+        assert _sign_in(client, username, "wrong-password").status_code == 400
+    blocked = _sign_in(client, username, "password123")
+    assert blocked.status_code == 429
+    assert blocked.json()["detail"] == "SECURITY_RATE_LIMIT"
+
+
+def test_successful_sign_in_clears_failed_attempts(client, normal_user):
+    name = normal_user["user"].username
+    for _ in range(2):
+        for _ in range(4):
+            assert _sign_in(client, name, "wrong-password").status_code == 400
+        assert _sign_in(client, name, "password123").status_code == 200

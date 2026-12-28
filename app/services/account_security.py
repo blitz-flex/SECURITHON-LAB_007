@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import settings
 from app.core.email import consume_code
-from app.core.security import verify_password
+from app.core.security import get_password_hash, verify_password
 from app.db.session import utc_now
 from app.models.user import (
     AccountAuthenticator, AccountRecoveryCode, AccountSecurityChallenge, AccountSecurityRate, AccountSession,
@@ -42,6 +42,28 @@ def limit_attempts(db, key: str, maximum: int = 8):
     db.commit()
     if count is None:
         raise HTTPException(429, "SECURITY_RATE_LIMIT")
+
+
+def reset_attempts(db, key: str) -> None:
+    db.execute(delete(AccountSecurityRate).where(AccountSecurityRate.key == key))
+    db.commit()
+
+
+# Verified against when a username does not exist, so both failures cost one bcrypt check.
+_UNKNOWN_USER_HASH = get_password_hash(token_urlsafe(32))
+LOGIN_ATTEMPTS_PER_ADDRESS = 100
+
+
+def check_password_login(db, user, *, username: str, address: str, password: str, maximum: int) -> bool:
+    """Verify a sign-in password, throttling guesses per address and per (username, address)."""
+    limit_attempts(db, f"login-ip:{sha256(address.encode()).hexdigest()[:40]}", maximum=LOGIN_ATTEMPTS_PER_ADDRESS)
+    key = f"login:{sha256(f'{username.casefold()}|{address}'.encode()).hexdigest()[:40]}"
+    limit_attempts(db, key, maximum=maximum)
+    valid = verify_password(password, user.hashed_password if user else _UNKNOWN_USER_HASH)
+    if user is None or not valid:
+        return False
+    reset_attempts(db, key)
+    return True
 
 
 def _authenticator_cipher():
