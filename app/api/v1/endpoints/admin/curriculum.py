@@ -11,8 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import ReportLanguage
 from app.api.v1.endpoints.infrasec import live_labs
 from app.services.lab_translation import localized_labs
-from app.services.arena.registry import get_validator
-from app.services.challenge_metadata_service import CATALOGS, ChallengeMetadata, local_labs
+from app.services.arena.infra_rules import RULES, gradeable
+from app.services.challenge_metadata_service import CATALOGS, local_labs
 
 router = APIRouter()
 _write_lock = Lock()
@@ -82,10 +82,9 @@ def get_curriculum(
 
 @router.post("/curriculum")
 def create_lab(req: LabCreateRequest):
-    meta = ChallengeMetadata(req.id, req.difficulty.lower(), req.category, req.cwe, req.cvss)
-    validator = get_validator(req.id, meta)
-    if not validator or validator.verify(req.starter, meta).success:
-        raise HTTPException(422, "Choose a supported exercise and a starter that fails its checks.")
+    if not gradeable(req.id, req.starter):
+        checks = ", ".join(rule.name for rule in RULES[req.id.split("_", 1)[0]])
+        raise HTTPException(422, f"The starter needs a weakness the checks recognise: {checks}.")
     with _write_lock:
         labs = local_labs("infra")
         if any(lab["id"] == req.id for lab in labs):

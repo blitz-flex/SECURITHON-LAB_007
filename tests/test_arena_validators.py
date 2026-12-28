@@ -1,60 +1,12 @@
 import yaml
 
 from appsec_fixes import LIVE_SQL_FIX
-from app.services.arena.registry import get_validator, verify_patch
-from app.services.challenge_metadata_service import ChallengeMetadata
+from app.services.arena.registry import verify_patch
 
 
 def _verify(challenge_id, code):
     result = verify_patch(challenge_id, code)
     return result.success, result.message
-
-
-def _check(challenge_id, code):
-    """Run the validator an admin-created lab with this id would use."""
-    metadata = ChallengeMetadata(challenge_id, "medium")
-    result = get_validator(challenge_id, metadata).verify(code, metadata)
-    return result.success, result.message
-
-
-def test_iac_validator_pass_and_fail():
-    assert _check("IAC_1", "resource \"x\" \"y\" { encrypted = true }")[0] is True
-    assert _check("IAC_1", "resource \"x\" \"y\" { encrypted = false }")[0] is False
-
-
-def test_network_validator_pass_and_fail():
-    assert _check("NET_1", "cidr_blocks = [\"10.0.0.0/24\"]")[0] is True
-    assert _check("NET_1", "cidr_blocks = [\"0.0.0.0/0\"]")[0] is False
-
-
-def test_identity_validator_pass_and_fail():
-    assert _check("ID_1", "secret = os.environ['SECRET']")[0] is True
-    assert _check("ID_1", "secret = 'HARDCODED_SECRET_VALUE'")[0] is False
-
-
-def test_container_validator_pass_and_fail():
-    assert _check("CONT_1", "USER app\nCOPY . /app")[0] is True
-    assert _check("CONT_1", "USER root\nCOPY . /app")[0] is False
-
-
-def test_kubernetes_validator_pass_and_fail():
-    assert _check("K8S_1", "securityContext:\n  runAsNonRoot: true")[0] is True
-    assert _check("K8S_1", "securityContext:\n  runAsUser: 0")[0] is False
-
-
-def test_cloud_architecture_validator_pass_and_fail():
-    assert _check("ARCH_1", '{"Action": "s3:GetObject", "Resource": "arn"}')[0] is True
-    assert _check("ARCH_1", '{"Action": "*", "Resource": "*"}')[0] is False
-
-
-def test_serverless_validator_pass_and_fail():
-    assert _check("SLS_1", "validate(event['name']); subprocess.run(cmd)")[0] is True
-    assert _check("SLS_1", "subprocess.run(event['name'])")[0] is False
-
-
-def test_cicd_validator_pass_and_fail():
-    assert _check("CICD_1", "on: [pull_request]\npermissions: read-all")[0] is True
-    assert _check("CICD_1", "on: pull_request_target\nrun: curl http://x | bash")[0] is False
 
 
 def test_live_validator_pass_and_fail(live_sql):

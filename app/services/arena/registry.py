@@ -1,29 +1,15 @@
 from __future__ import annotations
 
 from app.services.arena.appsec import AppSecValidator
-from app.services.arena.cicd import CicdValidator
-from app.services.arena.cloud_architecture import CloudArchitectureValidator
-from app.services.arena.container import ContainerValidator
-from app.services.arena.iac import IacValidator
-from app.services.arena.identity import IdentityValidator
-from app.services.arena.kubernetes import KubernetesValidator
+from app.services.arena.infra_rules import InfraValidator
 from app.services.arena.live import LiveValidator
-from app.services.arena.network import NetworkValidator
-from app.services.arena.serverless import ServerlessValidator
 from app.services.arena.types import Validator, VerificationResult, result
 from app.services.challenge_metadata_service import ChallengeMetadata, get_challenge_metadata
 
 
 VALIDATORS: tuple[Validator, ...] = (
     AppSecValidator(),
-    IacValidator(),
-    NetworkValidator(),
-    IdentityValidator(),
-    ContainerValidator(),
-    KubernetesValidator(),
-    CloudArchitectureValidator(),
-    ServerlessValidator(),
-    CicdValidator(),
+    InfraValidator(),
     LiveValidator(),
 )
 
