@@ -25,3 +25,6 @@ backups/
 
 # Testing
 .pytest_cache/
+
+# Local agent state
+.autohand/
