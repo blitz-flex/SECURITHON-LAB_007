@@ -36,7 +36,7 @@ def test_weekly_quota_text(client, monkeypatch, lang):
     client.cookies.set("language", lang)
     catalog = CATALOGS[lang]
     assert client.get("/").text.count(f"37 {catalog['ai_mentor_queries_per_challenge_each_week']}") == 3
-    assert catalog["quota_refresh_alerts"] in client.get("/settings/notifications").text
+    assert catalog["email_on_ai_quota_reset"] in client.get("/settings/notifications").text
 
 
 def test_language_is_per_browser_and_defaults_to_english(client):

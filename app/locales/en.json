@@ -1188,6 +1188,5 @@
   "verify_checking": "Verifying…",
   "verify_pass": "Patch accepted",
   "verify_fail": "Review your patch",
-  "verify_error": "Check unavailable",
-  "quota_refresh_alerts": "Get notified when your weekly AI Mentor quota resets or maintenance is scheduled."
+  "verify_error": "Check unavailable"
 }
