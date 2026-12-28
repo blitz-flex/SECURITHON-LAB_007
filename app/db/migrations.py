@@ -36,7 +36,7 @@ USER_COLUMN_MIGRATIONS: dict[str, str] = {
     "profile_bio": "ALTER TABLE users ADD COLUMN profile_bio TEXT",
     "github_url": "ALTER TABLE users ADD COLUMN github_url TEXT",
     "portfolio_url": "ALTER TABLE users ADD COLUMN portfolio_url TEXT",
-    "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{\"email_security\": true, \"email_labs\": true, \"email_rank\": true, \"email_ai_quota\": true, \"in_app_alerts\": true}'",
+    "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{}'",
 }
 
 CHALLENGE_ATTEMPT_COLUMN_MIGRATIONS: dict[str, str] = {

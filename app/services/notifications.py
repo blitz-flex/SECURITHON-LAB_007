@@ -21,7 +21,15 @@ EMAIL_KEYS = {
     "labs": "email_labs",
     "rank": "email_rank",
     "quota": "email_ai_quota",
-    "maintenance": "email_ai_quota",
+    "maintenance": "email_maintenance",
+}
+DEFAULT_PREFERENCES = {
+    "email_security": True,
+    "email_labs": False,
+    "email_rank": False,
+    "email_ai_quota": False,
+    "email_maintenance": False,
+    "in_app_alerts": True,
 }
 SECURITY_ALERTS = frozenset({
     "password_changed", "password_reset", "email_changed", "mfa_enabled", "mfa_disabled",
@@ -32,7 +40,7 @@ SECURITY_ALERTS = frozenset({
 
 def preferences(user):
     stored = json.loads(user.notification_preferences or "{}")
-    return {key: bool(stored.get(key, True)) for key in (*EMAIL_KEYS.values(), "in_app_alerts")}
+    return {key: bool(stored.get(key, default)) for key, default in DEFAULT_PREFERENCES.items()}
 
 
 def _insert(db, model):

@@ -45,6 +45,7 @@ class NotificationPreferences(BaseModel):
     email_rank: bool
     email_ai_quota: bool
     in_app_alerts: bool
+    email_maintenance: bool = notifications.DEFAULT_PREFERENCES["email_maintenance"]
 
 
 class LabProgressSync(BaseModel):
@@ -344,7 +345,7 @@ def update_notifications(
     prefs_in: NotificationPreferences,
 ) -> Any:
     """Update notification preferences."""
-    prefs = prefs_in.model_dump()
+    prefs = {**notifications.preferences(current_user), **prefs_in.model_dump(exclude_unset=True)}
     notifications.apply_preferences(db, current_user, prefs)
     db.commit()
     return prefs

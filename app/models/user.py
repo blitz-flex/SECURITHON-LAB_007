@@ -34,7 +34,7 @@ class User(Base):
     profile_bio = Column(Text, nullable=True)
     github_url = Column(Text, nullable=True)
     portfolio_url = Column(Text, nullable=True)
-    notification_preferences = Column(Text, nullable=True, default='{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}')
+    notification_preferences = Column(Text, nullable=True, default='{}')
     notification_language = Column(String(2), nullable=False, default="en", server_default="en")
     mentor_history_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
     public_profile_visible = Column(Boolean, nullable=False, default=True, server_default=true())

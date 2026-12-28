@@ -1675,6 +1675,10 @@ body.settings-modal-open {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .settings-notification-email-grid > .settings-notification-row:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
     .settings-notification-email-grid > .settings-notification-row:nth-child(2) {
         border-top: 0;
     }
