@@ -92,6 +92,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.api import deps
 from app.models.user import User
+from app.api.v1.endpoints.admin.shared import get_current_admin_user
 from app.api.v1.endpoints.lab import CHALLENGE_REGISTRY
 
 class ShellCommand(BaseModel):
@@ -101,11 +102,8 @@ class ShellCommand(BaseModel):
 def execute_shell_command(
     payload: ShellCommand,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(deps.get_current_user)
+    current_user: User = Depends(get_current_admin_user)
 ):
-    if not current_user.is_superuser:
-        raise HTTPException(status_code=403, detail="Strict Admin Access Required: Access Denied.")
-
     raw = payload.command.strip()
     parts = raw.split(None, 2)
     cmd = parts[0].lower() if parts else ""

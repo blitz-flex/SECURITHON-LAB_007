@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.models.user import User
 from app.services import platform_config
+from app.services.account_security import method_for
 from app.services.notifications import enqueue
 from app.api.v1.endpoints.admin.shared import (
     PLATFORM_CONFIG,
@@ -44,12 +45,16 @@ def update_settings(
     if invalid:
         raise HTTPException(status_code=400, detail=f"Unknown or invalid config keys: {invalid}")
 
+    if config.get("enforce_2fa") and method_for(db, current_admin) is None:
+        raise HTTPException(status_code=409, detail="ADMIN_2FA_SETUP_FIRST")  # or they would lock themselves out
+
     if bool(config.get("maintenance_mode")) and not PLATFORM_CONFIG["maintenance_mode"]:
         for user in db.scalars(select(User).where(User.is_active.is_(True))):
             enqueue(db, user, "maintenance")
         db.commit()
     platform_config.update(db, config)
-    add_audit_log(current_admin.id, "SETTINGS_UPDATE", f"Maintenance: {PLATFORM_CONFIG['maintenance_mode']}")
+    add_audit_log(current_admin.id, "SETTINGS_UPDATE",
+                  f"Maintenance: {PLATFORM_CONFIG['maintenance_mode']}, admin 2FA: {PLATFORM_CONFIG['enforce_2fa']}")
     logger.info("Admin %s updated platform config: %s", current_admin.username, config)
 
     return {"status": "success", "config": PLATFORM_CONFIG}

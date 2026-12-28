@@ -60,11 +60,17 @@ export async function initSettingsManager() {
             enforce2FA.checked = config.enforce_2fa ?? false;
             enforce2FA.onchange = async () => {
                 const isChecked = enforce2FA.checked;
-                await fetchWithAuth('/api/v1/admin/settings', {
+                const res = await fetchWithAuth('/api/v1/admin/settings', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ enforce_2fa: isChecked }),
                 });
+                if (!res.ok) {
+                    enforce2FA.checked = !isChecked;
+                    const { detail } = await res.json().catch(() => ({}));
+                    showToast(ui.errors[detail] ?? '2FA_UPDATE_FAILED', 'error');
+                    return;
+                }
                 showToast(isChecked ? '2FA_ENFORCED' : '2FA_OPTIONAL', 'info');
             };
         }

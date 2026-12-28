@@ -715,7 +715,7 @@
   "admin_session_timeout_minutes": "Admin Session Timeout (Minutes)",
   "max_login_attempts_before_lockout": "Max Login Attempts (Before Lockout)",
   "enforce_2fa_for_admin": "Enforce 2FA for Admin",
-  "requires_biometric_or_otp_verification": "Requires biometric or OTP verification.",
+  "requires_biometric_or_otp_verification": "Requires an authenticator app or email code",
   "global_system_announcement": "Global System Announcement",
   "broadcast_message_displayed_on_all_dashboards": "Broadcast Message (Displayed on all Dashboards)",
   "enter_urgent_system_message_here": "Enter urgent system message here...",
@@ -1078,6 +1078,8 @@
     "llm_details": "This module is currently being finalized. Upcoming scenarios include:",
     "categories": {},
     "errors": {
+      "ADMIN_2FA_REQUIRED": "Administrators must use two-factor authentication. Turn on an authenticator app or email codes below to open the admin area again.",
+      "ADMIN_2FA_SETUP_FIRST": "Turn on two-factor authentication for your own account first, in Settings → Security.",
       "SESSION_COOKIE_REFUSED": "Your browser did not keep the sign-in cookie. Open the site over HTTPS and try again.",
       "PASSWORD_REQUIREMENTS": "Password must be 8 to 100 characters and include a letter and a number.",
       "REGISTRATION_DISABLED": "Registration is currently closed.",

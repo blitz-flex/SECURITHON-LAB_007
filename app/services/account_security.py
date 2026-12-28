@@ -17,6 +17,7 @@ from app.db.session import utc_now
 from app.models.user import (
     AccountAuthenticator, AccountRecoveryCode, AccountSecurityChallenge, AccountSecurityRate, AccountSession,
 )
+from app.services.platform_config import PLATFORM_CONFIG
 
 
 def _rate_window() -> int:
@@ -128,6 +129,16 @@ def method_for(db, user) -> str | None:
     if db.get(AccountAuthenticator, user.id) is not None:
         return "totp"
     return "email" if user.is_mfa_enabled else None
+
+
+def has_admin_access(db, user) -> bool:
+    """With enforcement on, only administrators whose sign-in asks for a second factor count."""
+    return bool(user.is_superuser) and (not PLATFORM_CONFIG["enforce_2fa"] or method_for(db, user) is not None)
+
+
+def require_admin(db, user) -> None:
+    if not has_admin_access(db, user):
+        raise HTTPException(403, "ADMIN_2FA_REQUIRED" if user.is_superuser else "Admin access required.")
 
 
 def require_confirmation(db, user, password: str, code: str = "", *, allow_recovery: bool = False):

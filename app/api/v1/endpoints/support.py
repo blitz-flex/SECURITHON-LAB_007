@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.db.session import utc_now
 from app.models.user import SupportMessage, SupportTicket, User
-
+from app.services.account_security import require_admin
 from app.services.support import ARCHIVE_RETENTION
 
 router = APIRouter()
@@ -31,13 +31,12 @@ class TicketStatus(BaseModel):
     status: Literal["open", "resolved"]
 
 
-def _scope(statement, user: User, staff: bool):
+def _scope(db: Session, statement, user: User, staff: bool):
     statement = statement.where(or_(
         SupportTicket.archived_at.is_(None), SupportTicket.archived_at > utc_now() - ARCHIVE_RETENTION,
     ))
     if staff:
-        if not user.is_superuser:
-            raise HTTPException(403, "Support access required")
+        require_admin(db, user)
         return statement
     return statement.where(SupportTicket.user_id == user.id)
 
@@ -65,7 +64,7 @@ def _thread(ticket: SupportTicket):
 def list_tickets(response: Response, db: Database, user: CurrentUser, staff: bool = False,
                  before: Annotated[int | None, Query(gt=0)] = None, archived: bool = False):
     response.headers["Cache-Control"] = "private, no-store"
-    query = _scope(select(SupportTicket), user, staff)
+    query = _scope(db, select(SupportTicket), user, staff)
     if staff:
         query = query.where(SupportTicket.archived_at.is_not(None) if archived else SupportTicket.archived_at.is_(None))
     if before is not None:
@@ -87,14 +86,14 @@ def create_ticket(data: NewTicket, db: Database, user: CurrentUser):
 @router.get("/pending-count")
 def pending_count(response: Response, db: Database, user: CurrentUser):
     response.headers["Cache-Control"] = "private, no-store"
-    query = _scope(select(func.count(SupportTicket.id)), user, staff=True)
+    query = _scope(db, select(func.count(SupportTicket.id)), user, staff=True)
     return {"count": db.scalar(query.where(SupportTicket.archived_at.is_(None), SupportTicket.status == "open"))}
 
 
 @router.get("/{ticket_id}")
 def get_ticket(ticket_id: int, response: Response, db: Database, user: CurrentUser, staff: bool = False):
     response.headers["Cache-Control"] = "private, no-store"
-    ticket = db.scalar(_scope(select(SupportTicket), user, staff).where(SupportTicket.id == ticket_id))
+    ticket = db.scalar(_scope(db, select(SupportTicket), user, staff).where(SupportTicket.id == ticket_id))
     if ticket is None:
         raise HTTPException(404, "Request not found")
     return _thread(ticket)
@@ -102,12 +101,12 @@ def get_ticket(ticket_id: int, response: Response, db: Database, user: CurrentUs
 
 @router.post("/{ticket_id}/messages", status_code=201)
 def reply(ticket_id: int, data: Reply, db: Database, user: CurrentUser, staff: bool = False):
-    query = _scope(update(SupportTicket), user, staff).where(SupportTicket.id == ticket_id)
+    query = _scope(db, update(SupportTicket), user, staff).where(SupportTicket.id == ticket_id)
     changed = db.execute(query.where(SupportTicket.archived_at.is_(None), SupportTicket.status != "resolved").values(
         status="answered" if staff else "open", updated_at=utc_now(),
     )).rowcount
     if not changed:
-        existing = db.scalar(_scope(select(SupportTicket.id), user, staff).where(SupportTicket.id == ticket_id))
+        existing = db.scalar(_scope(db, select(SupportTicket.id), user, staff).where(SupportTicket.id == ticket_id))
         if existing is None:
             raise HTTPException(404, "Request not found")
         raise HTTPException(409, "Request closed")
@@ -118,7 +117,7 @@ def reply(ticket_id: int, data: Reply, db: Database, user: CurrentUser, staff: b
 
 @router.patch("/{ticket_id}")
 def change_status(ticket_id: int, data: TicketStatus, db: Database, user: CurrentUser):
-    query = _scope(update(SupportTicket), user, staff=True).where(
+    query = _scope(db, update(SupportTicket), user, staff=True).where(
         SupportTicket.id == ticket_id, SupportTicket.archived_at.is_(None),
     )
     changed = db.execute(query.values(
@@ -133,7 +132,7 @@ def change_status(ticket_id: int, data: TicketStatus, db: Database, user: Curren
 @router.post("/{ticket_id}/archive")
 def archive_ticket(ticket_id: int, db: Database, user: CurrentUser):
     now = utc_now()
-    query = _scope(update(SupportTicket), user, staff=True).where(
+    query = _scope(db, update(SupportTicket), user, staff=True).where(
         SupportTicket.id == ticket_id, SupportTicket.archived_at.is_(None),
     )
     changed = db.execute(query.values(archived_at=now, updated_at=now)).rowcount

@@ -1981,6 +1981,7 @@ body.settings-modal-open {
 
 .security-overview-status { margin-bottom: 10px; }
 .security-overview-status:empty { display: none; }
+.settings-security-notice { margin: 0 0 12px; }
 
 .security-option-list {
     display: grid;

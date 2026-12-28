@@ -15,7 +15,7 @@ from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
-from app.services.account_security import require_confirmation
+from app.services.account_security import has_admin_access, require_confirmation
 from app.services import notifications
 from app.api import deps
 from app.core.email import issue_code, consume_code
@@ -105,7 +105,7 @@ def read_account_avatar(
     viewer: User = Depends(deps.get_current_user),
     db: Session = Depends(deps.get_db),
 ) -> Response:
-    photo = crud.user.get_avatar_photo(db, username, include_private=viewer.is_superuser or viewer.username == username)
+    photo = crud.user.get_avatar_photo(db, username, include_private=viewer.username == username or has_admin_access(db, viewer))
     return avatar_response(photo)
 
 

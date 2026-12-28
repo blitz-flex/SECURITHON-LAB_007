@@ -4,7 +4,7 @@ import { loadFleet, initFleetSearch, openOperativeModal, deleteOperative, sortFl
 import { loadCurriculum, initLabEditor, openLabEditor, deleteLab, toggleLabState } from './labs.js?v=8';
 import { loadAnalytics, loadIntelligence, loadInfrastructure, restartNode, toggleLockdown, toggleMonitor, syncAllInfraNodes, restartLoadBalancer, loadAiMentorAnalytics, openAiConversation } from './analytics.js?v=10';
 import { loadSessions, kickSession, kickAllSessions, openSessionGeoModal } from './sessions.js?v=7';
-import { loadAuditLogs, initSettingsManager, syncMaintenanceUI, initActionButtons, initTelemetry, initLogFeed, initShell } from './system.js?v=5';
+import { loadAuditLogs, initSettingsManager, syncMaintenanceUI, initActionButtons, initTelemetry, initLogFeed, initShell } from './system.js?v=6';
 
 handleActions({
     openOperativeModal: ({ user }) => openOperativeModal(Number(user)),

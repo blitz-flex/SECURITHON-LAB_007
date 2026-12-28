@@ -7,8 +7,10 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import Depends, HTTPException
+from sqlalchemy.orm import Session
 from app.api import deps
 from app.models.user import User
+from app.services.account_security import require_admin
 from app.services.platform_config import PLATFORM_CONFIG  # noqa: F401 - re-exported
 
 logger = logging.getLogger(__name__)
@@ -28,12 +30,17 @@ INFRA_NODES: list[dict] = [
 
 def get_current_admin_user(
     current_user: User = Depends(deps.get_current_user),
+    db: Session = Depends(deps.get_db),
 ) -> User:
-    """Dependency that enforces superuser access."""
-    if not current_user.is_superuser:
-        logger.warning("Unauthorized admin access attempt by user: %s", current_user.username)
-        raise HTTPException(status_code=403, detail="Admin access required.")
+    """Dependency that enforces administrator access, with a second factor when the platform asks for one."""
+    try:
+        require_admin(db, current_user)
+    except HTTPException as exc:
+        logger.warning("Admin access refused for %s: %s", current_user.username, exc.detail)
+        raise
     return current_user
+
+
 # ── Audit log helper ──────────────────────────────────────────────────────────
 
 def add_audit_log(user_id: int, action: str, detail: str, username: str = None) -> None:

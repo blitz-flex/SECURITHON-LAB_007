@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.api import deps
 from app.core.config import settings
+from app.services.account_security import require_admin
 from app.web.i18n import CATALOGS
 from app.db.session import SessionLocal
 from app.services.ai_mentor_quota_service import get_quota_limit
@@ -63,11 +64,12 @@ def _admin_page_guard(request: Request) -> HTMLResponse | RedirectResponse | Non
     db = next(db_source) if db_source else SessionLocal()
     try:
         user, _scopes = deps.authenticate_token(db, token=token)
-        if not user.is_superuser:
-            return HTMLResponse("Admin access required.", status_code=403)
+        require_admin(db, user)
     except HTTPException as exc:
         if exc.status_code == 401:
             return RedirectResponse(url="/login", status_code=303)
+        if exc.detail == "ADMIN_2FA_REQUIRED":
+            return RedirectResponse(url="/settings/security?reason=admin-2fa", status_code=303)
         return HTMLResponse("Admin access required.", status_code=403)
     finally:
         if db_source:

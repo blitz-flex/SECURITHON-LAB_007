@@ -13,6 +13,9 @@
 {% endmacro %}
 
 <section class="settings-section settings-tab {% if active_settings_tab == 'security' %}active{% endif %}" id="security">
+    {% if request.query_params.get('reason') == 'admin-2fa' %}
+    <p class="form-error settings-security-notice" role="alert">{{ tr['client']['errors']['ADMIN_2FA_REQUIRED'] }}</p>
+    {% endif %}
     <p id="security-overview-status" class="settings-security-copy security-overview-status" role="status"></p>
     <div class="settings-security-layout">
         <div class="settings-security-column">

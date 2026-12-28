@@ -715,7 +715,7 @@
   "admin_session_timeout_minutes": "ადმინისტრატორის სესია (წუთი)",
   "max_login_attempts_before_lockout": "შესვლის მცდელობების ლიმიტი",
   "enforce_2fa_for_admin": "ადმინისტრატორის 2FA",
-  "requires_biometric_or_otp_verification": "ბიომეტრიული ან ერთჯერადი კოდით შემოწმება.",
+  "requires_biometric_or_otp_verification": "საჭიროა ავთენტიკატორის ან ელფოსტის კოდი",
   "global_system_announcement": "სისტემური განცხადება",
   "broadcast_message_displayed_on_all_dashboards": "შეტყობინება ყველა პანელზე",
   "enter_urgent_system_message_here": "შეტყობინების ტექსტი…",
@@ -1090,6 +1090,8 @@
       "Cloud Security": "ღრუბლის უსაფრთხოება"
     },
     "errors": {
+      "ADMIN_2FA_REQUIRED": "ადმინისტრატორებისთვის ორფაქტორიანი დაცვა სავალდებულოა. ადმინის გვერდის გასახსნელად ქვემოთ ჩართეთ ავთენტიკატორი ან ელფოსტის კოდი.",
+      "ADMIN_2FA_SETUP_FIRST": "ჯერ თქვენს ანგარიშზე ჩართეთ ორფაქტორიანი დაცვა: პარამეტრები → უსაფრთხოება.",
       "SESSION_COOKIE_REFUSED": "ბრაუზერმა შესვლის cookie არ შეინახა. გახსენით საიტი HTTPS-ით და სცადეთ ხელახლა.",
       "PASSWORD_REQUIREMENTS": "პაროლი უნდა შეიცავდეს 8-დან 100-მდე სიმბოლოს, ასოს და ციფრს.",
       "REGISTRATION_DISABLED": "რეგისტრაცია ამჟამად დახურულია.",
