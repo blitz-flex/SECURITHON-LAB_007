@@ -36,8 +36,25 @@
             <button class="user-profile" id="userMenuBtn" type="button" aria-label="{{ tr['account_menu'] }}" aria-controls="userDropdown" aria-expanded="false"><span id="userMenuInitials" aria-hidden="true"><i class="fas fa-user"></i></span></button>
             <script>
                 (function() {
+                    const avatar = document.getElementById('userMenuBtn');
                     if (localStorage.getItem('token')) {
-                        document.getElementById('userMenuBtn').setAttribute('aria-busy', 'true');
+                        avatar.setAttribute('aria-busy', 'true');
+                        try {
+                            const cached = JSON.parse(sessionStorage.getItem('navbar-avatar'));
+                            if (cached?.username === localStorage.getItem('username')) {
+                                if (cached.photo === null) {
+                                    avatar.removeAttribute('aria-busy');
+                                } else if (typeof cached.photo === 'string' && cached.photo.startsWith('data:image/')) {
+                                    const image = document.createElement('img');
+                                    image.className = 'account-avatar-photo';
+                                    image.alt = '';
+                                    avatar.classList.add('has-account-avatar');
+                                    avatar.append(image);
+                                    image.addEventListener('error', () => image.remove(), { once: true });
+                                    image.src = cached.photo;
+                                }
+                            }
+                        } catch {}
                     }
                     const name = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
                     const points = parseInt(localStorage.getItem('user_xp') || '0', 10);

@@ -1,6 +1,6 @@
 /* Admin — User / Fleet Management */
 import { fetchWithAuth, showToast } from './shared.js';
-import { loadAccountAvatar, loadAccountAvatars } from '../../utils/avatars.js?v=2';
+import { loadAccountAvatar, loadAccountAvatars } from '../../utils/avatars.js?v=3';
 
 let allUsers = [];
 let selectedUserIds = new Set();
