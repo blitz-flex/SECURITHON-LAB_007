@@ -5,7 +5,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 
 .settings-layout {
-    --settings-sidebar-width: 220px;
+    --settings-sidebar-width: 250px;
     --set-bg-dark: var(--bg-midnight);
     --set-bg-panel: rgba(12, 16, 24, 0.78);
     --set-border: rgba(255, 255, 255, 0.06);
