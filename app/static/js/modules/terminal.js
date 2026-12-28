@@ -178,15 +178,11 @@ export class Terminal {
      * @param {string} sessionId 
      */
     async getWebSocketTicket(sessionId = '') {
-        const token = localStorage.getItem('token') || '';
-        if (!token) throw new Error('Missing auth token');
-
         const url = new URL('/api/v1/terminal/ws-ticket', window.location.origin);
         if (sessionId) url.searchParams.set('session_id', sessionId);
 
         const response = await fetch(url.toString(), {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
         });
         if (!response.ok) {
             throw new Error('Could not authorize terminal session');

@@ -95,13 +95,13 @@ def _session_response(response: Response, user, session) -> dict:
     lifetime = min(remaining, timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
     token = security.create_access_token(user.username, expires_delta=lifetime,
                                          version=user.session_version, session_id=session.id)
-    response.set_cookie("access_token", token, httponly=True, samesite="lax",
+    response.set_cookie(deps.SESSION_COOKIE, token, httponly=True, samesite="lax",
                         secure=settings.COOKIE_SECURE, max_age=int(lifetime.total_seconds()))
     response.headers["Cache-Control"] = "no-store"
-    return {"access_token": token, "token_type": "bearer"}
+    return {"access_token": token, "token_type": "bearer", "expires_in": int(lifetime.total_seconds())}
 
 
-@router.post("/refresh", response_model=schemas.token.Token)
+@router.post("/refresh", response_model=schemas.token.Token, response_model_exclude_none=True)
 def refresh_access_token(request: Request, response: Response, db: Session = Depends(get_db),
                          current_user=Depends(deps.get_current_user)):
     session_id = getattr(request.state, "account_session_id", None)
@@ -113,7 +113,11 @@ def refresh_access_token(request: Request, response: Response, db: Session = Dep
         session = account_sessions.get_session(db, current_user, session_id)
         if not session:
             raise HTTPException(401, "Session expired")
-    return _session_response(response, current_user, session)
+    issued = _session_response(response, current_user, session)
+    if not request.headers.get("Authorization"):
+        # A page renewing its cookie must not receive the credential the cookie hides from scripts.
+        del issued["access_token"]
+    return issued
 
 
 @router.post("/logout")
@@ -129,7 +133,7 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db),
     crud.user.record_security_event(db, current_user, "session_ended" if session_id else "sessions_ended")
     db.commit()
     sandbox_manager.remove_user_labs(current_user.id)
-    response.delete_cookie("access_token")
+    response.delete_cookie(deps.SESSION_COOKIE)
     return {"status": "signed_out"}
 
 
@@ -140,7 +144,7 @@ def logout_all(response: Response, db: Session = Depends(get_db), current_user=D
     crud.user.record_security_event(db, current_user, "sessions_ended")
     db.commit()
     sandbox_manager.remove_user_labs(current_user.id)
-    response.delete_cookie("access_token")
+    response.delete_cookie(deps.SESSION_COOKIE)
     return {"status": "signed_out"}
 
 

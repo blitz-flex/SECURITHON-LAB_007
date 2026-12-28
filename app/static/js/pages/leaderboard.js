@@ -3,7 +3,7 @@
    Renders a real, XP-ranked leaderboard from the backend.
    ═══════════════════════════════════════════════════════════ */
 
-import { loadAccountAvatars } from '../utils/avatars.js?v=3';
+import { loadAccountAvatars } from '../utils/avatars.js?v=4';
 import { escapeHtml } from '../utils/dom.js?v=2';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -182,8 +182,8 @@ function renderPage(data, totalPages) {
 }
 
 async function loadLeaderboard(page = currentPage) {
-    const token = localStorage.getItem('token');
-    if (!token) {
+    const session = localStorage.getItem('session');
+    if (!session) {
         window.location.assign('/login');
         return;
     }
@@ -199,7 +199,6 @@ async function loadLeaderboard(page = currentPage) {
         const params = new URLSearchParams({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
         if (page > 1) params.set('include_leaders', 'true');
         const res = await fetch(`/api/v1/users/leaderboard?${params}`, {
-            headers: { Authorization: `Bearer ${token}` },
             cache: 'no-store',
             signal: request.signal,
         });
@@ -274,7 +273,6 @@ document.querySelector('main').addEventListener('click', async event => {
     try {
         const response = await fetch('/api/v1/users/profiles/' + encodeURIComponent(button.dataset.profile), {
             cache: 'no-store', signal: request.signal,
-            headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
         });
         if (!response.ok) throw new Error();
         const profile = await response.json();

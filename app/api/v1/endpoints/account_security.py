@@ -130,7 +130,7 @@ def end_session(identifier: str, request: Request, response: Response,
     event(db, user, "session_ended")
     current = identifier == getattr(request.state, "account_session_id", None)
     if current:
-        response.delete_cookie("access_token")
+        response.delete_cookie(deps.SESSION_COOKIE)
     return {"signed_out": current}
 
 
@@ -343,5 +343,5 @@ def delete_account(data: Confirmation, response: Response, db: Session = Depends
     user_crud.update_ranks(db)
     db.commit()
     sandbox_manager.remove_user_labs(identifier)
-    response.delete_cookie("access_token")
+    response.delete_cookie(deps.SESSION_COOKIE)
     return {"status": "deleted"}

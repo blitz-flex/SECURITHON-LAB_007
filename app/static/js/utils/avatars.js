@@ -6,10 +6,9 @@ function fetchAvatar(username) {
     const pending = loading.get(username);
     if (pending) return pending;
 
-    const token = localStorage.getItem('token');
-    if (!token) return Promise.resolve(null);
+    const session = localStorage.getItem('session');
+    if (!session) return Promise.resolve(null);
     const request = fetch('/api/v1/users/avatars/' + encodeURIComponent(username), {
-        headers: { Authorization: 'Bearer ' + token },
     }).then(response => response.status === 200 ? response.blob() : null)
         .catch(() => null)
         .finally(() => loading.delete(username));

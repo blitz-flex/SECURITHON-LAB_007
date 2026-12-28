@@ -57,7 +57,12 @@
     </style>
     <script>
         // Immediate check to prevent flicker and unauthorized access (highest priority)
-        if (!localStorage.getItem('token')) {
+        if (localStorage.getItem('token')) {
+            // Older versions kept the credential here; the HttpOnly cookie carries on the same session.
+            localStorage.removeItem('token');
+            localStorage.setItem('session', String(Date.now()));
+        }
+        if (!localStorage.getItem('session')) {
             window.location.replace('/login');
         }
         (function () {
@@ -92,7 +97,7 @@
     </script>
     {% block extra_css %}{% endblock %}
     {% include "components/common/locale.html" %}
-    <script type="module" src="{{ url_static('js/utils/avatars.js') }}?v=3"></script>
+    <script type="module" src="{{ url_static('js/utils/avatars.js') }}?v=4"></script>
 </head>
 
 <body>
@@ -168,8 +173,7 @@
                 await fetch('/api/v1/admin/settings', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + (localStorage.getItem('token') || '')
+                        'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({ global_announcement: '' })
                 });
@@ -185,7 +189,7 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
-            const token = localStorage.getItem('token');
+            const session = localStorage.getItem('session');
             const ptsPill = document.getElementById('topbar-pts');
             const rankPill = document.getElementById('topbar-rank');
             const userMenuBtn = document.getElementById('userMenuBtn');
@@ -263,11 +267,9 @@
             });
 
             // 3. Confirm / correct with server
-            if (token) {
+            if (session) {
                 try {
-                    const res = await fetch('/api/v1/users/me', {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
+                    const res = await fetch('/api/v1/users/me');
                     if (res.status === 401 || res.status === 403) {
                         localStorage.clear();
                         window.location.href = '/login';
@@ -275,7 +277,7 @@
                     }
                     if (res.ok) {
                         const data = await res.json();
-                        if (token === localStorage.getItem('token')) updateUI(data);
+                        if (session === localStorage.getItem('session')) updateUI(data);
                         if (!Object.hasOwn(data, 'has_avatar')) userMenuBtn?.removeAttribute('aria-busy');
                     } else {
                         userMenuBtn?.removeAttribute('aria-busy');
@@ -326,13 +328,8 @@
             }
 
             function getTokenSecondsLeft() {
-                try {
-                    const raw = localStorage.getItem('token') || '';
-                    const payload = JSON.parse(atob(raw.split('.')[1] || ''));
-                    return Math.max(0, payload.exp - Math.floor(Date.now() / 1000));
-                } catch (e) {
-                    return 0;
-                }
+                const expiresAt = Number(localStorage.getItem('session_expires_at')) || 0;
+                return Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
             }
 
             const IDLE_TIMEOUT_SECONDS = 30 * 60;
@@ -341,7 +338,7 @@
             let lastTokenRefreshAttemptAt = 0;
 
             function markUserActivity(force = false) {
-                if (!localStorage.getItem('token')) return;
+                if (!localStorage.getItem('session')) return;
                 const now = Date.now();
                 if (!force && now - lastActivityWriteAt < 15000) return;
                 lastActivityWriteAt = now;
@@ -361,15 +358,15 @@
             }
 
             function enforceIdleTimeout() {
-                if (!localStorage.getItem('token')) return;
+                if (!localStorage.getItem('session')) return;
                 if (getIdleSecondsLeft() <= 0) {
                     logoutDueToInactivity();
                 }
             }
 
             async function refreshAccessTokenIfNeeded() {
-                const currentToken = localStorage.getItem('token');
-                if (!currentToken) return;
+                const currentSession = localStorage.getItem('session');
+                if (!currentSession) return;
 
                 const tokenSecondsLeft = getTokenSecondsLeft();
                 const idleSecondsLeft = getIdleSecondsLeft();
@@ -382,7 +379,6 @@
                 try {
                     const res = await fetch('/api/v1/auth/refresh', {
                         method: 'POST',
-                        headers: { 'Authorization': `Bearer ${currentToken}` },
                         cache: 'no-store',
                     });
                     if (res.status === 401 || res.status === 403) {
@@ -391,8 +387,8 @@
                     }
                     if (res.ok) {
                         const data = await res.json();
-                        if (data.access_token) {
-                            localStorage.setItem('token', data.access_token);
+                        if (currentSession === localStorage.getItem('session')) {
+                            localStorage.setItem('session_expires_at', String(Date.now() + data.expires_in * 1000));
                         }
                     }
                 } catch (e) { }
@@ -416,7 +412,7 @@
                 });
             }
 
-            async function refreshUserTelemetry(headers) {
+            async function refreshUserTelemetry() {
                 const sessionEl = document.getElementById('user-session-status');
                 const labEl = document.getElementById('user-lab-status');
                 const taskEl = document.getElementById('user-task-status');
@@ -424,8 +420,6 @@
                 const tokenSecondsLeft = getTokenSecondsLeft();
                 const idleSecondsLeft = getIdleSecondsLeft();
                 const secondsLeft = Math.min(tokenSecondsLeft, idleSecondsLeft);
-                const activeToken = localStorage.getItem('token') || '';
-                const activeHeaders = activeToken ? { 'Authorization': `Bearer ${activeToken}` } : headers;
                 if (sessionEl) {
                     sessionEl.innerText = secondsLeft > 0 ? `ACTIVE ${formatMinutes(secondsLeft)}` : 'EXPIRED';
                     sessionEl.classList.toggle('telemetry-danger-text', secondsLeft <= 0);
@@ -440,7 +434,6 @@
                     } else {
                         try {
                             const labRes = await fetch(`/api/v1/lab/status/${encodeURIComponent(labSessionId)}`, {
-                                headers: activeHeaders,
                                 cache: 'no-store',
                             });
                             if (!labRes.ok) throw new Error('Lab status unavailable');
@@ -479,22 +472,18 @@
 
                 await refreshAccessTokenIfNeeded();
 
-                const activeToken = localStorage.getItem('token') || '';
-                const headers = activeToken ? { 'Authorization': `Bearer ${activeToken}` } : {};
-
                 updateTelemetryVisibility(admin);
                 if (sandboxWrap) sandboxWrap.style.display = admin ? '' : 'none';
                 if (apiStatusEl) apiStatusEl.innerText = navigator.onLine ? 'CHECKING' : 'OFFLINE';
 
                 if (!admin) {
-                    await refreshUserTelemetry(headers);
+                    await refreshUserTelemetry();
                     return;
                 }
 
                 const startedAt = performance.now();
                 try {
                     const res = await fetch('/api/v1/system/stats', {
-                        headers,
                         cache: 'no-store',
                     });
                     const latency = Math.max(1, Math.round(performance.now() - startedAt));
@@ -530,11 +519,11 @@
         });
 
         async function logout() {
-            const token = localStorage.getItem('token');
+            const session = localStorage.getItem('session');
             localStorage.clear();
-            if (token) {
+            if (session) {
                 await fetch('/api/v1/auth/logout', {
-                    method: 'POST', headers: { Authorization: 'Bearer ' + token }, keepalive: true
+                    method: 'POST', keepalive: true
                 }).catch(() => {});
             }
             window.location.href = '/';
@@ -548,8 +537,8 @@
         <a id="account-notice-link">{{ tr['notice_open'] }}</a>
         <button type="button" id="account-notice-close" aria-label="{{ tr['notice_dismiss'] }}">×</button>
     </aside>
-    <script type="module" src="{{ url_static('js/utils/notices.js') }}"></script>
-    <script type="module" src="{{ url_static('js/utils/support-alert.js') }}"></script>
+    <script type="module" src="{{ url_static('js/utils/notices.js') }}?v=2"></script>
+    <script type="module" src="{{ url_static('js/utils/support-alert.js') }}?v=2"></script>
     {% block extra_scripts %}{% endblock %}
 </body>
 

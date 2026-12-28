@@ -8,18 +8,18 @@ let pending;
 let generation = 0;
 
 async function refreshNotices() {
-    const token = localStorage.getItem('token');
-    if (!token || document.hidden || pending) return;
+    const session = localStorage.getItem('session');
+    if (!session || document.hidden || pending) return;
     const version = generation;
     const request = new AbortController();
     pending = request;
     try {
         const response = await fetch('/api/v1/users/me/notices', {
-            headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: request.signal,
+            cache: 'no-store', signal: request.signal,
         });
         if (!response.ok) return;
         const items = await response.json();
-        if (version !== generation || localStorage.getItem('token') !== token) return;
+        if (version !== generation || localStorage.getItem('session') !== session) return;
         const next = items[0];
         if (active?.id === next?.id) return;
         active = next;
@@ -36,14 +36,14 @@ async function refreshNotices() {
 }
 
 async function markRead() {
-    const token = localStorage.getItem('token');
-    if (!token || !active) return;
+    const session = localStorage.getItem('session');
+    if (!session || !active) return;
     const { id } = active;
     generation++;
     pending?.abort();
     pending = null;
     const response = await fetch('/api/v1/users/me/notices/' + id + '/read', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + token }, keepalive: true,
+        method: 'POST', keepalive: true,
     }).catch(() => null);
     if (response?.ok && active?.id === id) {
         active = undefined;

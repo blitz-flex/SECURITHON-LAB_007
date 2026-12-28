@@ -5,8 +5,8 @@
 import { readEditorSettings } from '../utils/editorPreferences.js';
 import { localizeLab } from '../utils/labLocale.js';
 import { Arena } from '../modules/arena.js?v=49';
-import { Terminal } from '../modules/terminal.js?v=23';
-import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js';
+import { Terminal } from '../modules/terminal.js?v=24';
+import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js?v=2';
 import { formatMarkdown } from '../utils/markdown.js?v=1';
 import { intelCardMarkup } from '../utils/intelCard.js';
 
@@ -71,15 +71,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         terminalConnectionLabel.textContent = ui.connecting;
         try {
-            const token = localStorage.getItem('token');
+            const session = localStorage.getItem('session');
             const response = await fetch('/api/v1/lab/start', {
                 method: 'POST',
-                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ challenge_id: lab })
             });
             if (!response.ok) throw new Error(ui.lab_unavailable);
             const data = await response.json();
-            if (selection !== request || token !== localStorage.getItem('token')) return;
+            if (selection !== request || session !== localStorage.getItem('session')) return;
             localStorage.setItem('lab_session_id', data.session_id);
             localStorage.setItem('lab_challenge_id', lab);
             terminalNode.hidden = false;
@@ -678,8 +678,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
 
-            const token = localStorage.getItem('token');
-            if (!token) {
+            const session = localStorage.getItem('session');
+            if (!session) {
                 updateQuotaUI(challengeId);
                 return;
             }
@@ -687,7 +687,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const previous = quotaStateByChallenge[challengeId];
             try {
                 const response = await fetch(`/api/v1/ai/quota/${encodeURIComponent(challengeId)}`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (response.status === 401) return;
                 if (!response.ok) throw new Error(ui.quota_status_unavailable);
@@ -1265,7 +1264,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             pending.set(key, question);
             appendMessage(text, true);
             updateQuotaUI(challengeId);
-            const token = localStorage.getItem('token');
+            const session = localStorage.getItem('session');
             const userCode = window.arena.editorInstance?.getValue() || '';
             const check = window.arena.lastVerification;
             const checkFeedback = check?.id === challengeId && check.code === userCode ? check.message : null;
@@ -1273,7 +1272,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const response = await fetch('/api/v1/ai/chat', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         challenge_id: challengeId,
                         history_revision: sentPrivacy?.revision ?? null,
@@ -1286,7 +1285,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     })
                 });
                 const data = await response.json().catch(() => ({}));
-                if (token !== localStorage.getItem('token')) return;
+                if (session !== localStorage.getItem('session')) return;
                 const quota = data.quota || data.detail?.quota;
                 if (quota) updateQuotaUI(challengeId, quota);
                 if (data.history_privacy && data.history_privacy.revision > (privacy?.revision ?? 0)) {
@@ -1295,7 +1294,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 applyPrivacy(readMentorPrivacy(username));
                 if (pending.get(key) !== question) return;
                 if (response.status === 401) {
-                    localStorage.removeItem('token');
+                    localStorage.removeItem('session');
                     window.location.replace('/login');
                     return;
                 }

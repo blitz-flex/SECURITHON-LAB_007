@@ -3,17 +3,17 @@ let pending = false;
 
 async function updateAlert() {
     if (!alert || document.hidden || pending) return;
-    const token = localStorage.getItem('token');
-    if (!token || !window.currentUser?.is_superuser) {
+    const session = localStorage.getItem('session');
+    if (!session || !window.currentUser?.is_superuser) {
         alert.hidden = true;
         return;
     }
     pending = true;
     try {
         const response = await fetch('/api/v1/support/pending-count', {
-            headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
+            cache: 'no-store',
         });
-        if (localStorage.getItem('token') !== token) return;
+        if (localStorage.getItem('session') !== session) return;
         if (response.status === 401 || response.status === 403) alert.hidden = true;
         if (!response.ok) return;
         const { count } = await response.json();

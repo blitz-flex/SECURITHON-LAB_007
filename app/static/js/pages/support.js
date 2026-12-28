@@ -18,7 +18,7 @@ async function request(path = '', method = 'GET', data) {
     if (staff && archived) url.searchParams.set('archived', 'true');
     const response = await fetch(url, {
         method, cache: 'no-store',
-        headers: { Authorization: 'Bearer ' + localStorage.getItem('token'), 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: data === undefined ? undefined : JSON.stringify(data),
     });
     if (!response.ok) throw new Error(String(response.status));

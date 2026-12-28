@@ -43,11 +43,11 @@
 <script>
     // SECURITY: Strict admin access control with server verification
     (async function() {
-        const token = localStorage.getItem('token');
+        const session = localStorage.getItem('session');
         const username = localStorage.getItem('username');
         
         // Check if user is logged in
-        if (!token) {
+        if (!session) {
             alert('Authentication required. Redirecting to login...');
             window.location.href = '/login';
             return;
@@ -55,9 +55,7 @@
         
         // Verify token and admin status with server
         try {
-            const response = await fetch('/api/v1/users/me', {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
+            const response = await fetch('/api/v1/users/me');
             
             if (!response.ok) {
                 alert('Session expired. Please login again.');

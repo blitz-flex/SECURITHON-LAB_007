@@ -90,11 +90,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function completeLogin(data) {
     localStorage.clear();
-    localStorage.setItem('token', data.access_token);
+    // Only markers: the credential itself stays in an HttpOnly cookie.
+    localStorage.setItem('session', String(Date.now()));
+    localStorage.setItem('session_expires_at', String(Date.now() + data.expires_in * 1000));
 
-    const userRes = await fetch('/api/v1/users/me', {
-        headers: { 'Authorization': `Bearer ${data.access_token}` }
-    });
+    const userRes = await fetch('/api/v1/users/me');
+    if (userRes.status === 401) {
+        // The browser dropped the cookie: a Secure one is refused over plain HTTP.
+        localStorage.clear();
+        errorDiv.textContent = ui.errors.SESSION_COOKIE_REFUSED;
+        errorDiv.style.display = 'block';
+        return;
+    }
     if (userRes.ok) {
         const userData = await userRes.json();
         const isAdmin = !!userData.is_superuser;

@@ -427,14 +427,13 @@ export class Arena {
 
 
     async recordChallengeOpen(id) {
-        const token = localStorage.getItem('token');
-        if (!token) return;
+        const session = localStorage.getItem('session');
+        if (!session) return;
         try {
             const response = await fetch('/api/v1/arena/open', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
+                    'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({ challenge_id: id })
             });
@@ -614,7 +613,7 @@ export class Arena {
         const checkingDuration = { hard: 5400, critical: 7200 }[difficulty] ?? 3600;
         status.closest('.patch-console')?.style.setProperty('--verification-cycle', `${checkingDuration}ms`);
         const code = this.editorInstance.getValue();
-        const token = localStorage.getItem('token');
+        const session = localStorage.getItem('session');
         this.elements.attackBtn.disabled = true;
         const showStatus = (state, message) => {
             status.dataset.result = state;
@@ -630,18 +629,18 @@ export class Arena {
         try {
             const response = await fetch('/api/v1/arena/verify', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ challenge_id: id, code })
             });
             const result = await response.json();
             if (response.ok && this.state.currentChallenge === id &&
-                token === localStorage.getItem('token') &&
+                session === localStorage.getItem('session') &&
                 !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 // Let the existing terminal animation complete one cycle.
                 const remaining = checkingDuration - (performance.now() - checkingStarted);
                 if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
             }
-            if (token !== localStorage.getItem('token')) return;
+            if (session !== localStorage.getItem('session')) return;
             if (response.ok && result.success) {
                 const solved = new Set(this.solvedIds());
                 solved.add(id);

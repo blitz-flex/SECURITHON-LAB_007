@@ -29,15 +29,15 @@ export function rememberMentorPrivacy(username, privacy) {
 }
 
 export async function requestMentorPrivacy(method = 'GET', enabled) {
-    const token = localStorage.getItem('token');
+    const session = localStorage.getItem('session');
     const username = localStorage.getItem('username');
-    if (!token || !username) throw new Error('Mentor privacy is unavailable');
+    if (!session || !username) throw new Error('Mentor privacy is unavailable');
     const response = await fetch('/api/v1/ai/history', {
         method,
         cache: 'no-store',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: method === 'PUT' ? JSON.stringify({ enabled }) : undefined,
     });
-    if (!response.ok || localStorage.getItem('token') !== token) throw new Error('Mentor privacy is unavailable');
+    if (!response.ok || localStorage.getItem('session') !== session) throw new Error('Mentor privacy is unavailable');
     return rememberMentorPrivacy(username, await response.json());
 }

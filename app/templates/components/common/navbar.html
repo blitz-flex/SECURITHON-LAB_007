@@ -37,7 +37,7 @@
             <script>
                 (function() {
                     const avatar = document.getElementById('userMenuBtn');
-                    if (localStorage.getItem('token')) {
+                    if (localStorage.getItem('session')) {
                         avatar.setAttribute('aria-busy', 'true');
                         try {
                             const cached = JSON.parse(sessionStorage.getItem('navbar-avatar'));

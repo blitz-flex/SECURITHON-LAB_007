@@ -33,7 +33,7 @@ def outbox(monkeypatch):
 
 
 def test_mfa_setup_flow(client, normal_user, outbox):
-    response = client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
+    response = client.post("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["status"] == "otp_sent"
@@ -41,7 +41,7 @@ def test_mfa_setup_flow(client, normal_user, outbox):
 
 def test_mfa_verify_and_enable(client, normal_user, db, outbox):
     # Step 1: Init setup
-    client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
+    client.post("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
     db_user = user_crud.get_by_username(db, username=normal_user["username"])
     
     # Step 2: Get current OTP code
@@ -184,7 +184,7 @@ def test_otp_is_purpose_bound_and_single_use(db, normal_user, outbox):
 
 def test_unavailable_mail_does_not_claim_success(client, normal_user, monkeypatch):
     monkeypatch.setattr("app.core.email.send_email_otp", lambda email, code: False)
-    res = client.get("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
+    res = client.post("/api/v1/users/me/mfa-setup", headers=normal_user["headers"])
     assert res.status_code == 503
     assert not normal_user["user"].sms_otp
 
@@ -208,7 +208,7 @@ def test_large_catalog_first_solve_and_legacy_history(client, normal_user, db):
 def test_email_mfa_login_and_disable_require_confirmation(client, normal_user, outbox):
     headers = normal_user["headers"]
     profile = "/api/v1/users/me"
-    assert client.get(profile + "/mfa-setup", headers=headers).status_code == 200
+    assert client.post(profile + "/mfa-setup", headers=headers).status_code == 200
     assert client.post(profile + "/mfa-verify", headers=headers, json={"code": outbox[-1]}).status_code == 200
     login = "/api/v1/auth/login/access-token"
     credentials = {key: normal_user[key] for key in ("username", "password")}

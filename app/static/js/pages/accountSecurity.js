@@ -7,7 +7,6 @@ let pendingFactor;
 async function api(path = '', method = 'GET', body) {
     const response = await fetch(prefix + path, {
         method, cache: 'no-store', headers: {
-            Authorization: 'Bearer ' + localStorage.getItem('token'),
             'Content-Type': 'application/json',
         },
         body: body === undefined ? undefined : JSON.stringify(body),

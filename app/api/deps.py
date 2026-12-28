@@ -15,7 +15,16 @@ from app.db.session import get_db, utc_now
 from app.models.user import User
 from app.services.lab_translation import translation_revision
 
-reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login/access-token")
+SESSION_COOKIE = "access_token"
+_bearer_header = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login/access-token", auto_error=False)
+
+
+def request_token(request: Request, header: str | None = Depends(_bearer_header)) -> str:
+    """API clients send a Bearer header; the web pages only have the HttpOnly cookie."""
+    token = header or request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(401, "Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+    return token
 
 
 def _report_language(response: Response, language: Annotated[str, Cookie()] = "en") -> str:
@@ -83,7 +92,7 @@ def get_current_user(
     request: Request,
     security_scopes: SecurityScopes,
     db: Session = Depends(get_db),
-    token: str = Depends(reusable_oauth2),
+    token: str = Depends(request_token),
 ) -> User:
     """
     Decode the JWT, resolve the user via the CRUD layer, enforce scope checks,

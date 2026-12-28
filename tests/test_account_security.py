@@ -125,7 +125,9 @@ def test_profile_visibility_migration_preserves_existing_rows(tmp_path):
 
 @pytest.mark.asyncio
 async def test_passkey_login_options_require_the_configured_origin(api):
-    response = await api.post(AUTH + "/passkey/options", headers={"Origin": "https://elsewhere.invalid"})
+    # Served from another address, the page passes the same-origin check but not the passkey one.
+    response = await api.post(AUTH + "/passkey/options",
+                              headers={"Origin": "https://elsewhere.invalid", "Host": "elsewhere.invalid"})
     assert response.status_code == 400
     assert response.json()["detail"] == "PASSKEY_UNAVAILABLE"
 

@@ -2,10 +2,10 @@
  * Settings Page Entry Point
  */
 import { $ } from '../utils/dom.js';
-import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js';
+import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js?v=2';
 
 import { PASSWORD_RULES } from '../utils/passwordPolicy.js';
-import { loadSupport } from './support.js';
+import { loadSupport } from './support.js?v=2';
 
 const sections = {
     preferences: { title: ui.preferences_title, desc: '' },
@@ -217,7 +217,7 @@ async function submitSecurityPassword(event) {
         if (factor === null) return;
         const response = await fetch('/api/v1/users/me', {
             method: 'PUT',
-            headers: authHeaders(),
+            headers: jsonHeaders(),
             body: JSON.stringify({
                 password: $('#new-password-input').value,
                 current_password: $('#current-password-input').value,
@@ -245,7 +245,7 @@ async function signOutAllSessions(event) {
     error.hidden = true;
     button.disabled = true;
     try {
-        const response = await fetch('/api/v1/auth/logout/all', { method: 'POST', headers: authHeaders() });
+        const response = await fetch('/api/v1/auth/logout/all', { method: 'POST', headers: jsonHeaders() });
         if (!response.ok) throw new Error('Session revocation failed');
         localStorage.clear();
         window.location.replace('/login');
@@ -350,18 +350,15 @@ function parseApiDetail(data, fallback = ui.request_failed) {
     return fallback;
 }
 
-function authHeaders() {
-    const token = localStorage.getItem('token');
-    return token
-        ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-        : { 'Content-Type': 'application/json' };
+function jsonHeaders() {
+    return { 'Content-Type': 'application/json' };
 }
 
 async function refreshMfaStatusFromServer() {
-    const token = localStorage.getItem('token');
-    if (!token) return;
+    const session = localStorage.getItem('session');
+    if (!session) return;
     try {
-        const res = await fetch('/api/v1/users/me', { headers: { Authorization: `Bearer ${token}` } });
+        const res = await fetch('/api/v1/users/me');
         if (!res.ok) return;
         const user = await res.json();
         const saved = JSON.parse(localStorage.getItem('seclab_settings') || '{}');
@@ -653,8 +650,8 @@ export async function saveSettings(event) {
 
     
     // Backend API Sync
-    const token = localStorage.getItem('token');
-    if (token) {
+    const session = localStorage.getItem('session');
+    if (session) {
         try {
             const payload = {
                 full_name: settings.displayName
@@ -679,7 +676,6 @@ export async function saveSettings(event) {
             const res = await fetch('/api/v1/users/me', {
                 method: 'PUT',
                 headers: {
-                    'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify(payload)
@@ -818,9 +814,9 @@ export function updateMfaUI(enabled) {
 }
 
 export async function openMfaSetup() {
-    const token = localStorage.getItem('token');
+    const session = localStorage.getItem('session');
 
-    if (!document.getElementById('mfa-setup-modal') || !token) {
+    if (!document.getElementById('mfa-setup-modal') || !session) {
         showMfaModalError(ui.you_must_be_logged_in_to);
         return;
     }
@@ -838,7 +834,7 @@ export async function openMfaSetup() {
 
     try {
         const res = await fetch('/api/v1/users/me/mfa-setup', {
-            headers: { Authorization: `Bearer ${token}` },
+            method: 'POST',
         });
         const data = await res.json();
         if (!res.ok) {
@@ -876,8 +872,8 @@ export function closeMfaModal(force = false) {
 let mfaVerifyInFlight = false;
 
 export async function verifyMfaCode() {
-    const token = localStorage.getItem('token');
-    if (!token || mfaVerifyInFlight) return;
+    const session = localStorage.getItem('session');
+    if (!session || mfaVerifyInFlight) return;
 
     const code = getMfaCodeValue();
 
@@ -897,7 +893,7 @@ export async function verifyMfaCode() {
     try {
         const res = await fetch('/api/v1/users/me/mfa-verify', {
             method: 'POST',
-            headers: authHeaders(),
+            headers: jsonHeaders(),
             body: JSON.stringify({ code }),
         });
         const data = await res.json();
@@ -961,7 +957,7 @@ async function disableMfa(event) {
         if (factor === null) return;
         const response = await fetch('/api/v1/users/me/mfa-email', {
             method: 'PUT',
-            headers: authHeaders(),
+            headers: jsonHeaders(),
             body: JSON.stringify({ enabled: false, current_password: input.value, security_code: factor }),
         });
         if (!response.ok) {
@@ -1013,7 +1009,7 @@ function initNotificationsPage() {
     async function request(method, preferences) {
         const response = await fetch('/api/v1/users/me/notifications', {
             method,
-            headers: authHeaders(),
+            headers: jsonHeaders(),
             cache: 'no-store',
             body: preferences ? JSON.stringify(preferences) : undefined,
         });
@@ -1102,7 +1098,6 @@ function initProfileAvatar() {
         try {
             const response = await fetch('/api/v1/users/me/avatar', {
                 method,
-                headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
                 body: file,
             });
             if (!response.ok) {

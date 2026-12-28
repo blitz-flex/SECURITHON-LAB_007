@@ -27,7 +27,7 @@ def _request_bearer_token(request: Request) -> str | None:
     auth = request.headers.get("Authorization", "")
     if auth.lower().startswith("bearer "):
         return auth.split(" ", 1)[1].strip()
-    return request.cookies.get("access_token")
+    return request.cookies.get(deps.SESSION_COOKIE)
 
 
 def _admin_page_guard(request: Request) -> HTMLResponse | RedirectResponse | None:

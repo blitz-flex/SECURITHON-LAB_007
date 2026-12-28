@@ -1078,6 +1078,7 @@
     "llm_details": "This module is currently being finalized. Upcoming scenarios include:",
     "categories": {},
     "errors": {
+      "SESSION_COOKIE_REFUSED": "Your browser did not keep the sign-in cookie. Open the site over HTTPS and try again.",
       "PASSWORD_REQUIREMENTS": "Password must be 8 to 100 characters and include a letter and a number.",
       "REGISTRATION_DISABLED": "Registration is currently closed.",
       "SECURITY_RATE_LIMIT": "Too many attempts. Try again in a few minutes.",

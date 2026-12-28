@@ -1,7 +1,7 @@
-import { loadAccountAvatars } from '../utils/avatars.js?v=3';
+import { loadAccountAvatars } from '../utils/avatars.js?v=4';
 
 // Immediate Auth Check
-if (!localStorage.getItem('token')) {
+if (!localStorage.getItem('session')) {
     window.location.href = '/login';
 }
 
@@ -59,16 +59,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let loadingStats = false;
     async function loadTacticalStatus() {
-        const token = localStorage.getItem('token');
-        if (!token || loadingStats || document.hidden) return;
+        const session = localStorage.getItem('session');
+        if (!session || loadingStats || document.hidden) return;
         loadingStats = true;
         try {
-            const res = await fetch('/api/v1/users/me/tactical-stats', {
-                headers: { Authorization: 'Bearer ' + token },
-            });
+            const res = await fetch('/api/v1/users/me/tactical-stats');
             if (!res.ok) return;
             const stats = await res.json();
-            if (token !== localStorage.getItem('token')) return;
+            if (session !== localStorage.getItem('session')) return;
             if (window.currentUser && window.currentUser.points !== stats.points) {
                 window.updateUI({ ...window.currentUser, points: stats.points });
             }
@@ -153,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
         xp.textContent = points.format(player.points) + ' XP';
         row.append(rank, name, xp);
         return row;
-    }, { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+    });
 
     // Auto-refresh Tactical HUD every 30 seconds so the dashboard reflects
     // challenge completions without requiring a hard page reload.

@@ -263,7 +263,7 @@ def update_user_me(
 
 # ── MFA Setup ────────────────────────────────────────────────────────────────
 
-@router.get("/me/mfa-setup", response_model=dict)
+@router.post("/me/mfa-setup", response_model=dict)
 def mfa_setup(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),

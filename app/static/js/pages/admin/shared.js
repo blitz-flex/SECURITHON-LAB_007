@@ -1,14 +1,8 @@
 /* Admin — Shared Utilities */
 export { escapeHtml } from '../../utils/dom.js?v=2';
 
-
-export async function fetchWithAuth(url, options = {}) {
-    const token = localStorage.getItem('token');
-    if (token) {
-        options.headers = { ...options.headers, 'Authorization': `Bearer ${token}` };
-    }
-    return fetch(url, options);
-}
+/** The session cookie travels with every same-origin request. */
+export const fetchWithAuth = (url, options) => fetch(url, options);
 
 export function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
