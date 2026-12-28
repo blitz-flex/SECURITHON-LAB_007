@@ -11,12 +11,13 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.models.user import User
+from app.services import platform_config
 from app.services.notifications import enqueue
 from app.api.v1.endpoints.admin.shared import (
     PLATFORM_CONFIG,
-    AUDIT_LOGS,
     get_current_admin_user,
     add_audit_log,
+    get_audit_logs,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,20 +38,15 @@ def update_settings(
     db: Session = Depends(deps.get_db),
 ) -> dict[str, Any]:
     """Update platform configuration keys."""
-    allowed_keys = {
-        "maintenance_mode", "global_announcement", "allow_registration",
-        "system_alert", "threat_level", "system_language",
-        "session_timeout", "max_login_attempts", "enforce_2fa"
-    }
-    unknown = set(config.keys()) - allowed_keys
-    if unknown:
-        raise HTTPException(status_code=400, detail=f"Unknown config keys: {unknown}")
+    invalid = platform_config.invalid_keys(config)
+    if invalid:
+        raise HTTPException(status_code=400, detail=f"Unknown or invalid config keys: {invalid}")
 
     if bool(config.get("maintenance_mode")) and not PLATFORM_CONFIG["maintenance_mode"]:
         for user in db.scalars(select(User).where(User.is_active.is_(True))):
             enqueue(db, user, "maintenance")
         db.commit()
-    PLATFORM_CONFIG.update(config)
+    platform_config.update(db, config)
     add_audit_log(current_admin.id, "SETTINGS_UPDATE", f"Maintenance: {PLATFORM_CONFIG['maintenance_mode']}")
     logger.info("Admin %s updated platform config: %s", current_admin.username, config)
 
@@ -58,9 +54,13 @@ def update_settings(
 
 
 @router.get("/audit-logs")
-def get_audit_logs() -> list[dict]:
-    """Return the in-memory audit log."""
-    return AUDIT_LOGS
+def list_audit_logs() -> list[dict]:
+    """Return the most recent audit entries."""
+    return [
+        {"time": entry.timestamp.strftime("%H:%M:%S"), "user_id": entry.user_id,
+         "action": entry.action, "detail": entry.detail}
+        for entry in get_audit_logs(limit=200)
+    ]
 
 
 @router.post("/db-check")

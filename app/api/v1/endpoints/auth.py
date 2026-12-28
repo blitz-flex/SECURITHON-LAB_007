@@ -28,6 +28,8 @@ router = APIRouter()
 @router.post("/register", response_model=schemas.user.User)
 def register(user_in: schemas.user.UserCreate, db: Session = Depends(get_db)) -> Any:
     """Register a new user account."""
+    if not PLATFORM_CONFIG["allow_registration"]:
+        raise HTTPException(403, "REGISTRATION_DISABLED")
     if user_in.username.casefold() == "admin":
         raise HTTPException(400, "Username unavailable")
     existing = crud.user.get_by_username_or_email(

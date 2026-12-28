@@ -1,6 +1,6 @@
 """
 Shared Admin Utilities
-Dependency, audit log helper, and in-memory platform config used across all admin modules.
+Dependency, audit log helper, and shared state used across all admin modules.
 """
 import logging
 from datetime import datetime
@@ -9,24 +9,11 @@ from typing import Any
 from fastapi import Depends, HTTPException
 from app.api import deps
 from app.models.user import User
+from app.services.platform_config import PLATFORM_CONFIG  # noqa: F401 - re-exported
 
 logger = logging.getLogger(__name__)
 
-# ── In-memory state ───────────────────────────────────────────────────────────
-
-PLATFORM_CONFIG: dict[str, Any] = {
-    "maintenance_mode": False,
-    "global_announcement": "",
-    "allow_registration": True,
-    "system_alert": "NORMAL",
-    "threat_level": "STABLE",
-    "system_language": "English (US) - UTF-8",
-    "session_timeout": 30,
-    "max_login_attempts": 5,
-    "enforce_2fa": False,
-}
-
-AUDIT_LOGS: list[dict] = []
+# ── Shared state ──────────────────────────────────────────────────────────────
 
 INFRA_NODES: list[dict] = [
     {"id": "node-01", "name": "AUTH_GATEWAY",    "type": "shield",   "region": "EU-WEST",    "uptime": "99.9%", "latency": "14ms",  "status": "UP", "load": 12},
@@ -50,18 +37,7 @@ def get_current_admin_user(
 # ── Audit log helper ──────────────────────────────────────────────────────────
 
 def add_audit_log(user_id: int, action: str, detail: str, username: str = None) -> None:
-    """Write an audit entry to both in-memory list and the DB."""
-    entry = {
-        "time": datetime.now().strftime("%H:%M:%S"),
-        "user_id": user_id,
-        "action": action,
-        "detail": detail,
-    }
-    AUDIT_LOGS.insert(0, entry)
-    # keep in-memory list bounded
-    if len(AUDIT_LOGS) > 200:
-        AUDIT_LOGS.pop()
-
+    """Write an audit entry to the database."""
     # persist to database
     try:
         from app.db.session import SessionLocal
@@ -83,7 +59,7 @@ def add_audit_log(user_id: int, action: str, detail: str, username: str = None) 
     logger.info("AUDIT [%s] uid=%s — %s", action, user_id, detail)
 
 
-def get_audit_logs(limit: int = 50, action_filter: str = None):
+def get_audit_logs(limit: int = 50, action_filter: str = None, user_id: int = None):
     """Read recent audit entries from the DB (persistent across restarts)."""
     try:
         from app.db.session import SessionLocal
@@ -94,6 +70,8 @@ def get_audit_logs(limit: int = 50, action_filter: str = None):
             q = db.query(AuditLog).order_by(desc(AuditLog.id))
             if action_filter:
                 q = q.filter(AuditLog.action.contains(action_filter))
+            if user_id is not None:
+                q = q.filter(AuditLog.user_id == user_id)
             return q.limit(limit).all()
         finally:
             db.close()

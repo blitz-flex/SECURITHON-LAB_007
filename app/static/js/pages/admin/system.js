@@ -534,7 +534,6 @@ async function processShellCmd(raw, output) {
             '  activeips           — IPs active in last 24 hours',
             '  securityalerts      — Recent ban/kick/admin events',
             '  auditlog [n]        — Last n admin actions (max 50)',
-            '  clearaudit          — Wipe audit log from memory',
             '',
             '  PLATFORM',
             '  lockdown [on/off]   — Toggle maintenance mode',

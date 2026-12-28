@@ -22,6 +22,7 @@ from app.db.session import Base, SessionLocal, engine
 from app.middleware.csrf import CSRFMiddleware
 from app.models.user import AIMentorQuota, ChallengeAttempt, User  # noqa: F401 - register models
 from app.models.audit import AuditLog  # noqa: F401 - register audit_logs table
+from app.services import platform_config
 from app.services.account_security import purge_expired_security_state
 from app.services.lab_translation import run_translation_worker
 from app.services.notifications import run_notification_worker
@@ -31,7 +32,11 @@ from app.web.pages import create_pages_router
 logger = logging.getLogger(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-_MAINTENANCE_EXEMPT = {"/admin", "/api/v1/admin", "/api/v1/system", "/static", "/favicon.ico", "/api/v1/users/me"}
+# Signing in stays reachable, otherwise maintenance that survives a restart would lock admins out.
+_MAINTENANCE_EXEMPT = {
+    "/admin", "/api/v1/admin", "/api/v1/system", "/static", "/favicon.ico", "/api/v1/users/me",
+    "/login", "/api/v1/auth/login", "/api/v1/auth/passkey", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+}
 
 
 def _create_templates() -> Jinja2Templates:
@@ -61,6 +66,10 @@ async def lifespan(app: FastAPI):
     from app.core.sandbox import sandbox_manager
 
     run_db_migrations(engine)
+    with SessionLocal() as db:
+        platform_config.load(db)
+    # Containers from a previous process are not in the registry, so nothing else would remove them.
+    await asyncio.to_thread(sandbox_manager.reap_orphans)
     tasks = [
         asyncio.create_task(log_generator(app.state.log_manager)),
         asyncio.create_task(_run_security_event_cleanup()),

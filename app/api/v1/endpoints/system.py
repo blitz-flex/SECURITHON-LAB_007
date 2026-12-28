@@ -112,7 +112,9 @@ def execute_shell_command(
     arg1 = parts[1] if len(parts) > 1 else ""
     arg2 = parts[2] if len(parts) > 2 else ""
 
-    from app.api.v1.endpoints.admin.shared import add_audit_log, get_audit_logs, PLATFORM_CONFIG, AUDIT_LOGS
+    from app.api.v1.endpoints.admin.shared import add_audit_log, get_audit_logs, PLATFORM_CONFIG
+    from app.services import platform_config
+    from app.models.audit import AuditLog
 
     # ── status ──────────────────────────────────────────────────────
     if cmd == "status":
@@ -207,7 +209,7 @@ def execute_shell_command(
         if arg1.lower() not in ("on", "off"):
             return {"output": "USAGE: lockdown [on/off]"}
         enable = (arg1.lower() == "on")
-        PLATFORM_CONFIG["maintenance_mode"] = enable
+        platform_config.update(db, {"maintenance_mode": enable})
         state = "ENABLED" if enable else "DISABLED"
         add_audit_log(current_user.id, "LOCKDOWN", f"Admin set maintenance mode: {state}")
         return {"output": (
@@ -268,9 +270,9 @@ def execute_shell_command(
         last_active = user.last_active.strftime("%Y-%m-%d %H:%M:%S") if user.last_active else "N/A"
         created_at  = user.created_at.strftime("%Y-%m-%d %H:%M:%S")  if user.created_at  else "N/A"
         # pull audit history for this user
-        user_logs = [l for l in AUDIT_LOGS if str(l.get("user_id")) == str(user.id)][:5]
+        user_logs = get_audit_logs(limit=5, user_id=user.id)
         history_lines = "\n".join(
-            f"    [{l['time']}] {l['action']}: {l['detail']}" for l in user_logs
+            f"    [{entry.timestamp.strftime('%H:%M:%S')}] {entry.action}: {entry.detail}" for entry in user_logs
         ) or "    No recorded admin actions."
         return {"output": (
             f"WHOIS: {user.username}\n"
@@ -308,12 +310,14 @@ def execute_shell_command(
             current = PLATFORM_CONFIG.get("global_announcement", "")
             return {"output": f"USAGE: announce [text] | announce clear\nCURRENT: {current}"}
         if arg1.lower() == "clear":
-            PLATFORM_CONFIG["global_announcement"] = ""
+            platform_config.update(db, {"global_announcement": ""})
             add_audit_log(current_user.id, "ANNOUNCE_CLEAR", "Global announcement cleared via OCC shell.")
             return {"output": "ANNOUNCEMENT CLEARED.\nBanner removed from all pages."}
         # arg1 + arg2 together form the full message
         message = (arg1 + (" " + arg2 if arg2 else "")).strip()
-        PLATFORM_CONFIG["global_announcement"] = message
+        if platform_config.invalid_keys({"global_announcement": message}):
+            return {"output": "ERROR: Announcement is too long."}
+        platform_config.update(db, {"global_announcement": message})
         add_audit_log(current_user.id, "ANNOUNCE_SET", f"Announcement set: {message}")
         return {"output": f"ANNOUNCEMENT SET:\n  \"{message}\"\nAll users will now see this banner."}
 
@@ -326,7 +330,7 @@ def execute_shell_command(
         user_count    = db.query(User).count()
         quota_count   = db.query(AIMentorQuota).count()
         attempt_count = db.query(ChallengeAttempt).count()
-        audit_count   = len(AUDIT_LOGS)
+        audit_count   = db.query(AuditLog).count()
 
         # Try to get DB file size (SQLite)
         try:
@@ -343,7 +347,7 @@ def execute_shell_command(
             f"  users:             {user_count} rows\n"
             f"  ai_mentor_quotas:  {quota_count} rows\n"
             f"  challenge_attempts:{attempt_count} rows\n"
-            f"  audit_logs (mem):  {audit_count} entries"
+            f"  audit_logs:        {audit_count} entries"
         )}
 
     # ── sysinfo ───────────────────────────────────────────────────────
@@ -364,16 +368,6 @@ def execute_shell_command(
             f"  Disk:        {disk.used // (1024**3)} GB used / {disk.total // (1024**3)} GB total\n"
             f"  Uptime:      {h}h {m}m {s}s"
         )}
-
-    # ── clearaudit ────────────────────────────────────────────────────
-    elif cmd == "clearaudit":
-        from app.models.audit import AuditLog as AuditLogModel
-        db_count = db.query(AuditLogModel).count()
-        db.query(AuditLogModel).delete()
-        db.commit()
-        AUDIT_LOGS.clear()
-        add_audit_log(current_user.id, "AUDIT_CLEAR", f"Admin cleared {db_count} DB audit entries via OCC shell.", username=current_user.username)
-        return {"output": f"AUDIT LOG CLEARED.\n{db_count} entries deleted from database."}
 
     # ── unknown ───────────────────────────────────────────────────────
     else:

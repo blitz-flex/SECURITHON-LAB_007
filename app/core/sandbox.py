@@ -237,6 +237,24 @@ class SandboxManager:
             self._cleanup_lab_objects(lab)
             logger.info(f"Lab removed: {session_id[:8]}")
 
+    def reap_orphans(self) -> None:
+        """Remove labelled containers and networks left behind by an earlier process."""
+        if not os.getenv("DOCKER_HOST"):
+            return
+        try:
+            client = self._get_client()
+            containers = client.containers.list(all=True, filters={"label": LAB_LABEL})
+            networks = client.networks.list(filters={"label": LAB_LABEL})
+        except Exception as e:
+            logger.warning(f"Could not look for orphaned labs: {e}")
+            return
+        # Containers first: a network with attached containers cannot be removed.
+        for item, options in [(c, {"force": True}) for c in containers] + [(n, {}) for n in networks]:
+            try:
+                item.remove(**options)
+            except Exception as e:
+                logger.warning(f"Could not remove orphaned lab resource: {e}")
+
     def cleanup_all(self):
         for sid in list(self._labs):
             self.remove_lab(sid)

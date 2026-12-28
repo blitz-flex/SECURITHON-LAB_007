@@ -1080,6 +1080,7 @@
     "llm_details": "This module is currently being finalized. Upcoming scenarios include:",
     "categories": {},
     "errors": {
+      "REGISTRATION_DISABLED": "Registration is currently closed.",
       "SECURITY_RATE_LIMIT": "Too many attempts. Try again in a few minutes.",
       "SECURITY_SIGN_IN_AGAIN": "Sign out and back in to manage sign-in methods.",
       "SECURITY_EMAIL_UNAVAILABLE": "Confirmation email is temporarily unavailable.",
