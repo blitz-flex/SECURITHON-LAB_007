@@ -13,24 +13,8 @@ class LiveValidator:
 
     def verify(self, code: str, metadata: ChallengeMetadata | None) -> VerificationResult:
         challenge_id = metadata.id if metadata else ""
-        lowered = code.lower()
         if not code.strip():
             return result(False, "Submit a patch.")
-
-        if challenge_id == "LIVE_0":
-            if "unsafe=True" in code:
-                return result(False, "Attack Success! AI model context remains vulnerable to injection.")
-            return result(True, "Defense Active. Neural stream sanitized.")
-
-        if challenge_id == "LIVE_1":
-            if "2025.1" in code:
-                return result(False, "Attack Success! Vulnerable PQC algorithm version detected.")
-            return result(True, "Defense Active. Quantum-safe integrity verified.")
-
-        if challenge_id == "LIVE_2":
-            if "NODE_STATE.update" in code and "lock" not in lowered:
-                return result(False, "Attack Success! Race condition in mesh node sync still exploitable.")
-            return result(True, "Defense Active. Atomic mesh synchronization enforced.")
 
         if challenge_id.startswith("LIVE_REAL_"):
             return self._verify_live_real(code, challenge_id)

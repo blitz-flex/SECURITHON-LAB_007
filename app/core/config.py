@@ -51,8 +51,6 @@ class Settings:
     DEV_MODE: bool = os.getenv("DEV_MODE", "false").lower() in ("true", "1", "yes")
     WEBAUTHN_ORIGIN: str = os.getenv("WEBAUTHN_ORIGIN", "https://securithon-cyber-range.onrender.com")
     COOKIE_SECURE: bool = _env_bool("COOKIE_SECURE", not DEV_MODE)
-    ARENA_VERIFIER_BACKEND: str = os.getenv("ARENA_VERIFIER_BACKEND", "docker").lower()
-    ARENA_VERIFIER_IMAGE: str = os.getenv("ARENA_VERIFIER_IMAGE", "python:3.14-alpine")
 
     # ── AI Assistant ───────────────────────────────────────────
     GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")

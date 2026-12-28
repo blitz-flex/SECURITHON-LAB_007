@@ -18,7 +18,7 @@ async def test_history_preference_and_deletion_preserve_quota(db, normal_user, a
 
     async def ask(who, text, revision=0):
         request = ai.ChatRequest(
-            challenge_id="cwe89", user_code="", history_revision=revision,
+            challenge_id="APPSEC_NVD_001", user_code="", history_revision=revision,
             messages=[{"role": "user", "content": text}],
         )
         return await ai.chat_with_mentor(request, db, who)

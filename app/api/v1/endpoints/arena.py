@@ -46,7 +46,7 @@ class ResetResponse(BaseModel):
 
 def _check_access(user: User, challenge_id: str):
     metadata = get_challenge_metadata(challenge_id)
-    if not metadata or metadata.source != "curriculum":
+    if not metadata:
         return None
     if not user.is_superuser:
         previous = prerequisite(challenge_id)

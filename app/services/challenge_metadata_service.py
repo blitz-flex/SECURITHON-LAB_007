@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -22,7 +21,7 @@ class ChallengeMetadata:
     category: str = ""
     cwe: str = ""
     cvss: float | None = None
-    source: str = "fallback"
+    source: str = "curriculum"
 
 
 _DIFFICULTY_ALIASES = {
@@ -109,42 +108,10 @@ def _from_curriculum(challenge_id: str) -> ChallengeMetadata | None:
         category=str(lab.get("category") or ""),
         cwe=str(lab.get("cwe") or ""),
         cvss=cvss_value,
-        source="curriculum",
     )
-
-
-def _legacy_fallback(challenge_id: str) -> ChallengeMetadata | None:
-    legacy_exact = {
-        "cwe89": ("medium", "Web Security", "CWE-89", 7.9),
-        "cwe79": ("medium", "Web Security", "CWE-79", 6.1),
-        "cwe287": ("medium", "Identity & Access", "CWE-287", 6.5),
-        "sqli_basic": ("medium", "Web Security", "CWE-89", 7.5),
-        "cmdi_basic": ("critical", "Infrastructure", "CWE-78", 9.8),
-        "xss_stored": ("medium", "Web Security", "CWE-79", 6.1),
-        "auth_bypass": ("hard", "Identity & Access", "CWE-287", 8.1),
-    }
-    if challenge_id in legacy_exact:
-        difficulty, category, cwe, cvss = legacy_exact[challenge_id]
-        return ChallengeMetadata(challenge_id, difficulty, category, cwe, cvss, "legacy")
-
-    legacy_patterns = [
-        (r"^ID_[01]$", "medium", "Identity & Secrets"),
-        (r"^IAC_1$", "medium", "Infrastructure as Code"),
-        (r"^NET_1$", "medium", "Network Security"),
-        (r"^CONT_1$", "medium", "Container Security"),
-        (r"^K8S_1$", "hard", "Kubernetes Security"),
-        (r"^ARCH_1$", "hard", "Cloud Architecture"),
-        (r"^SLS_1$", "hard", "Serverless Security"),
-        (r"^CICD_1$", "hard", "CI/CD Security"),
-        (r"^LIVE_[0-2]$", "critical", "Global Threat Feed"),
-    ]
-    for pattern, difficulty, category in legacy_patterns:
-        if re.fullmatch(pattern, challenge_id):
-            return ChallengeMetadata(challenge_id, difficulty, category, source="legacy")
-    return None
 
 
 def get_challenge_metadata(challenge_id: str) -> ChallengeMetadata | None:
     if any(lab["id"] == challenge_id and lab.get("disabled") for lab in local_labs()):
         return None
-    return _from_curriculum(challenge_id) or _legacy_fallback(challenge_id)
+    return _from_curriculum(challenge_id)

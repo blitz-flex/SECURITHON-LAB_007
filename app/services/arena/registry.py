@@ -7,7 +7,6 @@ from app.services.arena.container import ContainerValidator
 from app.services.arena.iac import IacValidator
 from app.services.arena.identity import IdentityValidator
 from app.services.arena.kubernetes import KubernetesValidator
-from app.services.arena.legacy_cwe import LegacyCweValidator
 from app.services.arena.live import LiveValidator
 from app.services.arena.network import NetworkValidator
 from app.services.arena.serverless import ServerlessValidator
@@ -26,7 +25,6 @@ VALIDATORS: tuple[Validator, ...] = (
     ServerlessValidator(),
     CicdValidator(),
     LiveValidator(),
-    LegacyCweValidator(),
 )
 
 
