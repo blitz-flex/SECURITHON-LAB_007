@@ -3,7 +3,7 @@ from string import digits
 from typing import Optional, Any, Union
 import jwt
 from passlib.context import CryptContext
-from passlib.exc import PasswordSizeError
+from passlib.utils import MAX_PASSWORD_SIZE
 from app.core.config import settings
 import hmac
 import hashlib
@@ -23,9 +23,18 @@ MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 100
 
 
+def _can_be_hashed(password: str) -> bool:
+    """bcrypt cannot take NUL characters, text without a UTF-8 form or more bytes than passlib allows."""
+    try:
+        encoded = password.encode()
+    except UnicodeEncodeError:
+        return False
+    return b"\x00" not in encoded and len(encoded) <= MAX_PASSWORD_SIZE
+
+
 def require_valid_password(password: str) -> str:
-    """The one rule for every new password; app/static/js/utils/passwordPolicy.js mirrors it."""
-    if not (MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH
+    """The one rule for every new password; app/static/js/utils/passwordPolicy.js mirrors what a form can send."""
+    if not (MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH and _can_be_hashed(password)
             and any(char.isalpha() for char in password) and any(char in digits for char in password)):
         raise ValueError("PASSWORD_REQUIREMENTS")
     return password
@@ -45,10 +54,8 @@ def create_access_token(subject: Union[str, Any], expires_delta: timedelta = Non
     return encoded_jwt
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    try:
-        return pwd_context.verify(plain_password, hashed_password)
-    except PasswordSizeError:
-        return False
+    # Decided before the hash is read: neither the answer nor its timing tells what kind of account it is.
+    return _can_be_hashed(plain_password) and pwd_context.verify(plain_password, hashed_password)
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)

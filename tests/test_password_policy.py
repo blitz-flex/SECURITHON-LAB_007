@@ -2,6 +2,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from passlib.hash import bcrypt
@@ -10,6 +11,8 @@ from app.core.email import issue_code
 from app.core.security import get_password_hash, require_valid_password, verify_password
 
 GOOD = ["password1", "ab cd ef 1", "გრძელიპაროლი7", "a1" * 50]
+# No form can send these, but a script can. The third is short in characters and long in bytes.
+UNUSABLE = ["pass\x00word1", "\ud800password1", "ა1" * 2000, "a1" * 500_000]
 BAD = ["", " ", "a", "abc1", "        1", "onlyletters", "1234567890", "a1" * 51]
 
 
@@ -62,7 +65,28 @@ def test_every_character_counts_and_older_hashes_still_work():
     assert verify_password("old", bcrypt.hash("old"))
 
 
-def test_a_huge_password_is_only_a_wrong_password(client, normal_user):
-    response = client.post("/api/v1/auth/login/access-token",
-                           data={"username": normal_user["username"], "password": "x" * 5000})
-    assert response.status_code == 400
+@pytest.mark.parametrize("password", UNUSABLE)
+@pytest.mark.parametrize("make_hash", [bcrypt.hash, get_password_hash])
+def test_a_password_that_cannot_be_hashed_is_only_a_wrong_password(client, db, normal_user, password, make_hash):
+    normal_user["user"].hashed_password = make_hash(normal_user["password"])
+    db.commit()
+    with pytest.raises(ValueError):
+        require_valid_password(password)
+    form = f"username={normal_user['username']}&password=".encode() + quote(password, errors="surrogatepass").encode()
+    signed_in = client.post("/api/v1/auth/login/access-token", content=form,
+                            headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert signed_in.status_code == 400
+    for method, path, field in [("PUT", "/users/me", "current_password"), ("POST", "/users/me/security/export", "password"),
+                                ("POST", "/users/me/security/delete", "password")]:
+        # json.dumps escapes the surrogate, which the client's own encoder refuses to send.
+        body = json.dumps({field: password, "password": "changed-456"} if method == "PUT" else {field: password})
+        refused = client.request(method, f"/api/v1{path}", headers=normal_user["headers"], content=body)
+        assert refused.status_code in (400, 422), path
+
+
+def test_refused_forms_do_not_repeat_what_was_sent(client):
+    registration = {"username": "newcomer", "email": "newcomer@example.com", "password": "secretpart"}
+    refused = client.post("/api/v1/auth/register", json=registration)
+    assert refused.status_code == 422
+    assert "PASSWORD_REQUIREMENTS" in refused.json()["detail"][0]["msg"]
+    assert registration["password"] not in refused.text

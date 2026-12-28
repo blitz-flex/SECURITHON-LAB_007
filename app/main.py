@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+import json
 import logging
 import os
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -135,6 +137,12 @@ def create_app() -> FastAPI:
                     status_code=503,
                 )
         return await call_next(request)
+
+    @app.exception_handler(RequestValidationError)
+    async def refuse_invalid_request(request: Request, exc: RequestValidationError) -> Response:
+        """The default answer repeats the submitted values: a password, or text that UTF-8 cannot carry."""
+        errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+        return Response(json.dumps({"detail": errors}), status_code=422, media_type="application/json")
 
     app.include_router(api_router, prefix="/api/v1")
     app.include_router(create_pages_router(_create_templates()))
