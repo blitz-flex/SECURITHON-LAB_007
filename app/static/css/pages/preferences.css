@@ -1,0 +1,76 @@
+#preferences .preferences-upcoming {
+    --preferences-accent: var(--primary-app);
+    --preferences-surface: #090e13;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+    align-items: center;
+    min-height: clamp(280px, 33vw, 390px);
+    max-width: none;
+    padding: 0;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid var(--set-border-hi);
+    border-radius: 16px;
+    background:
+        radial-gradient(ellipse at 24% 100%, color-mix(in srgb, var(--preferences-accent) 7%, transparent), transparent 57%),
+        linear-gradient(135deg, #151d27, var(--preferences-surface) 55%, #090b0d);
+    box-shadow: 0 16px 40px rgb(0 0 0 / .2);
+}
+
+#preferences .preferences-upcoming::before {
+    position: absolute;
+    inset: 0 28% auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--preferences-accent) 45%, transparent), transparent);
+    pointer-events: none;
+}
+
+.preferences-status {
+    z-index: 1;
+    padding: clamp(26px, 4.5vw, 68px);
+}
+
+.preferences-release {
+    margin: 0;
+    color: var(--set-text);
+    font-size: clamp(1.6rem, 3vw, 2.8rem);
+    font-weight: 700;
+    letter-spacing: -.035em;
+    line-height: 1.14;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+.preferences-release::before {
+    content: "";
+    display: block;
+    width: 31px;
+    height: 2px;
+    margin-bottom: 18px;
+    border-radius: 2px;
+    background: var(--preferences-accent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--preferences-accent) 40%, transparent);
+}
+
+.preferences-art {
+    min-width: 0;
+    margin: 12px 10px 12px -12px;
+    mask-image:
+        radial-gradient(ellipse 72% 76% at center, #000 52%, transparent 100%),
+        linear-gradient(90deg, transparent, #000 11% 95%, transparent);
+    mask-composite: intersect;
+}
+
+.preferences-art img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+@media (max-width: 720px) {
+    #preferences .preferences-upcoming { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .preferences-status { padding: 26px 24px 0; }
+    .preferences-release::before { margin-bottom: 13px; }
+    .preferences-art { margin: 0 8% 5px; }
+}

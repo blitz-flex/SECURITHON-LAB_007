@@ -7,6 +7,7 @@ import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from 
 import { loadSupport } from './support.js';
 
 const sections = {
+    preferences: { title: ui.preferences_title, desc: '' },
     support: { title: ui.support_title, desc: ui.support_intro },
     'profile': { title: ui.public_profile, desc: ui.manage_how_you_appear_in_the },
     'security': { title: ui.security_access, desc: ui.password_and_multi_factor_authentication },
@@ -14,6 +15,7 @@ const sections = {
 };
 const tabRoutes = {
     support: '/settings/support',
+    preferences: '/settings/preferences',
     profile: '/settings/profile',
     security: '/settings/security',
     notifications: '/settings/notifications',
@@ -626,7 +628,10 @@ export function switchTab(tabId, element, options = {}) {
     const titleEl = $('#current-section-title');
     const descEl = $('#current-section-desc');
     if (titleEl) titleEl.innerText = sections[tabId].title;
-    if (descEl) descEl.innerText = sections[tabId].desc;
+    if (descEl) {
+        descEl.innerText = sections[tabId].desc;
+        descEl.hidden = !sections[tabId].desc;
+    }
 
     // Reset Scroll
     const scrollEl = $('.settings-scroll');
@@ -1249,7 +1254,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.settings-nav-item').forEach((item) => {
         item.addEventListener('click', (e) => {
             const tab = item.getAttribute('data-tab');
-            if (!tab || !sections[tab]) return;
+            if (!tab || !sections[tab] || tab === 'preferences') return;
             e.preventDefault();
             switchTab(tab, item);
         });

@@ -762,6 +762,8 @@
   "notice_maintenance_title": "ტექნიკური სამუშაოები",
   "notice_maintenance_message": "Securithon Lab ტექნიკური მომსახურების რეჟიმში გადავიდა.",
   "client": {
+    "preferences_coming_soon": "მალე დაემატება",
+    "preferences_title": "პირადი პარამეტრები",
     "support_archives": "არქივი",
     "support_archived": "დაარქივებულია",
     "support_archive": "მოთხოვნის დაარქივება",

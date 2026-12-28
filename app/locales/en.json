@@ -762,6 +762,8 @@
   "notice_maintenance_title": "Platform maintenance",
   "notice_maintenance_message": "Securithon Lab has entered maintenance mode.",
   "client": {
+    "preferences_coming_soon": "Coming soon",
+    "preferences_title": "Preferences",
     "support_archives": "Archive",
     "support_archived": "Archived",
     "support_archive": "Archive request",

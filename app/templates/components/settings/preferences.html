@@ -1,0 +1,11 @@
+{% set labels = tr.client %}
+<section id="preferences" class="settings-section settings-tab {% if active_settings_tab == 'preferences' %}active{% endif %}" aria-labelledby="current-section-title">
+    <div class="glass-panel settings-card preferences-upcoming">
+        <div class="preferences-status">
+            <p class="preferences-release">{{ labels['preferences_coming_soon'] }}</p>
+        </div>
+        <div class="preferences-art" aria-hidden="true">
+            <img src="{{ url_static('img/preferences-cyberdeck.webp') }}" width="1200" height="800" alt="">
+        </div>
+    </div>
+</section>

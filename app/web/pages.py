@@ -134,6 +134,14 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
     async def settings_notifications_page(request: Request):
         return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="notifications")
 
+    @router.get("/settings/preferences", response_class=HTMLResponse)
+    async def settings_preferences_page(request: Request):
+        return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="preferences")
+
+    @router.get("/settings/preferences-preview", include_in_schema=False)
+    async def settings_preferences_redirect():
+        return RedirectResponse(url="/settings/preferences", status_code=307)
+
     @router.get("/settings/support", response_class=HTMLResponse)
     async def settings_support_page(request: Request):
         return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="support")
