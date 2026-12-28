@@ -63,7 +63,7 @@ Open http://127.0.0.1:8000. To run with Docker, use `docker compose up --build`.
 
 ## Runtime configuration
 
-- Compose stores SQLite in the `app-data` volume. Set `DATABASE_URL` to use an existing database. Back up the database before the first startup, which adds missing columns. Set `DEV_MODE=true` only for local HTTP development.
+- Compose stores SQLite in the `app-data` volume. Set `DATABASE_URL` to use an existing database. Back up the database before the first startup, which adds missing columns. Set `DEV_MODE=true` only for local HTTP development. It also turns on the API description at `/docs`, which is off everywhere else.
 - The browser session lives only in a `Secure`, HttpOnly cookie, so serve the site over HTTPS. Over plain HTTP sign-in works only with `DEV_MODE=true` or `COOKIE_SECURE=false`. API clients can still send the token as a `Bearer` header.
 - Pages send a Content Security Policy that runs only the site's own scripts. Give inline scripts `nonce="{{ csp_nonce }}"`, use `data-action` with `utils/actions.js` instead of `onclick`, and pin CDN files to an exact version with an `integrity` hash.
 - Sign-in attempts are limited per address, and per username from one address (the admin setting "Max Login Attempts", five minute windows). Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the proxy's addresses so Uvicorn sees the client address; otherwise all users share the proxy's limit.

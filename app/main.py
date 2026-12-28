@@ -98,7 +98,8 @@ def create_app() -> FastAPI:
         title=settings.PROJECT_NAME,
         lifespan=lifespan,
         version=settings.VERSION,
-        openapi_url="/api/v1/openapi.json",
+        # /docs and /redoc need the description too, so all three exist only in development.
+        openapi_url="/api/v1/openapi.json" if settings.DEV_MODE else None,
     )
     app.state.log_manager = LogManager()
 

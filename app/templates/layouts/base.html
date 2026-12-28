@@ -493,7 +493,7 @@
                     });
                     const latency = Math.max(1, Math.round(performance.now() - startedAt));
                     if (latencyEl) latencyEl.innerText = `${latency}ms`;
-                    if (apiStatusEl) apiStatusEl.innerText = res.ok ? 'ONLINE' : 'DEGRADED';
+                    if (apiStatusEl) apiStatusEl.innerText = res.status < 500 ? 'ONLINE' : 'DEGRADED';
 
                     if (res.ok && admin && sandboxEl) {
                         const stats = await res.json();

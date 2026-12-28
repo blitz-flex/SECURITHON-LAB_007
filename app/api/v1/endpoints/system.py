@@ -7,7 +7,14 @@ import time
 from typing import Any
 
 import psutil
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.api import deps
+from app.api.v1.endpoints.admin.shared import get_current_admin_user
+from app.api.v1.endpoints.lab import CHALLENGE_REGISTRY
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -46,7 +53,7 @@ def _sandbox_telemetry() -> dict[str, Any]:
     }
 
 
-@router.get("/stats")
+@router.get("/stats", dependencies=[Depends(get_current_admin_user)])
 async def get_system_stats() -> dict[str, Any]:
     """Return live CPU, memory, network, and disk metrics."""
     try:
@@ -85,18 +92,9 @@ async def get_announcement() -> dict:
     return {"message": msg if msg and msg.strip() else ""}
 
 
-
-
-from fastapi import Depends, HTTPException
-from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from app.api import deps
-from app.models.user import User
-from app.api.v1.endpoints.admin.shared import get_current_admin_user
-from app.api.v1.endpoints.lab import CHALLENGE_REGISTRY
-
 class ShellCommand(BaseModel):
     command: str
+
 
 @router.post("/shell")
 def execute_shell_command(

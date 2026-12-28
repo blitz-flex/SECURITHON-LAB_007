@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import getpass
 import os
 import re
-import socket
 from secrets import token_urlsafe
 
 from fastapi import APIRouter, HTTPException, Request
@@ -116,9 +114,6 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
             active_page="arena",
             active_track="infrasec",
             terminal_configured=bool(os.getenv("DOCKER_HOST", "").strip()),
-            sys_user=getpass.getuser(),
-            sys_host=socket.gethostname(),
-            sys_shell=os.environ.get("SHELL", "/bin/bash").split("/")[-1],
         )
 
     @router.get("/appsec", response_class=HTMLResponse)
@@ -130,9 +125,6 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
             active_page="arena",
             active_track="appsec",
             terminal_configured=bool(os.getenv("DOCKER_HOST", "").strip()),
-            sys_user=getpass.getuser(),
-            sys_host=socket.gethostname(),
-            sys_shell=os.environ.get("SHELL", "/bin/bash").split("/")[-1],
         )
 
     @router.get("/leaderboard", response_class=HTMLResponse)
