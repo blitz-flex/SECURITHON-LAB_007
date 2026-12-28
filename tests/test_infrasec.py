@@ -1,3 +1,4 @@
+from appsec_fixes import LIVE_SQL_FIX
 import pytest
 from fastapi import BackgroundTasks
 
@@ -373,7 +374,7 @@ def test_live_identity_survives_reordering(client, normal_user, live_sql):
     headers = normal_user["headers"]
     lab = find_lab(live_sql)
     assert _load_challenge_context(live_sql)["task"] == lab["task"]
-    code = 'cursor.execute("SELECT id FROM users WHERE id = ?", (uid,))'
+    code = LIVE_SQL_FIX
     payload = {"challenge_id": live_sql, "code": code}
     result = client.post("/api/v1/arena/verify", headers=headers, json=payload)
     assert result.json()["reward"] == 50

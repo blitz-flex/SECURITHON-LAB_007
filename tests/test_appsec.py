@@ -1,5 +1,9 @@
 from collections import Counter
 
+import pytest
+
+from appsec_fixes import CHEATS, PASSING_FIXES
+
 from app.api.v1.endpoints.appsec import load_appsec_curriculum
 from app.services.arena.registry import verify_patch
 from app.services.challenge_metadata_service import get_challenge_metadata
@@ -19,34 +23,6 @@ REQUIRED_FIELDS = {
     "briefing",
     "hint",
     "vulnCode",
-}
-
-
-PASSING_FIXES = {
-    "APPSEC_NVD_001": 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))',
-    "APPSEC_NVD_002": '<section class="bio">{{ user.bio }}</section>',
-    "APPSEC_NVD_003": 'allowed = {"csv": ["reporter", "--format", "csv"]}\nif fmt in allowed:\n    subprocess.run(allowed[fmt], shell=False)',
-    "APPSEC_NVD_004": "candidate = (base_dir / name).resolve()\nif not candidate.is_relative_to(base_dir.resolve()):\n    abort(400)",
-    "APPSEC_NVD_005": "payload = json.loads(upload.read())\njob = JobSchema.validate(payload)",
-    "APPSEC_NVD_006": "STRIPE_SECRET_KEY = os.environ['STRIPE_SECRET_KEY']\nDATABASE_URL = os.environ['DATABASE_URL']",
-    "APPSEC_NVD_007": 'addr = socket.gethostbyname(host)\nif not ipaddress.ip_address(addr).is_global:\n    raise ValueError()',
-    "APPSEC_NVD_008": "claims = jwt.decode(token, key, algorithms=['HS256'])",
-    "APPSEC_GHSA_001": '{"dependencies":{"lodash":"4.17.21"}}',
-    "APPSEC_GHSA_002": "PyYAML==6.0.1",
-    "APPSEC_GHSA_003": '<dependency><artifactId>log4j-core</artifactId><version>2.17.2</version></dependency>',
-    "APPSEC_GHSA_004": '{"dependencies":{"request":"2.88.2"}}',
-    "APPSEC_GHSA_005": "ignore-scripts=true",
-    "APPSEC_GHSA_006": "FROM node:20-alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "APPSEC_GHSA_007": '{"dependencies":{"body-parser":"1.20.2"}}',
-    "APPSEC_GHSA_008": '{"dependencies":{"axios":"1.6.0"}}',
-    "APPSEC_CNCF_001": "securityContext:\n  runAsNonRoot: true\n  runAsUser: 10001",
-    "APPSEC_CNCF_002": "securityContext:\n  privileged: false\n  allowPrivilegeEscalation: false\n  capabilities:\n    drop: ['ALL']",
-    "APPSEC_CNCF_003": "securityContext:\n  readOnlyRootFilesystem: true",
-    "APPSEC_CNCF_004": "resources:\n  requests:\n    cpu: 100m\n    memory: 128Mi\n  limits:\n    cpu: 500m\n    memory: 512Mi",
-    "APPSEC_CNCF_005": "secret:\n  secretName: prod-secrets\n  items:\n  - key: api-token\n    path: api-token\n  defaultMode: 0400\nreadOnly: true",
-    "APPSEC_CNCF_006": "kind: NetworkPolicy\nmetadata:\n  name: default-deny-with-api-allow\nspec:\n  podSelector: {}\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector:\n        matchLabels:\n          role: api",
-    "APPSEC_CNCF_007": 'spec:\n  securityContext:\n    seccompProfile:\n      type: RuntimeDefault',
-    "APPSEC_CNCF_008": 'spec:\n  containers:\n  - ports:\n    - containerPort: 8080\n---\nkind: Service\nspec:\n  ports:\n  - port: 80\n    targetPort: 8080',
 }
 
 
@@ -163,3 +139,8 @@ def test_mismatched_and_partial_patches_are_rejected():
         "CNCF_007": "securityContext: {seccompProfile: {type: Unconfined}}",
     }.items():
         assert not verify_patch("APPSEC_" + cid, code).success, cid
+
+
+@pytest.mark.parametrize("challenge_id,code", [(cid, code) for cid, codes in CHEATS.items() for code in codes])
+def test_naming_a_defence_is_not_enough(challenge_id, code):
+    assert verify_patch(challenge_id, code).success is False

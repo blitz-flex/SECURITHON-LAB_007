@@ -1,3 +1,4 @@
+from appsec_fixes import PASSING_FIXES
 import pytest
 from fastapi import status
 from app.crud import user as user_crud
@@ -146,7 +147,7 @@ def test_admin_measures_submissions_not_opens(client, admin_user, normal_user):
     cid = "APPSEC_NVD_001"
     client.post("/api/v1/arena/open", headers=normal_user["headers"], json={"challenge_id": cid})
     assert client.get(url, headers=admin_user["headers"]).json()["summary"]["total_events"] == 0
-    for code in ["invalid", 'cursor.execute("SELECT name FROM users WHERE id = ?", (uid,))']:
+    for code in ["invalid", PASSING_FIXES["APPSEC_NVD_001"]]:
         client.post("/api/v1/arena/verify", headers=normal_user["headers"], json={"challenge_id": cid, "code": code})
     measured = client.get(url, headers=admin_user["headers"]).json()
     assert measured["summary"]["total_events"] == 2

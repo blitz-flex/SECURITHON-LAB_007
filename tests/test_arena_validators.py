@@ -1,3 +1,6 @@
+import yaml
+
+from appsec_fixes import LIVE_SQL_FIX
 from app.services.arena.registry import get_validator, verify_patch
 from app.services.challenge_metadata_service import ChallengeMetadata
 
@@ -55,7 +58,7 @@ def test_cicd_validator_pass_and_fail():
 
 
 def test_live_validator_pass_and_fail(live_sql):
-    assert _verify(live_sql, 'cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))')[0] is True
+    assert _verify(live_sql, LIVE_SQL_FIX)[0] is True
     assert _verify(live_sql, "query = f\"SELECT * FROM users WHERE id = '{user_id}'\"")[0] is False
 
 
@@ -76,27 +79,51 @@ def test_all_live_scenarios_match_static_checks():
     from app.api.v1.endpoints import infrasec
     from app.services.arena.live import _check_scenario
 
-    fixes = {
-        "FlaskSqliHandler.py": 'cursor.execute("SELECT id FROM users WHERE id = ?", (user_id,))',
-        "SubprocessExecutor.py": 'if name in allowed:\n    subprocess.run(allowed[name], shell=False)',
-        "SsrfMetadataFetcher.py": 'addr = socket.gethostbyname(host)\nif not ipaddress.ip_address(addr).is_global:\n    raise ValueError()',
-        "TeamCityAuthDeserializer.java": "stream.setObjectInputFilter(filter);",
-        "TomcatFileUploadServlet.java": 'String name = filename.toLowerCase();\nif (name.endsWith(".jsp") || name.endsWith(".jspx") || name.endsWith(".jspf")) throw new IOException();',
-        "Log4jLookupHandler.java": 'if (key.startsWith("java:")) return ctx.lookup(key);',
-        "SpringDataQueryController.java": 'em.createQuery("SELECT u FROM User u WHERE u.name = :name").setParameter("name", name);',
-        "ExpressPathSanitizer.js": "const file = path.join(base, path.basename(requested));",
-        "IamLeastPrivilege.tf": 'Principal = "arn:aws:iam::123456789012:role/Reader"\nAction = "s3:GetObject"',
-        "K8sHardenedPod.yaml": "securityContext:\n  privileged: false\n  runAsNonRoot: true",
-        "config_check.yml": "status: secured\nsecurity_check: passed",
-        "cloud_native_config.tf": 'cidr_blocks = ["10.0.0.0/24"]\npublic_control_plane = "false"',
-        "iam_secret_policy.tf": 'resource "aws_iam_policy" "app" { policy = jsonencode({ Action = "secretsmanager:GetSecretValue", Resource = var.secret_arn }) }',
-        "zero_trust_segments.yaml": 'identity_required: true\nallowed_cidrs: ["10.0.0.0/24"]',
-        "terraform_state_backend.tf": 'encrypt = true\nuse_lockfile = true',
-    }
     scenarios = [*infrasec._KEYWORD_SCENARIOS, *infrasec._TRACK_SCENARIOS.values(), infrasec._DEFAULT_SCENARIO]
-    assert set(fixes) == {s["file"] for s in scenarios}
-    for scenario in scenarios:
-        file = scenario["file"]
-        assert not _check_scenario(file, "\n".join(scenario["code"])), file
-        assert not _check_scenario(file, "unrelated"), file
-        assert _check_scenario(file, fixes[file]), file
+    originals = {s["file"]: "\n".join(s["code"]) for s in scenarios}
+
+    def patched(file, *pairs):
+        source = originals[file]
+        for old, new in pairs:
+            assert old in source, (file, old)
+            source = source.replace(old, new)
+        return source
+
+    fixes = {
+        "FlaskSqliHandler.py": LIVE_SQL_FIX,
+        "SubprocessExecutor.py": "import subprocess\nALLOWED = {'date': ['date']}\n\ndef run_cmd(cmd):\n    subprocess.run(ALLOWED[cmd], shell=False)",
+        "SsrfMetadataFetcher.py": patched("SsrfMetadataFetcher.py", (
+            "    resp = requests.get(target_url) # VULNERABLE: Unfiltered SSRF Proxy",
+            "    addr = ipaddress.ip_address(socket.gethostbyname(urlparse(target_url).hostname))\n"
+            "    if not addr.is_global:\n        return 'blocked', 400\n    resp = requests.get(target_url)")),
+        "TeamCityAuthDeserializer.java": patched("TeamCityAuthDeserializer.java", (
+            "Object obj = ois.readObject();", "ois.setObjectInputFilter(filter);\n                Object obj = ois.readObject();")),
+        "TomcatFileUploadServlet.java": patched("TomcatFileUploadServlet.java", (
+            'if (filename.toLowerCase().endsWith(".jsp")',
+            'String lower = filename.toLowerCase();\n        if (lower.endsWith(".jspx") || lower.endsWith(".jspf") || lower.endsWith(".jsp")')),
+        "Log4jLookupHandler.java": patched("Log4jLookupHandler.java", ('startsWith("jndi:")', 'startsWith("java:")')),
+        "SpringDataQueryController.java": patched("SpringDataQueryController.java", (
+            "u.username = '\" + name + \"'\";", "u.username = :name\";"),
+            ("createQuery(jql);", 'createQuery(jql).setParameter("name", name);')),
+        "ExpressPathSanitizer.js": patched("ExpressPathSanitizer.js", (
+            "path.join(BASE_DIR, filename);", "path.join(BASE_DIR, path.basename(filename));")),
+        "IamLeastPrivilege.tf": patched("IamLeastPrivilege.tf", (
+            'Action = "*"', 'Action = "s3:GetObject"'), ('Principal = "*"', 'Principal = "arn:aws:iam::123456789012:role/Reader"')),
+        "K8sHardenedPod.yaml": patched("K8sHardenedPod.yaml", (
+            "privileged: true", "privileged: false\n      runAsNonRoot: true")),
+        "config_check.yml": "status: secured\nsecurity_check: passed",
+        "cloud_native_config.tf": patched("cloud_native_config.tf", ("0.0.0.0/0", "10.0.0.0/24"), ('"true"', '"false"')),
+        "iam_secret_policy.tf": 'resource "aws_iam_policy" "app" {\n  policy = jsonencode({ Action = "secretsmanager:GetSecretValue", Resource = var.secret_arn })\n}',
+        "zero_trust_segments.yaml": patched("zero_trust_segments.yaml", ("0.0.0.0/0", "10.0.0.0/24"), ("identity_required: false", "identity_required: true")),
+        "terraform_state_backend.tf": patched("terraform_state_backend.tf", (
+            "encrypt = false", "encrypt = true"), ("# Configure state locking here", "use_lockfile = true")),
+    }
+    assert set(fixes) == set(originals)
+    for file, original in originals.items():
+        assert not _check_scenario(file, original, original), file
+        assert _check_scenario(file, fixes[file], original), file
+        for cheat in ("unrelated", "// fixed\n" + original, "# fixed\n" + original):
+            try:
+                assert not _check_scenario(file, cheat, original), (file, cheat)
+            except (SyntaxError, ValueError, yaml.YAMLError):
+                pass

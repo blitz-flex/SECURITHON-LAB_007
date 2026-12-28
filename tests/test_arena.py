@@ -1,4 +1,5 @@
 import pytest
+from appsec_fixes import LIVE_SQL_FIX, PASSING_FIXES
 from fastapi import status
 from app.crud import user as user_crud
 
@@ -8,7 +9,7 @@ def test_submit_correct_patch_earns_xp(client, normal_user, db):
     
     payload = {
         "challenge_id": "APPSEC_NVD_001",
-        "code": 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))'
+        "code": PASSING_FIXES["APPSEC_NVD_001"]
     }
     response = client.post("/api/v1/arena/verify", json=payload, headers=normal_user["headers"])
     assert response.status_code == status.HTTP_200_OK
@@ -26,7 +27,7 @@ def test_submit_correct_patch_earns_xp(client, normal_user, db):
 def test_backend_solved_state_prevents_double_xp_after_client_storage_loss(client, normal_user, db):
     payload = {
         "challenge_id": "APPSEC_NVD_001",
-        "code": 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))',
+        "code": PASSING_FIXES["APPSEC_NVD_001"],
         "already_solved": True,
     }
 
@@ -51,7 +52,7 @@ def test_backend_solved_state_prevents_double_xp_after_client_storage_loss(clien
 
 
 def test_successful_patch_is_returned_when_reopening_challenge(client, normal_user):
-    fixed_code = 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))'
+    fixed_code = PASSING_FIXES["APPSEC_NVD_001"]
     payload = {
         "challenge_id": "APPSEC_NVD_001",
         "code": fixed_code,
@@ -73,7 +74,7 @@ def test_successful_patch_is_returned_when_reopening_challenge(client, normal_us
 def test_client_controlled_difficulty_cannot_increase_reward(client, normal_user):
     payload = {
         "challenge_id": "APPSEC_NVD_001",
-        "code": 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))',
+        "code": PASSING_FIXES["APPSEC_NVD_001"],
         "difficulty": "critical",
     }
 
@@ -88,7 +89,7 @@ def test_client_controlled_difficulty_cannot_increase_reward(client, normal_user
 def test_successful_reward_response_has_no_timer_fields(client, normal_user, db):
     payload = {
         "challenge_id": "APPSEC_NVD_001",
-        "code": 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))',
+        "code": PASSING_FIXES["APPSEC_NVD_001"],
     }
 
     response = client.post("/api/v1/arena/verify", json=payload, headers=normal_user["headers"])
@@ -106,7 +107,7 @@ def test_successful_reward_response_has_no_timer_fields(client, normal_user, db)
 
 
 def test_open_challenge_returns_saved_code_without_timer_fields(client, normal_user):
-    fixed_code = 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))'
+    fixed_code = PASSING_FIXES["APPSEC_NVD_001"]
     solved = client.post(
         "/api/v1/arena/verify",
         json={
@@ -134,7 +135,7 @@ def test_open_challenge_returns_saved_code_without_timer_fields(client, normal_u
 def test_reset_does_not_clear_completed_challenge_or_deduct_points(client, normal_user, db):
     payload = {
         "challenge_id": "APPSEC_NVD_001",
-        "code": 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))',
+        "code": PASSING_FIXES["APPSEC_NVD_001"],
         "already_solved": False,
     }
     solved = client.post("/api/v1/arena/verify", json=payload, headers=normal_user["headers"])
@@ -175,7 +176,7 @@ def test_submit_incorrect_patch_no_xp(client, normal_user, db):
 
 def test_submit_unauthenticated_fails(client):
     """Without auth, request should be rejected."""
-    payload = {"challenge_id": "APPSEC_NVD_001", "code": 'cursor.execute("SELECT * FROM logs WHERE id = ?", (user_id,))'}
+    payload = {"challenge_id": "APPSEC_NVD_001", "code": PASSING_FIXES["APPSEC_NVD_001"]}
     response = client.post("/api/v1/arena/verify", json=payload)
     assert response.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN)
 
@@ -227,7 +228,7 @@ def test_live_real_threat_verification(client, normal_user, live_sql):
     # Test correct parameterized patch for SQLi live challenge
     payload_good = {
         "challenge_id": live_sql,
-        "code": "cursor.execute(\"SELECT * FROM users WHERE id = ?\", (username,))"
+        "code": LIVE_SQL_FIX
     }
     response_good = client.post("/api/v1/arena/verify", json=payload_good, headers=normal_user["headers"])
     assert response_good.status_code == status.HTTP_200_OK
@@ -333,7 +334,7 @@ def test_efficiency_counts_failures_before_first_success(client, normal_user):
     headers = normal_user["headers"]
     payload = {"challenge_id": "APPSEC_NVD_001", "code": "invalid"}
     assert client.post("/api/v1/arena/verify", headers=headers, json=payload).json()["reward"] == 0
-    payload["code"] = 'db.execute("SELECT name FROM users WHERE id = ?", (uid,))'
+    payload["code"] = PASSING_FIXES["APPSEC_NVD_001"]
     for reward in [50, 0]:
         assert client.post("/api/v1/arena/verify", headers=headers, json=payload).json()["reward"] == reward
     me = client.get("/api/v1/users/leaderboard", headers=headers).json()["me"]
