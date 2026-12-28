@@ -1,4 +1,4 @@
-import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=3';
 
 let activityChart = null;
 const samples = [];

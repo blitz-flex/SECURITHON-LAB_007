@@ -1,5 +1,5 @@
 /* Admin — User / Fleet Management */
-import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
+import { fetchWithAuth, showToast, refusalText, escapeHtml } from './shared.js?v=3';
 import { loadAccountAvatar, loadAccountAvatars } from '../../utils/avatars.js?v=4';
 
 let allUsers = [];
@@ -441,8 +441,7 @@ export async function deleteOperative(uid) {
         loadFleet();
         document.getElementById('operativeModal')?.classList.remove('show');
     } else {
-        const err = await res.json();
-        showToast(err.detail || 'DELETE_FAILED', 'error');
+        showToast(await refusalText(res, 'DELETE_FAILED'), 'error');
     }
 }
 
@@ -456,6 +455,8 @@ async function runUserAction(uid, action) {
         showToast(`USER_${action.toUpperCase()}_SUCCESS`, 'success');
         loadFleet();
         document.getElementById('operativeModal')?.classList.remove('show');
+    } else {
+        showToast(await refusalText(res, 'ACTION_FAILED'), 'error');
     }
 }
 

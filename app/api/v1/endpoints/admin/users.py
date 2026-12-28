@@ -3,10 +3,13 @@ Admin — User Management
 Endpoints for listing, modifying, and deleting user accounts.
 """
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import schemas
@@ -53,6 +56,19 @@ def _get_user_or_404(db: Session, user_id: int) -> User:
     return user
 
 
+@contextmanager
+def _keeping_an_administrator(db: Session) -> Iterator[None]:
+    """Take back the change made inside when nobody could administer the platform after it."""
+    administrators = select(User.id).where(User.is_superuser.is_(True), User.is_active.is_(True)).with_for_update()
+    # Two administrators removing each other must take turns: PostgreSQL waits here, SQLite at the flush.
+    db.scalars(administrators).all()
+    yield
+    db.flush()
+    if db.scalars(administrators).first() is None:
+        db.rollback()
+        raise HTTPException(409, "LAST_ADMIN")
+
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/users", response_model=list[UserResponse])
@@ -75,14 +91,16 @@ def bulk_user_action(
 
     users = db.query(User).filter(User.id.in_(req.user_ids)).all()
     affected_count = 0
+    signed_out: list[int] = []
 
     if req.action == "deactivate":
-        for u in users:
-            if u.id != current_admin.id:
-                u.session_version += 1
-                u.is_active = False
-                sandbox_manager.remove_user_labs(u.id)
-                affected_count += 1
+        with _keeping_an_administrator(db):
+            for u in users:
+                if u.id != current_admin.id:
+                    u.session_version += 1
+                    u.is_active = False
+                    signed_out.append(u.id)
+        affected_count = len(signed_out)
     elif req.action == "activate":
         for u in users:
             u.is_active = True
@@ -117,6 +135,8 @@ def bulk_user_action(
 
     users_crud.update_ranks(db)
     db.commit()
+    for user_id in signed_out:
+        sandbox_manager.remove_user_labs(user_id)
     msg = f"Bulk action '{req.action}' applied to {affected_count} operatives."
     add_audit_log(current_admin.id, "BULK_USER_ACTION", msg)
     logger.info("Admin %s executed bulk action %s on %d users", current_admin.username, req.action, affected_count)
@@ -158,12 +178,15 @@ def user_action(
     if action not in action_map:
         raise HTTPException(status_code=400, detail=f"Invalid action '{action}'")
 
-    if action in {"ban", "promote", "demote"}:
-        user.session_version += 1
-        sandbox_manager.remove_user_labs(user.id)
-    action_map[action](user)
+    signs_out = action in {"ban", "promote", "demote"}
+    with _keeping_an_administrator(db):
+        action_map[action](user)
+        if signs_out:
+            user.session_version += 1
     users_crud.update_ranks(db)
     db.commit()
+    if signs_out:
+        sandbox_manager.remove_user_labs(user.id)
     db.refresh(user)
 
     add_audit_log(current_admin.id, f"USER_{action.upper()}", f"Applied '{action}' to {user.username} (ID: {user_id})")
@@ -192,12 +215,13 @@ def delete_user(
         raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
 
     username = user.username
-    sandbox_manager.remove_user_labs(user_id)
-    for model in (AIMentorQuota, ChallengeAttempt):
-        db.query(model).filter_by(user_id=user_id).delete(synchronize_session=False)
-    db.delete(user)
+    with _keeping_an_administrator(db):
+        for model in (AIMentorQuota, ChallengeAttempt):
+            db.query(model).filter_by(user_id=user_id).delete(synchronize_session=False)
+        db.delete(user)
     users_crud.update_ranks(db)
     db.commit()
+    sandbox_manager.remove_user_labs(user_id)
 
     add_audit_log(current_admin.id, "USER_DELETE", f"Operative {username} (ID: {user_id}) permanently removed.")
     logger.info("Admin %s deleted user %s (ID: %d)", current_admin.username, username, user_id)

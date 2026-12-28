@@ -1,5 +1,5 @@
 /* Admin — System Settings, Audit Logs, Telemetry */
-import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
+import { fetchWithAuth, showToast, refusalText, escapeHtml } from './shared.js?v=3';
 
 export async function loadAuditLogs() {
     const res = await fetchWithAuth('/api/v1/admin/audit-logs');
@@ -67,8 +67,7 @@ export async function initSettingsManager() {
                 });
                 if (!res.ok) {
                     enforce2FA.checked = !isChecked;
-                    const { detail } = await res.json().catch(() => ({}));
-                    showToast(ui.errors[detail] ?? '2FA_UPDATE_FAILED', 'error');
+                    showToast(await refusalText(res, '2FA_UPDATE_FAILED'), 'error');
                     return;
                 }
                 showToast(isChecked ? '2FA_ENFORCED' : '2FA_OPTIONAL', 'info');

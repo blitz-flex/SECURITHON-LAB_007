@@ -4,6 +4,12 @@ export { escapeHtml } from '../../utils/dom.js?v=2';
 /** The session cookie travels with every same-origin request. */
 export const fetchWithAuth = (url, options) => fetch(url, options);
 
+/** Why the server refused, in the page language when there is a translation. */
+export async function refusalText(response, fallback) {
+    const { detail } = await response.json().catch(() => ({}));
+    return ui.errors[detail] ?? (typeof detail === 'string' ? detail : fallback);
+}
+
 export function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
     if (!container) return;

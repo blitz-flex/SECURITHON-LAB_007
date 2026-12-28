@@ -1094,6 +1094,7 @@
       "PASSKEY_UNAVAILABLE": "Passkeys are unavailable for this address or browser.",
       "PASSKEY_INVALID": "The passkey could not be verified.",
       "SESSION_NOT_FOUND": "This session has already ended.",
+      "LAST_ADMIN": "This is the only active administrator. Give another account administrator rights first.",
       "ADMIN_SELF_DELETE_DISABLED": "An administrator account cannot be deleted here."
     },
     "no_modules": "No matching modules found",

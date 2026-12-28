@@ -1,10 +1,10 @@
 /* Admin — Main Orchestrator */
 import { handleActions } from '../../utils/actions.js';
-import { loadFleet, initFleetSearch, openOperativeModal, deleteOperative, sortFleet, toggleSelectOperative, toggleSelectAllOperatives, executeBulkAction, toggleExportMenu, exportFleetData } from './users.js?v=8';
-import { loadCurriculum, initLabEditor, openLabEditor, deleteLab, toggleLabState } from './labs.js?v=8';
-import { loadAnalytics, loadIntelligence, loadInfrastructure, restartNode, toggleLockdown, toggleMonitor, syncAllInfraNodes, restartLoadBalancer, loadAiMentorAnalytics, openAiConversation } from './analytics.js?v=10';
-import { loadSessions, kickSession, kickAllSessions, openSessionGeoModal } from './sessions.js?v=7';
-import { loadAuditLogs, initSettingsManager, syncMaintenanceUI, initActionButtons, initTelemetry, initLogFeed, initShell } from './system.js?v=6';
+import { loadFleet, initFleetSearch, openOperativeModal, deleteOperative, sortFleet, toggleSelectOperative, toggleSelectAllOperatives, executeBulkAction, toggleExportMenu, exportFleetData } from './users.js?v=9';
+import { loadCurriculum, initLabEditor, openLabEditor, deleteLab, toggleLabState } from './labs.js?v=9';
+import { loadAnalytics, loadIntelligence, loadInfrastructure, restartNode, toggleLockdown, toggleMonitor, syncAllInfraNodes, restartLoadBalancer, loadAiMentorAnalytics, openAiConversation } from './analytics.js?v=11';
+import { loadSessions, kickSession, kickAllSessions, openSessionGeoModal } from './sessions.js?v=8';
+import { loadAuditLogs, initSettingsManager, syncMaintenanceUI, initActionButtons, initTelemetry, initLogFeed, initShell } from './system.js?v=7';
 
 handleActions({
     openOperativeModal: ({ user }) => openOperativeModal(Number(user)),
