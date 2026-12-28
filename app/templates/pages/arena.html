@@ -4,15 +4,23 @@
 
 {% block extra_css %}
 <!-- CodeMirror CSS -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/material-darker.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/nord.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/gruvbox-dark.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/monokai.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/darcula.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css"
+        integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/material-darker.min.css"
+        integrity="sha384-eZTPTN0EvJdn23s24UDYJmUM2T7C2ZFa3qFLypeBruJv8mZeTusKUAO/j5zPAQ6l" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css"
+        integrity="sha384-ccdJwIIg/K0Ab6aXF4MPACh7ckk61tvQFTrfkhXZEALgAETURNZIAuQLcS/aPbrM" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/nord.min.css"
+        integrity="sha384-/a21EATstbwYl7cEtz8pXt1ZTdOyG7HoTupsVfiAW+dL/P42DNcnlMThQLTPLKxf" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/gruvbox-dark.min.css"
+        integrity="sha384-cM2QDlYON97s7j7H43l5VZLj02XPhAYE8pVYT9dTRATeK1P9/ot8sgH4sDM1Sn/G" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/monokai.min.css"
+        integrity="sha384-05WuhgjXiqmZzcQ3vQRQ39HN356Yqb+SnhvELzFtpwS5b2IlqE8QsOO5LCSJ2znj" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/darcula.min.css"
+        integrity="sha384-O7baQ60DV8PF9lmTWsCobbRqqwybdAMd27xf3MCGJPyaiJOUgqR5MD/l2KvMVqan" crossorigin="anonymous">
 <!-- XTerm CSS -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css"
+        integrity="sha384-LJcOxlx9IMbNXDqJ2axpfEQKkAYbFjJfhXexLfiRJhjDU81mzgkiQq8rkV0j6dVh" crossorigin="anonymous">
 <link rel="stylesheet" href="{{ url_static('css/pages/arena.css') }}?v={{ range(1, 10000) | random }}">
 <link rel="stylesheet" href="{{ url_static('css/components/assistant.css') }}?v={{ range(1, 10000) | random }}">
 <style>
@@ -118,7 +126,7 @@
     <button class="arena-tab-btn" data-target="terminal">{{ tr['terminal'] }}</button>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', () => {
     const tabBtns = document.querySelectorAll('.arena-tab-btn');
     const arenaLayout = document.getElementById('arenaLayout');
@@ -231,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 <!-- DEVSECOPS THREAT INTEL DEEP INSPECTOR MODAL (TACTICAL ARENA MODAL) -->
 <div id="appsecIntelModal" class="appsec-intel-modal">
-    <div class="appsec-intel-modal__backdrop" onclick="closeHackerModal('appsecIntelModal')"></div>
+    <div class="appsec-intel-modal__backdrop" data-action="closeIntel"></div>
     <div class="appsec-intel-modal__panel">
 
 
@@ -256,7 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     {{ tr['live_intel'] }}
                 </span>
                 <button class="appsec-intel-modal__close" id="closeAppsecIntelModalBtn"
-                    onclick="closeHackerModal('appsecIntelModal')"
+                    data-action="closeIntel"
                     aria-label="{{ tr['close_inspector'] }}">
                     <i class="fas fa-times"></i>
                 </button>
@@ -278,7 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span>{{ tr['appsec_threat_intelligence_compliance_feed'] }}</span>
             </div>
             <button class="appsec-intel-modal__close-btn"
-                onclick="closeHackerModal('appsecIntelModal')">
+                data-action="closeIntel">
                 <i class="fas fa-times-circle"></i>
                 {{ tr['close_inspector_alt'] }}
             </button>
@@ -289,16 +297,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
 {% block extra_scripts %}
 <!-- CodeMirror JS -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"
+        integrity="sha384-uTzi9PU3axyLeKbgCPqQdNFT5Q23BRgFbmtrolYC7ROlbWVv7IggV+3r0ALSQd/s" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"
+        integrity="sha384-g0o+WW9mdIxA7LaaCKTkRm0M5TVT+Bb4s9eocxPsI2G0Xm0POG9iD6G6qP1IIsfS" crossorigin="anonymous"></script>
 <!-- XTerm JS -->
-<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/clike/clike.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/yaml/yaml.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/shell/shell.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/dockerfile/dockerfile.min.js"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"
+        integrity="sha384-/nfmYPUzWMS6v2atn8hbljz7NE0EI1iGx34lJaNzyVjWGDzMv+ciUZUeJpKA3Glc" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"
+        integrity="sha384-AQLWHRKAgdTxkolJcLOELg4E9rE89CPE2xMy3tIRFn08NcGKPTsELdvKomqji+DL" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"
+        integrity="sha384-Xy+2exU6lBoT4OpUOtnQb+cUpn+nlJQEHvRobWVtwz6wIsw4oNoO7xyd/l8rYgMy" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/clike/clike.min.js"
+        integrity="sha384-bZx++XMDqT0QRVoq6eVZnkq04LmwWZ0eLo0tFdSGkOJgH8qiqeMIIFJ+mRaM0wfb" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/yaml/yaml.min.js"
+        integrity="sha384-LekyoEGHzBMGUx26EEtC5G6HD6iyIr0msuy3LP3F8V98vVS5ZoNfIyiirXsoqAt/" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/shell/shell.min.js"
+        integrity="sha384-dmPRq54XNtYnlnAo7QrwJnZNa5r0JP5gU8z4H0686Cgz37qrR2jmNaDHUXyMI4wn" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/dockerfile/dockerfile.min.js"
+        integrity="sha384-iNrbKQ2iIc7zgM8fkc2gBy7c8xAA/3Dg/1t0kRUnbZmTgpOOHlrKYGpY+nlI1Q70" crossorigin="anonymous"></script>
 
-<script type="module" src="{{ url_static('js/pages/arena.js') }}?v={{ range(1, 10000) | random }}"></script>
+<script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/arena.js') }}?v={{ range(1, 10000) | random }}"></script>
 {% endblock %}

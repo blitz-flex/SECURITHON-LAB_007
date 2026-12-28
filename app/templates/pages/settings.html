@@ -61,7 +61,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-    <script>
+    <script nonce="{{ csp_nonce }}">
         // Force the main viewport to be locked so settings layout can work correctly
         // This avoids :has() selector compatibility issues on older browsers
         const viewport = document.querySelector('.main-viewport');
@@ -69,5 +69,5 @@
             viewport.classList.add('settings-viewport-locked');
         }
     </script>
-    <script type="module" src="{{ url_static('js/pages/settings.js') }}?v={{ range(1, 10000) | random }}"></script>
+    <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/settings.js') }}?v={{ range(1, 10000) | random }}"></script>
 {% endblock %}

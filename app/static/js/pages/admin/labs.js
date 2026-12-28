@@ -104,7 +104,7 @@ function renderCurriculumLabs() {
                     const cvssPercent = Math.min(100, Math.max(0, (cvss / 10) * 100));
 
                     return `
-                    <div class="lab-card glass-panel" style="padding: 22px; display: flex; flex-direction: column; gap: 14px; border-left: 4px solid ${cvssColor} !important; opacity: ${lab.disabled ? '0.6' : '1'}; background: rgba(13, 17, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 14px; transition: all 0.25s ease;" onmouseover="this.style.transform='translateY(-2px)'; this.style.borderColor='rgba(255,255,255,0.12)'" onmouseout="this.style.transform='none'; this.style.borderColor='rgba(255,255,255,0.05)'">
+                    <div class="lab-card glass-panel" style="padding: 22px; display: flex; flex-direction: column; gap: 14px; border-left: 4px solid ${cvssColor} !important; opacity: ${lab.disabled ? '0.6' : '1'}; background: rgba(13, 17, 23, 0.7); border-radius: 14px; transition: all 0.25s ease;">
                         
                         <!-- Top Header info -->
                         <div style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: center;">
@@ -141,13 +141,13 @@ function renderCurriculumLabs() {
 
                         ${lab.is_live ? `<span>${ui.read_only}</span>` : `
                         <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);">
-                            <button class="btn btn-sm ${lab.disabled ? 'btn-primary' : 'btn-secondary'}" style="flex: 1; font-size: 0.75rem; padding: 7px 12px;" onclick="toggleLabState('${lab.id}',${!!lab.disabled})">
+                            <button class="btn btn-sm ${lab.disabled ? 'btn-primary' : 'btn-secondary'}" style="flex: 1; font-size: 0.75rem; padding: 7px 12px;" data-action="toggleLabState" data-lab="${escapeHtml(lab.id)}" data-enable="${!!lab.disabled}">
                                 <i class="fas ${lab.disabled ? 'fa-play' : 'fa-pause'}"></i> ${lab.disabled ? ui.activate : ui.suspend}
                             </button>
-                            <button class="btn btn-secondary btn-sm" style="padding: 7px 14px; font-size: 0.75rem;" onclick="openLabEditor('${lab.id}')">
+                            <button class="btn btn-secondary btn-sm" style="padding: 7px 14px; font-size: 0.75rem;" data-action="openLabEditor" data-lab="${escapeHtml(lab.id)}">
                                 <i class="fas fa-edit"></i> ${ui.edit}
                             </button>
-                            <button class="btn btn-danger btn-sm" style="padding: 7px 12px; font-size: 0.75rem;" onclick="deleteLab('${lab.id}')" title="${ui.delete_lab}">
+                            <button class="btn btn-danger btn-sm" style="padding: 7px 12px; font-size: 0.75rem;" data-action="deleteLab" data-lab="${escapeHtml(lab.id)}" title="${ui.delete_lab}">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </div>`}
@@ -219,7 +219,3 @@ export async function toggleLabState(id, state) {
     });
     if (res.ok) { showToast(ui.lab_synced, 'success'); loadCurriculum(); }
 }
-
-window.openLabEditor = openLabEditor;
-window.deleteLab = deleteLab;
-window.toggleLabState = toggleLabState;

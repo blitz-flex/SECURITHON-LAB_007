@@ -49,7 +49,7 @@
   <a class="modal-source" target="_blank" rel="noopener">{{ tr['open_cve_record'] }} <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
 </dialog>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (() => {
   const grid = document.getElementById('archiveGrid');
   const message = document.getElementById('archiveMessage');

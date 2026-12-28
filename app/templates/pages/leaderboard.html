@@ -67,5 +67,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=11"></script>
+<script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/leaderboard.js') }}?v=11"></script>
 {% endblock %}

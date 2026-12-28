@@ -112,7 +112,7 @@ export async function loadIntelligence() {
                 const color = f.friction_score >= 70 ? '#ef4444' : f.friction_score >= 50 ? '#f59e0b' : '#10b981';
                 const bg = f.friction_score >= 70 ? 'rgba(239,68,68,0.1)' : f.friction_score >= 50 ? 'rgba(245,158,11,0.1)' : 'rgba(16,185,129,0.1)';
                 return `
-                <div style="background: rgba(12,16,26,0.6); border: 1px solid rgba(255,255,255,0.06); border-left: 3px solid ${color}; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; transition: transform 0.2s, background 0.2s;" onmouseenter="this.style.background='rgba(18,24,38,0.85)'" onmouseleave="this.style.background='rgba(12,16,26,0.6)'">
+                <div class="friction-item" style="border-left: 3px solid ${color};">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
                         <div style="font-weight:700; color:#fff; font-size:0.82rem; display:flex; align-items:center; gap:8px;">
                             ${escapeHtml(f.title)}
@@ -213,7 +213,7 @@ export async function loadAiMentorAnalytics() {
                     const msgCount = Array.isArray(q.chat_history) ? q.chat_history.length : 0;
                     const animStyle = isFirstLoad ? `animation: ai-fade-up 0.35s cubic-bezier(0.22,1,0.36,1) ${i * 0.04}s backwards;` : '';
                     return `
-                    <tr style="${animStyle} cursor:pointer;" onclick="window.openAiConversation(${i})" title="Click to view full conversation">
+                    <tr style="${animStyle} cursor:pointer;" data-action="openAiConversation" data-index="${i}" title="Click to view full conversation">
                         <td>
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <div style="width:32px; height:32px; border-radius:9px; background:linear-gradient(135deg, hsl(${hue},60%,25%), hsl(${hue + 40},50%,20%)); border:1px solid hsl(${hue},50%,35%); display:flex; align-items:center; justify-content:center; font-size:0.62rem; font-weight:800; color:hsl(${hue},70%,75%); font-family:var(--font-data); flex-shrink:0; letter-spacing:0.5px;">${escapeHtml(initials)}</div>
@@ -276,9 +276,7 @@ export async function loadAiMentorAnalytics() {
             topicContainer.innerHTML = data.topics.map((t, idx) => {
                 const m = topicMeta[idx % topicMeta.length];
                 return `
-                <div class="ai-topic-item" style="display:flex; align-items:center; gap:14px; padding:10px 14px; border-radius:12px; background:rgba(${m.rgb},0.03); border:1px solid rgba(${m.rgb},0.07); transition:background 0.2s ease, border-color 0.2s ease;"
-                     onmouseenter="this.style.background='rgba(${m.rgb},0.06)'; this.style.borderColor='rgba(${m.rgb},0.14)';"
-                     onmouseleave="this.style.background='rgba(${m.rgb},0.03)'; this.style.borderColor='rgba(${m.rgb},0.07)';">
+                <div class="ai-topic-item" style="display:flex; align-items:center; gap:14px; padding:10px 14px; border-radius:12px; --topic-rgb:${m.rgb};">
                     <div style="width:34px; height:34px; border-radius:10px; background:rgba(${m.rgb},0.1); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                         <i class="fas ${m.icon}" style="font-size:0.82rem; color:${m.color};"></i>
                     </div>
@@ -301,7 +299,7 @@ export async function loadAiMentorAnalytics() {
     if (modal && modal.classList.contains('show') && window._activeAiConvIndex !== undefined) {
         const activeQ = queries[window._activeAiConvIndex];
         if (activeQ) {
-            window.openAiConversation(window._activeAiConvIndex, true); // silent update
+            openAiConversation(window._activeAiConvIndex, true); // silent update
         }
     }
 }
@@ -333,7 +331,7 @@ window.interveneOnChallenge = function(cid, title) {
 };
 
 // Open AI conversation detail modal
-window.openAiConversation = function(index, isSilentUpdate = false) {
+export function openAiConversation(index, isSilentUpdate = false) {
     window._activeAiConvIndex = index;
     const queries = window._aiQueryData || [];
     const q = queries[index];
@@ -394,7 +392,7 @@ window.openAiConversation = function(index, isSilentUpdate = false) {
     if (!modal.classList.contains('show')) {
         modal.classList.add('show');
     }
-};
+}
 export async function loadInfrastructure() {
     const grid = document.getElementById('infraGrid');
     if (!grid) return;
@@ -489,9 +487,9 @@ function _renderNodes() {
                 <span>${ui.node_load}</span><span id="node-load-text-${n.id}">${n.load}%</span>
             </div>
             <div class="node-controls" style="margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-                <button class="btn-control ${n.isRebooting ? 'active' : ''}" onclick="restartNode('${n.id}')" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isRebooting ? 'fa-spinner fa-spin' : 'fa-redo'}"></i> ${ui.node_reboot}</button>
-                <button class="btn-control danger-zone ${n.isLockedDown ? 'active' : ''}" onclick="toggleLockdown('${n.id}')" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isLockedDown ? 'fa-shield-alt' : 'fa-ban'}"></i> ${n.isLockedDown ? ui.node_unlock : ui.node_restrict}</button>
-                <button class="btn-control ${n.isMonitoring ? 'active' : ''}" onclick="toggleMonitor('${n.id}')" style="font-size:0.65rem;padding:5px 0;"><i class="fas fa-desktop"></i> ${ui.node_monitor}</button>
+                <button class="btn-control ${n.isRebooting ? 'active' : ''}" data-action="restartNode" data-node="${n.id}" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isRebooting ? 'fa-spinner fa-spin' : 'fa-redo'}"></i> ${ui.node_reboot}</button>
+                <button class="btn-control danger-zone ${n.isLockedDown ? 'active' : ''}" data-action="toggleLockdown" data-node="${n.id}" ${n.isRebooting ? 'disabled' : ''} style="font-size:0.65rem;padding:5px 0;"><i class="fas ${n.isLockedDown ? 'fa-shield-alt' : 'fa-ban'}"></i> ${n.isLockedDown ? ui.node_unlock : ui.node_restrict}</button>
+                <button class="btn-control ${n.isMonitoring ? 'active' : ''}" data-action="toggleMonitor" data-node="${n.id}" style="font-size:0.65rem;padding:5px 0;"><i class="fas fa-desktop"></i> ${ui.node_monitor}</button>
             </div>
             <div class="node-console" id="node-console-${n.id}" style="${n.isMonitoring ? 'display:block;margin-top:10px;padding:8px 10px;background:rgba(0,0,0,0.5);border:1px solid rgba(0,229,155,0.2);border-radius:8px;font-family:var(--font-data);font-size:0.62rem;color:#00e59b;max-height:80px;overflow-y:auto;line-height:1.5;' : 'display:none;'}"></div>
         </div>`;
@@ -649,13 +647,3 @@ export function restartLoadBalancer() {
         showToast('LOAD_BALANCER_RESTARTED', 'success');
     }, 1200);
 }
-
-if (typeof window !== 'undefined') {
-    window.syncAllInfraNodes = syncAllInfraNodes;
-    window.restartLoadBalancer = restartLoadBalancer;
-    window.restartNode = restartNode;
-    window.toggleLockdown = toggleLockdown;
-    window.toggleMonitor = toggleMonitor;
-}
-
-

@@ -258,10 +258,10 @@
             {{ tr['simulated_infrastructure_node_cluster'] }}
         </div>
         <div style="display: flex; gap: 10px;">
-            <button class="btn-infra-action" id="btn-sync-all-nodes" onclick="syncAllInfraNodes()">
+            <button class="btn-infra-action" id="btn-sync-all-nodes" data-action="syncAllInfraNodes">
                 <i class="fas fa-sync-alt"></i> {{ tr['sync_nodes'] }}
             </button>
-            <button class="btn-infra-action" id="btn-restart-load-balancer" onclick="restartLoadBalancer()">
+            <button class="btn-infra-action" id="btn-restart-load-balancer" data-action="restartLoadBalancer">
                 <i class="fas fa-redo-alt"></i> {{ tr['restart_lb'] }}
             </button>
         </div>

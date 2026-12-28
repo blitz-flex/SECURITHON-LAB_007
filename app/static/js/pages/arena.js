@@ -2,6 +2,7 @@
  * Arena Page Entry Point — TryHackMe-Style Lab Engine
  * Manages lab lifecycle, status polling, and terminal connection.
  */
+import { handleActions } from '../utils/actions.js';
 import { readEditorSettings } from '../utils/editorPreferences.js';
 import { localizeLab } from '../utils/labLocale.js';
 import { Arena } from '../modules/arena.js?v=49';
@@ -338,13 +339,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         lastClickCoords = { x: e.clientX, y: e.clientY };
     }, true);
 
-    window.closeHackerModal = function(modalId) {
+    function closeHackerModal(modalId) {
         const modal = document.getElementById(modalId);
         if (!modal) return;
         modal.classList.remove('active');
         modal.classList.remove('is-closing');
         document.body.classList.remove('has-active-modal');
-    };
+    }
 
     function openIntelModal(entry = {}) {
         const arena = window.arena;
@@ -352,7 +353,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const modal = document.getElementById('appsecIntelModal');
         const modalBody = document.getElementById('appsecIntelModalBody');
         if (!current || !modal || !modalBody) return;
-        window.closeHackerModal('arenaCurriculumModal');
+        closeHackerModal('arenaCurriculumModal');
         document.body.classList.add('has-active-modal');
         if (modal.parentNode !== document.body) document.body.appendChild(modal);
 
@@ -453,9 +454,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (intelStream) intelStream.scrollTop = 0;
     }
 
-    window.openCurrentChallengeIntel = () => {
-        if (arenaTrack === 'appsec') openIntelModal();
-    };
+    handleActions({
+        openIntel: () => { if (arenaTrack === 'appsec') openIntelModal(); },
+        closeIntel: () => closeHackerModal('appsecIntelModal'),
+    });
 
     // ── DevSecOps Intel Panel ───────────────────────────────────
     async function loadIntelPanel(challengeId) {

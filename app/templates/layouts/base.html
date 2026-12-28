@@ -9,7 +9,8 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&family=Fira+Code:wght@400;500&family=Roboto+Mono:wght@400;500&family=Source+Code+Pro:wght@400;500&family=Share+Tech+Mono&family=Silkscreen:wght@400;700&family=Orbitron:wght@500;700;900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+        integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v={{ range(1, 10000) | random }}">
     <link rel="stylesheet" href="{{ url_static('css/components/notices.css') }}">
     <style>
@@ -55,7 +56,7 @@
             display: flex !important;
         }
     </style>
-    <script>
+    <script nonce="{{ csp_nonce }}">
         // Immediate check to prevent flicker and unauthorized access (highest priority)
         if (localStorage.getItem('token')) {
             // Older versions kept the credential here; the HttpOnly cookie carries on the same session.
@@ -97,7 +98,7 @@
     </script>
     {% block extra_css %}{% endblock %}
     {% include "components/common/locale.html" %}
-    <script type="module" src="{{ url_static('js/utils/avatars.js') }}?v=4"></script>
+    <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/utils/avatars.js') }}?v=4"></script>
 </head>
 
 <body>
@@ -123,7 +124,7 @@
                 flex: 1;
             "></span>
             <div style="display: flex; gap: 8px; align-items: center; flex-shrink: 0;">
-                <button id="bannerAdminClear" onclick="clearAnnouncement()" style="
+                <button id="bannerAdminClear" style="
                     display: none;
                     background: rgba(210,153,34,0.15);
                     border: 1px solid rgba(210,153,34,0.3);
@@ -134,7 +135,7 @@
                     cursor: pointer;
                     font-family: var(--font-data, monospace);
                 ">{{ tr['clear'] }}</button>
-                <button onclick="document.getElementById('globalAnnouncementBanner').style.display='none'" style="
+                <button id="bannerDismiss" style="
                     background: transparent;
                     border: none;
                     color: #8b949e;
@@ -152,7 +153,7 @@
             to   { opacity: 1; transform: translateY(0); }
         }
     </style>
-    <script>
+    <script nonce="{{ csp_nonce }}">
         (async function() {
             try {
                 const res = await fetch('/api/v1/system/announcement');
@@ -168,7 +169,11 @@
             } catch(e) {}
         })();
 
-        async function clearAnnouncement() {
+        const hideAnnouncement = () => {
+            document.getElementById('globalAnnouncementBanner').style.display = 'none';
+        };
+        document.getElementById('bannerDismiss').addEventListener('click', hideAnnouncement);
+        document.getElementById('bannerAdminClear').addEventListener('click', async () => {
             try {
                 await fetch('/api/v1/admin/settings', {
                     method: 'POST',
@@ -177,9 +182,9 @@
                     },
                     body: JSON.stringify({ global_announcement: '' })
                 });
-                document.getElementById('globalAnnouncementBanner').style.display = 'none';
+                hideAnnouncement();
             } catch(e) {}
-        }
+        });
     </script>
 
     <main class="main-viewport">
@@ -187,7 +192,7 @@
     </main>
 
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
         document.addEventListener('DOMContentLoaded', async () => {
             const session = localStorage.getItem('session');
             const ptsPill = document.getElementById('topbar-pts');
@@ -518,6 +523,11 @@
             setInterval(refreshTelemetry, 5000);
         });
 
+        document.querySelector('.logout-link').addEventListener('click', event => {
+            event.preventDefault();
+            logout();
+        });
+
         async function logout() {
             const session = localStorage.getItem('session');
             localStorage.clear();
@@ -537,8 +547,8 @@
         <a id="account-notice-link">{{ tr['notice_open'] }}</a>
         <button type="button" id="account-notice-close" aria-label="{{ tr['notice_dismiss'] }}">×</button>
     </aside>
-    <script type="module" src="{{ url_static('js/utils/notices.js') }}?v=2"></script>
-    <script type="module" src="{{ url_static('js/utils/support-alert.js') }}?v=2"></script>
+    <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/utils/notices.js') }}?v=2"></script>
+    <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/utils/support-alert.js') }}?v=2"></script>
     {% block extra_scripts %}{% endblock %}
 </body>
 

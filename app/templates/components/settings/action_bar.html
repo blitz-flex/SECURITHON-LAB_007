@@ -1,5 +1,5 @@
 <div class="settings-action-bar" id="settings-action-bar" aria-hidden="true">
     <span class="settings-action-bar__hint">{{ tr['you_have_unsaved_changes'] }}</span>
-    <button type="button" class="btn btn-secondary" onclick="discardChanges(event)">{{ tr['discard'] }}</button>
-    <button type="button" class="btn btn-primary" id="btn-apply-settings" onclick="saveSettings(event)">{{ tr['apply_changes'] }}</button>
+    <button type="button" class="btn btn-secondary" data-action="discardChanges">{{ tr['discard'] }}</button>
+    <button type="button" class="btn btn-primary" id="btn-apply-settings" data-action="saveSettings">{{ tr['apply_changes'] }}</button>
 </div>

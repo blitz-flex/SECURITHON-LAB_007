@@ -13,5 +13,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-    <script type="module" src="{{ url_static('js/pages/index.js') }}?v={{ range(1, 10000) | random }}"></script>
+    <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/index.js') }}?v={{ range(1, 10000) | random }}"></script>
 {% endblock %}

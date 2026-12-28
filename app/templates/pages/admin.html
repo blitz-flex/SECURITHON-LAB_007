@@ -40,7 +40,7 @@
 {% endblock %}
 
 {% block content %}
-<script>
+<script nonce="{{ csp_nonce }}">
     // SECURITY: Strict admin access control with server verification
     (async function() {
         const session = localStorage.getItem('session');
@@ -90,7 +90,8 @@
         }
     })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"
+        integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
 <div class="admin-layout">
     <!-- 1. Sidebar -->
     <aside class="admin-sidebar">
@@ -156,7 +157,7 @@
                 <i class="fas fa-user-shield" style="color:var(--primary); font-size:0.8rem;"></i>
                 {{ tr['operative_profile'] }}
             </div>
-            <button class="close-modal" onclick="closeModal('operativeModal')">&times;</button>
+            <button class="close-modal" data-action="closeModal" data-modal="operativeModal">&times;</button>
         </div>
 
         <div style="padding:20px 22px; display:flex; flex-direction:column; gap:18px;">
@@ -242,7 +243,7 @@
                 <i class="fas fa-microchip" id="processModalIcon" style="color:var(--primary);"></i>
                 <span id="processModalTitle">{{ tr['system_task_executing'] }}</span>
             </h2>
-            <button class="close-modal" onclick="closeModal('systemProcessModal')">&times;</button>
+            <button class="close-modal" data-action="closeModal" data-modal="systemProcessModal">&times;</button>
         </div>
         <div class="modal-body" style="padding: 24px; display:flex; flex-direction:column; gap:20px;">
             
@@ -269,7 +270,7 @@
                     <span id="processStatusDot" class="status-indicator online" style="width: 8px; height: 8px;"></span>
                     <span id="processStatusText" style="color: var(--primary); font-weight: 700;">{{ tr['executing'] }}</span>
                 </div>
-                <button class="btn btn-secondary btn-sm" id="processModalCloseBtn" onclick="closeModal('systemProcessModal')" style="display: none; padding: 6px 16px;">{{ tr['close'] }}</button>
+                <button class="btn btn-secondary btn-sm" id="processModalCloseBtn" data-action="closeModal" data-modal="systemProcessModal" style="display: none; padding: 6px 16px;">{{ tr['close'] }}</button>
             </div>
 
         </div>
@@ -286,7 +287,7 @@
                 </div>
                 <span>{{ tr['encrypted_db_vault_archiver'] }}</span>
             </h2>
-            <button class="close-modal" onclick="closeModal('snapshotModal')">&times;</button>
+            <button class="close-modal" data-action="closeModal" data-modal="snapshotModal">&times;</button>
         </div>
         <div class="modal-body" style="padding: 26px; display:flex; flex-direction:column; gap:22px;">
             
@@ -326,7 +327,7 @@
                     <div id="snapVaultSpinner" style="width: 18px; height: 18px; border: 2px solid rgba(16, 185, 129, 0.2); border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
                     <span id="snapVaultStatus" style="font-size: 0.78rem; font-family: var(--font-data); font-weight: 700; color: #10b981; letter-spacing: 0.5px;">{{ tr['locking_wal_creating_snapshot'] }}</span>
                 </div>
-                <button class="btn btn-primary btn-sm" id="snapModalCloseBtn" onclick="closeModal('snapshotModal')" style="display: none; padding: 8px 20px; font-weight: 700; background: linear-gradient(135deg, #10b981, #059669); border: none; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);">{{ tr['confirm_vault'] }}</button>
+                <button class="btn btn-primary btn-sm" id="snapModalCloseBtn" data-action="closeModal" data-modal="snapshotModal" style="display: none; padding: 8px 20px; font-weight: 700; background: linear-gradient(135deg, #10b981, #059669); border: none; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);">{{ tr['confirm_vault'] }}</button>
             </div>
 
         </div>
@@ -343,7 +344,7 @@
                 <i class="fas fa-comments" style="color:#a855f7; font-size:0.8rem;"></i>
                 {{ tr['conversation_thread'] }}
             </div>
-            <button class="close-modal" onclick="closeModal('aiConversationModal')">&times;</button>
+            <button class="close-modal" data-action="closeModal" data-modal="aiConversationModal">&times;</button>
         </div>
 
         <!-- Student Info Bar -->
@@ -392,5 +393,5 @@
 
 <div id="toastContainer" style="position: fixed; bottom: 20px; right: 20px; z-index: 10001;"></div>
 
-<script type="module" src="{{ url_static('js/pages/admin/index.js') }}?v={{ range(1, 10000) | random }}"></script>
+<script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/admin/index.js') }}?v={{ range(1, 10000) | random }}"></script>
 {% endblock %}

@@ -2,6 +2,7 @@
  * Settings Page Entry Point
  */
 import { $ } from '../utils/dom.js';
+import { handleActions } from '../utils/actions.js';
 import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js?v=2';
 
 import { PASSWORD_RULES } from '../utils/passwordPolicy.js';
@@ -1262,13 +1263,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Expose functions to global scope for inline handlers
-    window.switchTab = switchTab;
-    window.saveSettings = saveSettings;
-    window.discardChanges = discardChanges;
-    window.toggleMfa = toggleMfa;
-    window.closeMfaModal = closeMfaModal;
-    window.verifyMfaCode = verifyMfaCode;
+    handleActions({
+        saveSettings: (_data, event) => saveSettings(event),
+        discardChanges: (_data, event) => discardChanges(event),
+    });
 
     // Backward compatibility for hash navigation.
     if (window.location.hash) {

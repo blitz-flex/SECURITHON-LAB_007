@@ -33,7 +33,7 @@ export async function loadSessions() {
             <div class="session-info">
                 <div class="session-username">${escapeHtml(s.username)}</div>
                 <div class="session-meta">
-                    <span class="session-ip-link" onclick="openSessionGeoModal(${s.id})">
+                    <span class="session-ip-link" data-action="openSessionGeoModal" data-user="${Number(s.id)}">
                         <i class="fas fa-network-wired"></i>${escapeHtml(s.ip)}
                     </span>
                     <span style="opacity:0.2;">·</span>
@@ -41,7 +41,7 @@ export async function loadSessions() {
                 </div>
                 <div class="session-activity">${escapeHtml(s.activity.toUpperCase())}</div>
             </div>
-            <button class="session-kick-btn" onclick="kickSession(${s.id})">${ui.disconnect}</button>
+            <button class="session-kick-btn" data-action="kickSession" data-user="${Number(s.id)}">${ui.disconnect}</button>
         </div>`;
     }).join('');
     loadAccountAvatars(list);

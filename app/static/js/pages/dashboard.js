@@ -1,9 +1,14 @@
+import { handleActions } from '../utils/actions.js';
 import { loadAccountAvatars } from '../utils/avatars.js?v=4';
 
 // Immediate Auth Check
 if (!localStorage.getItem('session')) {
     window.location.href = '/login';
 }
+
+handleActions({
+    openTrack: ({ url }, event) => { if (!event.target.closest('a')) window.location.href = url; },
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     const hubDialog = document.getElementById('comingSoonModal');

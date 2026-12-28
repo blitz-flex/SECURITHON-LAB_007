@@ -1,34 +1,32 @@
 /* Admin — Main Orchestrator */
+import { handleActions } from '../../utils/actions.js';
 import { loadFleet, initFleetSearch, openOperativeModal, deleteOperative, sortFleet, toggleSelectOperative, toggleSelectAllOperatives, executeBulkAction, toggleExportMenu, exportFleetData } from './users.js?v=8';
 import { loadCurriculum, initLabEditor, openLabEditor, deleteLab, toggleLabState } from './labs.js?v=8';
-import { loadAnalytics, loadIntelligence, loadInfrastructure, restartNode, toggleLockdown, toggleMonitor, syncAllInfraNodes, restartLoadBalancer, loadAiMentorAnalytics } from './analytics.js?v=10';
+import { loadAnalytics, loadIntelligence, loadInfrastructure, restartNode, toggleLockdown, toggleMonitor, syncAllInfraNodes, restartLoadBalancer, loadAiMentorAnalytics, openAiConversation } from './analytics.js?v=10';
 import { loadSessions, kickSession, kickAllSessions, openSessionGeoModal } from './sessions.js?v=7';
 import { loadAuditLogs, initSettingsManager, syncMaintenanceUI, initActionButtons, initTelemetry, initLogFeed, initShell } from './system.js?v=5';
 
-// Expose functions needed by inline onclick handlers
-window.openOperativeModal        = openOperativeModal;
-window.deleteOperative           = deleteOperative;
-window.sortFleet                 = sortFleet;
-window.toggleSelectOperative     = toggleSelectOperative;
-window.toggleSelectAllOperatives = toggleSelectAllOperatives;
-window.executeBulkAction         = executeBulkAction;
-window.toggleExportMenu          = toggleExportMenu;
-window.exportFleetData           = exportFleetData;
-window.openSessionGeoModal       = openSessionGeoModal;
-window.openLabEditor             = openLabEditor;
-window.deleteLab                 = deleteLab;
-window.toggleLabState            = toggleLabState;
-window.kickSession               = kickSession;
-window.kickAllSessions           = kickAllSessions;
-window.restartNode               = restartNode;
-window.toggleLockdown            = toggleLockdown;
-window.toggleMonitor             = toggleMonitor;
-window.syncAllInfraNodes         = syncAllInfraNodes;
-window.restartLoadBalancer       = restartLoadBalancer;
-window.loadAiMentorAnalytics     = loadAiMentorAnalytics;
-window.closeModal                = (id) => document.getElementById(id)?.classList.remove('show');
-
-
+handleActions({
+    openOperativeModal: ({ user }) => openOperativeModal(Number(user)),
+    deleteOperative: ({ user }) => deleteOperative(Number(user)),
+    sortFleet: ({ column }) => sortFleet(column),
+    toggleExportMenu,
+    exportFleetData: ({ format }) => exportFleetData(format),
+    openSessionGeoModal: ({ user }) => openSessionGeoModal(Number(user)),
+    kickSession: ({ user }) => kickSession(Number(user)),
+    kickAllSessions,
+    openLabEditor: ({ lab }) => openLabEditor(lab),
+    closeLabEditor: () => { document.getElementById('labModal').style.display = 'none'; },
+    deleteLab: ({ lab }) => deleteLab(lab),
+    toggleLabState: ({ lab, enable }) => toggleLabState(lab, enable === 'true'),
+    restartNode: ({ node }) => restartNode(node),
+    toggleLockdown: ({ node }) => toggleLockdown(node),
+    toggleMonitor: ({ node }) => toggleMonitor(node),
+    syncAllInfraNodes,
+    restartLoadBalancer,
+    openAiConversation: ({ index }) => openAiConversation(Number(index)),
+    closeModal: ({ modal }) => document.getElementById(modal)?.classList.remove('show'),
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     _initTabs();

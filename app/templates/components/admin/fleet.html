@@ -676,14 +676,14 @@
 
                 <!-- Export Dropdown -->
                 <div class="fleet-export-dropdown">
-                    <button class="btn-fleet-tool" id="btnExportFleet" onclick="toggleExportMenu(event)">
+                    <button class="btn-fleet-tool" id="btnExportFleet" data-action="toggleExportMenu">
                         <i class="fas fa-download"></i> {{ tr['export'] }} <i class="fas fa-chevron-down" style="font-size:0.6rem;"></i>
                     </button>
                     <div class="fleet-export-menu" id="fleetExportMenu">
-                        <div class="fleet-export-item" onclick="exportFleetData('csv')">
+                        <div class="fleet-export-item" data-action="exportFleetData" data-format="csv">
                             <i class="fas fa-file-csv" style="color:#00e59b;"></i> {{ tr['export_csv'] }}
                         </div>
-                        <div class="fleet-export-item" onclick="exportFleetData('json')">
+                        <div class="fleet-export-item" data-action="exportFleetData" data-format="json">
                             <i class="fas fa-file-code" style="color:#3b82f6;"></i> {{ tr['export_json'] }}
                         </div>
                     </div>
@@ -693,19 +693,19 @@
 
         <!-- Column Headers -->
         <div class="fleet-table-head">
-            <div class="fleet-sort-col" onclick="sortFleet('username')">
+            <div class="fleet-sort-col" data-action="sortFleet" data-column="username">
                 {{ tr['name'] }} <span id="sort-username-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
-            <div class="fleet-sort-col" onclick="sortFleet('rank')">
+            <div class="fleet-sort-col" data-action="sortFleet" data-column="rank">
                 {{ tr['rank'] }} <span id="sort-rank-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
-            <div class="fleet-sort-col" onclick="sortFleet('points')">
+            <div class="fleet-sort-col" data-action="sortFleet" data-column="points">
                 XP <span id="sort-points-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
-            <div class="fleet-sort-col" onclick="sortFleet('is_active')">
+            <div class="fleet-sort-col" data-action="sortFleet" data-column="is_active">
                 {{ tr['status'] }} <span id="sort-is_active-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
-            <div class="fleet-sort-col" onclick="sortFleet('last_active')">
+            <div class="fleet-sort-col" data-action="sortFleet" data-column="last_active">
                 {{ tr['last_active'] }} <span id="sort-last_active-icon" style="opacity:0.35; font-size:0.7rem;">↕</span>
             </div>
             <div>{{ tr['actions'] }}</div>
@@ -781,7 +781,7 @@
             <div class="sessions-panel-title">
                 <i class="fas fa-satellite-dish"></i> {{ tr['active_sessions'] }}
             </div>
-            <button class="btn btn-sm btn-danger" onclick="kickAllSessions()">
+            <button class="btn btn-sm btn-danger" data-action="kickAllSessions">
                 <i class="fas fa-users-slash"></i> {{ tr['kick_all'] }}
             </button>
         </div>
@@ -802,7 +802,7 @@
                 <span style="color: #64748b;">//</span>
                 <span style="color: #f8fafc;">{{ tr['session_intelligence'] }}</span>
             </div>
-            <button class="close-modal" onclick="closeModal('sessionGeoModal')" style="color: #94a3b8; font-size: 1.2rem; cursor: pointer; background: none; border: none;">&times;</button>
+            <button class="close-modal" data-action="closeModal" data-modal="sessionGeoModal" style="color: #94a3b8; font-size: 1.2rem; cursor: pointer; background: none; border: none;">&times;</button>
         </div>
 
         <!-- Terminal Body -->

@@ -176,12 +176,12 @@ function renderFleetTable(users) {
             <div style="font-size:0.75rem;font-family:var(--font-data);color:var(--text-muted);justify-content:center;">${lastActiveFormatted}</div>
             <div style="display:flex;align-items:center;gap:5px;">
                 <button class="btn btn-sm"
-                    onclick="openOperativeModal(${u.id})"
+                    data-action="openOperativeModal" data-user="${Number(u.id)}"
                     style="padding:3px 9px;font-size:0.7rem;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);color:#60a5fa;cursor:pointer;"
                     title="${ui.view_profile}"
                 ><i class="fas fa-eye"></i></button>
                 <button class="btn btn-sm btn-danger"
-                    onclick="deleteOperative(${u.id})"
+                    data-action="deleteOperative" data-user="${Number(u.id)}"
                     style="padding:3px 9px;font-size:0.7rem;"
                     title="${ui.delete_user}"
                 ><i class="fas fa-trash-alt"></i></button>
@@ -249,13 +249,13 @@ export async function executeBulkAction(action) {
 }
 
 // ── Export Functions ──
-export function toggleExportMenu(e) {
-    e.stopPropagation();
+export function toggleExportMenu() {
     const menu = document.getElementById('fleetExportMenu');
     menu?.classList.toggle('show');
 }
 
-document.addEventListener('click', () => {
+document.addEventListener('click', event => {
+    if (event.target.closest('#btnExportFleet')) return;
     document.getElementById('fleetExportMenu')?.classList.remove('show');
 });
 

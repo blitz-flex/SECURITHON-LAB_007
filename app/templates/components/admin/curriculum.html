@@ -52,7 +52,7 @@
                 </div>
                 <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #fff; font-family: var(--font-data);">{{ tr['edit_lab_module'] }}</h3>
             </div>
-            <button onclick="document.getElementById('labModal').style.display='none'" style="background: transparent; border: none; color: #8b949e; font-size: 1.2rem; cursor: pointer; transition: var(--transition);" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#8b949e'">✕</button>
+            <button class="lab-modal-close" data-action="closeLabEditor">✕</button>
         </div>
 
         <form id="labEditForm" style="display: flex; flex-direction: column; gap: 18px;">
@@ -79,7 +79,7 @@
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
-                <button type="button" onclick="document.getElementById('labModal').style.display='none'" class="btn btn-secondary btn-sm" style="padding: 10px 18px;">{{ tr['cancel'] }}</button>
+                <button type="button" data-action="closeLabEditor" class="btn btn-secondary btn-sm" style="padding: 10px 18px;">{{ tr['cancel'] }}</button>
                 <button type="submit" class="btn btn-primary btn-sm" style="padding: 10px 18px;"><i class="fas fa-save"></i> {{ tr['save_changes'] }}</button>
             </div>
         </form>

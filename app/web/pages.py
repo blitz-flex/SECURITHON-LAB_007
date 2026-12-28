@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import getpass
 import os
+import re
 import socket
+from secrets import token_urlsafe
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -15,12 +17,33 @@ from app.db.session import SessionLocal
 from app.services.ai_mentor_quota_service import get_quota_limit
 
 
+def _content_security_policy(request: Request, nonce: str) -> str:
+    """Only scripts from this site or carrying this response's nonce may run."""
+    host = request.headers.get("host", "")
+    # Not every browser lets 'self' cover the terminal's WebSocket.
+    sockets = f" ws://{host} wss://{host}" if re.fullmatch(r"[\w.-]+(:\d+)?", host, re.A) else ""
+    return "; ".join((
+        "default-src 'self'",
+        f"script-src 'self' 'nonce-{nonce}'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+        "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
+        "img-src 'self' data: blob:",
+        f"connect-src 'self'{sockets}",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ))
+
+
 def _render(templates: Jinja2Templates, template: str, request: Request, **ctx) -> HTMLResponse:
     lang = "ka" if request.cookies.get("language") == "ka" else "en"
+    nonce = token_urlsafe(16)
     return templates.TemplateResponse(request, template, {
         "version": settings.VERSION, "mentor_limit": get_quota_limit(),
-        "lang": lang, "tr": CATALOGS[lang], **ctx,
-    }, headers={"Cache-Control": "private, no-cache", "Vary": "Cookie"})
+        "lang": lang, "tr": CATALOGS[lang], "csp_nonce": nonce, **ctx,
+    }, headers={"Cache-Control": "private, no-cache", "Vary": "Cookie",
+                "Content-Security-Policy": _content_security_policy(request, nonce)})
 
 
 def _request_bearer_token(request: Request) -> str | None:

@@ -843,3 +843,45 @@ select option {
         font-size: 1.3rem !important;
     }
 }
+
+/* Hover states that used to be inline handlers */
+.lab-modal-close {
+    background: transparent;
+    border: none;
+    color: #8b949e;
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.lab-modal-close:hover {
+    color: #fff;
+}
+
+.lab-card:hover {
+    transform: translateY(-2px);
+}
+
+.friction-item {
+    background: rgba(12, 16, 26, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    transition: background 0.2s;
+}
+
+.friction-item:hover {
+    background: rgba(18, 24, 38, 0.85);
+}
+
+.ai-topic-item {
+    background: rgba(var(--topic-rgb), 0.03);
+    border: 1px solid rgba(var(--topic-rgb), 0.07);
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.ai-topic-item:hover {
+    background: rgba(var(--topic-rgb), 0.06);
+    border-color: rgba(var(--topic-rgb), 0.14);
+}

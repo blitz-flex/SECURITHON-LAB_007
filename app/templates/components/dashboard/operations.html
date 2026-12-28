@@ -1,6 +1,6 @@
 {% macro track_card(track, title, url, image, summary, tags, topics, note) %}
 <article class="glass-panel deploy-module track-panel--{{ track }}" aria-labelledby="track-{{ track }}-title"
-         onclick="if (!event.target.closest('a')) window.location.href='{{ url }}'">
+         data-action="openTrack" data-url="{{ url }}">
     <header class="dashboard-console-bar">
         <span class="dashboard-console-marks" aria-hidden="true"></span>
         <span class="status-chip status-operational">{{ tr['active'] }}</span>
