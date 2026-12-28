@@ -105,14 +105,19 @@ def test_db_check_endpoint(client, admin_user):
     assert "records verified" in data["message"]
 
 
-def test_system_backup_endpoint(client, admin_user):
+def test_system_backup_endpoint(client, admin_user, tmp_path, monkeypatch):
     """Test Secure DB Snapshot (/api/v1/admin/system/backup) endpoint."""
+    from app.api.v1.endpoints.admin import system
+
+    monkeypatch.setattr(system, "BACKUPS_DIR", tmp_path)
+    monkeypatch.delenv("S3_BACKUP_BUCKET", raising=False)
     response = client.post("/api/v1/admin/system/backup", headers=admin_user["headers"])
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["status"] == "success"
     assert "SEC_LAB_SNAP_" in data["filename"]
     assert "Backup snapshot archived:" in data["message"]
+    assert (tmp_path / data["filename"]).is_file()
 
 
 def test_catalog_updates_are_shared_and_do_not_overwrite_other_track(client, admin_user, tmp_path, monkeypatch):

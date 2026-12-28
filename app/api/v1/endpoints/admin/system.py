@@ -4,6 +4,7 @@ Endpoints for platform settings, audit logs, and system health checks.
 """
 import logging
 from typing import Any
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -23,6 +24,7 @@ from app.api.v1.endpoints.admin.shared import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+BACKUPS_DIR = Path(__file__).resolve().parents[5] / "data" / "backups"
 
 
 @router.get("/settings")
@@ -87,15 +89,11 @@ def system_backup(
     from app.db.session import SQLALCHEMY_DATABASE_URL
 
     try:
-        from pathlib import Path
         current_file = Path(__file__).resolve()
         # app/api/v1/endpoints/admin/system.py -> root is 5 levels up
         base_dir = str(current_file.parents[5])
-        backups_dir = os.path.join(base_dir, "data", "backups")
+        backups_dir = str(BACKUPS_DIR)
         os.makedirs(backups_dir, exist_ok=True)
-
-
-
 
         timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         backup_filename = f"SEC_LAB_SNAP_{timestamp}.db"
