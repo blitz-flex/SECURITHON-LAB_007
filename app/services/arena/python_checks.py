@@ -8,12 +8,14 @@ from __future__ import annotations
 import ast
 import re
 
+from app.services.arena.types import INDENT
+
 _SQL_SINKS = {"execute", "executemany"}
 _PROCESS_CALLS = {"subprocess." + name for name in ("run", "Popen", "call", "check_call", "check_output")}
 _SHELL_CALLS = {"os.system", "os.popen", "eval", "exec", "subprocess.getoutput", "subprocess.getstatusoutput"}
 _HTTP_CALL = re.compile(r"(requests|httpx|session|client)\.(get|post|put|patch|delete|head|request)|(urllib\.request\.)?urlopen")
 _UNSAFE_LOADERS = {"pickle.loads", "pickle.load", "yaml.load", "yaml.unsafe_load", "marshal.loads", "eval", "exec"}
-_SECRET_LITERAL = re.compile(r"sk_(live|test)_|://[^/\s:]+:[^@\s]+@")
+_SECRET_LITERAL = re.compile(r"sk_(live|test)_|://[^/\s:]{1,300}:[^@\s]{1,300}@")
 
 
 class _PruneDeadBranches(ast.NodeTransformer):
@@ -34,7 +36,7 @@ class _PruneDeadBranches(ast.NodeTransformer):
 
 def defined_names(source: str) -> set[str]:
     """Function and class names, read textually so a broken original still works."""
-    return set(re.findall(r"(?m)^\s*(?:async\s+)?(?:def|class)\s+(\w+)", source))
+    return set(re.findall(rf"(?m)^{INDENT}(?:async\s+)?(?:def|class)\s+(\w+)", source))
 
 
 def _calls(tree) -> list[ast.Call]:

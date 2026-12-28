@@ -13,15 +13,18 @@ from app.api import deps
 from app.api.deps import get_db
 from app.models.user import User
 from app.services import challenge_attempt_service
+from app.services.account_security import limit_attempts
+from app.services.arena.types import MAX_CODE_LENGTH
 from app.services.arena_service import ArenaService
 from app.services.challenge_metadata_service import get_challenge_metadata, prerequisite
 
 router = APIRouter()
+VERIFICATIONS_PER_WINDOW = 60
 
 
 class PatchRequest(BaseModel):
     challenge_id: str
-    code: str = Field(max_length=65536)
+    code: str = Field(max_length=MAX_CODE_LENGTH)
 
 class PatchResponse(BaseModel):
     success: bool
@@ -91,6 +94,7 @@ def verify_patch(
             points=current_user.points or 0,
         )
 
+    limit_attempts(db, f"arena-verify:{current_user.id}", maximum=VERIFICATIONS_PER_WINDOW)
     success, message = ArenaService.verify_patch(request.challenge_id, request.code)
     points, reward = challenge_attempt_service.record_submission(
         db, current_user, request.challenge_id, request.code, metadata.difficulty, success,

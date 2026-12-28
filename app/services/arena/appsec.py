@@ -7,8 +7,9 @@ from xml.etree import ElementTree
 
 import yaml
 
+from app.services.arena.documents import load_documents
 from app.services.arena.python_checks import python_check
-from app.services.arena.types import VerificationResult, result
+from app.services.arena.types import INDENT, VerificationResult, result
 from app.services.challenge_metadata_service import ChallengeMetadata, find_lab
 
 
@@ -18,7 +19,7 @@ def _version(value: str, minimum: tuple[int, ...]) -> bool:
 
 
 def _requirement_names(text: str) -> set[str]:
-    return {name.lower() for name in re.findall(r"(?m)^\s*([A-Za-z][\w.-]*)\s*(?:[=<>~!]=?)", text)}
+    return {name.lower() for name in re.findall(rf"(?m)^{INDENT}([A-Za-z][\w.-]*)\s*(?:[=<>~!]=?)", text)}
 
 
 def _instructions(dockerfile: str) -> set[str]:
@@ -29,7 +30,7 @@ def _instructions(dockerfile: str) -> set[str]:
 def _supply_check(number: int, code: str, original: str) -> bool:
     """A fixed manifest is still the same project, not a one-line stub."""
     if number == 2:
-        values = re.findall(r"(?im)^\s*pyyaml\s*([^#\n]+)", code)
+        values = re.findall(rf"(?im)^{INDENT}pyyaml\s*([^#\n]+)", code)
         return (_requirement_names(original) <= _requirement_names(code)
                 and bool(values) and all(_version(v, (6, 0, 1)) for v in values))
     if number == 3:
@@ -39,10 +40,10 @@ def _supply_check(number: int, code: str, original: str) -> bool:
             d.findtext("{*}groupId") == "org.apache.logging.log4j"
             and _version(d.findtext("{*}version", ""), (2, 17, 2)) for d in deps)
     if number == 5:
-        values = re.findall(r"(?im)^\s*ignore-scripts\s*=\s*(\S+)", code)
-        return bool(re.search(r"(?im)^\s*engine-strict\s*=", code)) and bool(values) and values[-1].lower() == "true"
+        values = re.findall(rf"(?im)^{INDENT}ignore-scripts\s*=\s*(\S+)", code)
+        return bool(re.search(rf"(?im)^{INDENT}engine-strict\s*=", code)) and bool(values) and values[-1].lower() == "true"
     if number == 6:
-        images = re.findall(r"(?im)^\s*from\s+(\S+)", code)
+        images = re.findall(rf"(?im)^{INDENT}from\s+(\S+)", code)
         return (_instructions(original) <= _instructions(code) and bool(images)
                 and all(re.fullmatch(r"node:[\w.-]+@sha256:[\da-fA-F]{64}", image) for image in images))
     deps = json.loads(code)["dependencies"]
@@ -72,7 +73,7 @@ def manifest_identity(text: str) -> set[tuple[str, str]]:
             for value in node:
                 walk(value)
 
-    for document in yaml.safe_load_all(text):
+    for document in load_documents(text):
         walk(document)
     return found
 
@@ -80,7 +81,7 @@ def manifest_identity(text: str) -> set[tuple[str, str]]:
 def _kubernetes_check(number: int, code: str, original: str) -> bool:
     if not manifest_identity(original) <= manifest_identity(code):
         return False
-    docs = list(yaml.safe_load_all(code))
+    docs = load_documents(code)
     doc = docs[0]
     spec = doc.get("spec", doc)
     spec = spec.get("template", {}).get("spec", spec)
@@ -118,8 +119,23 @@ def _kubernetes_check(number: int, code: str, original: str) -> bool:
     return False
 
 
+def _without_comments(html: str) -> str:
+    """Drop HTML and Jinja comments in one pass; an unclosed one hides the rest of the file."""
+    kept, position = [], 0
+    for opening in re.finditer(r"<!--|{#", html):
+        if opening.start() < position:
+            continue
+        kept.append(html[position:opening.start()])
+        closing = "-->" if opening[0] == "<!--" else "#}"
+        end = html.find(closing, opening.end())
+        if end < 0:
+            return "".join(kept)
+        position = end + len(closing)
+    return "".join(kept) + html[position:]
+
+
 def _template_check(code: str, original: str) -> bool:
-    html = re.sub(r"<!--.*?-->|{#.*?#}", "", code, flags=re.S)
+    html = _without_comments(code)
     used = r"{{\s*(user\.\w+)"
     return (set(re.findall(used, original)) <= set(re.findall(used, html))
             and not re.search(r"\|\s*safe\b|autoescape\s+false|Markup\(", html, re.I))
@@ -144,7 +160,7 @@ class AppSecValidator:
                 check = {"NVD": python_check, "GHSA": _supply_check, "CNCF": _kubernetes_check}[group]
                 passed = check(int(index), code, original)
         except (SyntaxError, ValueError, TypeError, KeyError, IndexError, AttributeError,
-                RecursionError, ElementTree.ParseError, yaml.YAMLError):
+                RecursionError, MemoryError, ElementTree.ParseError, yaml.YAMLError):
             passed = False
         if passed:
             return result(True, "Static checks passed.")

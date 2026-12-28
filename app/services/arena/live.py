@@ -3,6 +3,7 @@ import re
 import yaml
 
 from app.services.arena.appsec import manifest_identity
+from app.services.arena.documents import load_documents
 from app.services.arena.python_checks import python_check
 from app.services.arena.types import VerificationResult, result
 from app.services.challenge_metadata_service import ChallengeMetadata, find_lab
@@ -32,17 +33,18 @@ class LiveValidator:
             return result(False, lab["task"])
         try:
             passed = _check_scenario(file, code, original)
-        except (ValueError, SyntaxError, KeyError, IndexError, RecursionError, TypeError, AttributeError, yaml.YAMLError):
+        except (ValueError, SyntaxError, KeyError, IndexError, RecursionError, MemoryError, TypeError, AttributeError, yaml.YAMLError):
             passed = False
         return result(True, "Static checks passed.") if passed else result(False, lab["task"])
 
 
 _PYTHON_FILES = {"FlaskSqliHandler.py": 1, "SubprocessExecutor.py": 3, "SsrfMetadataFetcher.py": 7}
-_TOKENS = (r"""(?P<comment>//[^\n]*|/\*.*?\*/)"""
-           r"""|(?P<string>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)""")
+# An unclosed quote or comment hides the rest, so no text is scanned twice.
+_TOKENS = (r"""(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))"""
+           r"""|(?P<string>"(?:\\.|[^"\\\n])*+(?:"|\\?)|'(?:\\.|[^'\\\n])*+(?:'|\\?)|`(?:\\.|[^`\\])*+(?:`|\\?))""")
 _C_TOKENS = re.compile(_TOKENS, re.S)
 _HCL_TOKENS = re.compile(_TOKENS.replace("(?P<comment>", "(?P<comment>#[^\\n]*|"), re.S)
-_JAVA_NAMES = re.compile(r"\bclass\s+(\w+)|\b(?:public|private|protected)\s+[\w<>\[\]?,.\s]+?\b(\w+)\s*\(")
+_JAVA_NAMES = re.compile(r"\bclass\s+(\w+)|\b(?:public|private|protected)\s++[\w<>\[\]?,.\s]{1,200}?\b(\w{1,100})\s*\(")
 _TF_BLOCKS = re.compile(r'\b(resource\s+"[^"]+"\s+"[^"]+"|backend\s+"[^"]+")')
 
 
@@ -54,8 +56,7 @@ def _strip(file: str, code: str) -> tuple[str, str]:
     return readable, bare
 
 
-def _keeps_structure(file: str, code: str, original: str) -> bool:
-    readable, bare = _strip(file, code)
+def _keeps_structure(file: str, readable: str, bare: str, original: str) -> bool:
     before, bare_before = _strip(file, original)
     if file.endswith(".java"):
         return ({a or b for a, b in _JAVA_NAMES.findall(bare_before)}
@@ -66,8 +67,8 @@ def _keeps_structure(file: str, code: str, original: str) -> bool:
 
 
 def _check_yaml(file: str, code: str, original: str) -> bool:
-    config = yaml.safe_load(code)
-    if not isinstance(config, dict) or not manifest_identity(original) <= manifest_identity(code):
+    config, *others = load_documents(code)
+    if others or not isinstance(config, dict) or not manifest_identity(original) <= manifest_identity(code):
         return False
     if file == "config_check.yml":
         return config.get("status") == "secured" and config.get("security_check") == "passed"
@@ -89,7 +90,7 @@ def _check_scenario(file: str, code: str, original: str) -> bool:
         return _check_yaml(file, code, original)
 
     readable, bare = _strip(file, code)
-    if re.search(r"\b(if|while)\s*\(\s*false\b", bare) or not _keeps_structure(file, code, original):
+    if re.search(r"\b(if|while)\s*\(\s*false\b", bare) or not _keeps_structure(file, readable, bare, original):
         return False
     text = readable.lower()
     compact = re.sub(r"\s+", "", text)

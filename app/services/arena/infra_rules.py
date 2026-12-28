@@ -13,13 +13,16 @@ from typing import Callable
 
 import yaml
 
+from app.services.arena.documents import load_documents
 from app.services.arena.python_checks import python_check
-from app.services.arena.types import VerificationResult, result
+from app.services.arena.types import INDENT, VerificationResult, result
 from app.services.challenge_metadata_service import ChallengeMetadata, find_lab
 
-_STRINGS = r""""(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
-_HASH_COMMENTS = re.compile(rf"(?P<keep>{_STRINGS})|\#[^\n]*")
-_ALL_COMMENTS = re.compile(rf"(?P<keep>{_STRINGS})|\#[^\n]*|(?<![:\\])//[^\n]*|/\*.*?\*/", re.S)
+_STRINGS = r""""(?:\\.|[^"\\\n])*+"|'(?:\\.|[^'\\\n])*+'"""
+# An unclosed quote runs to the end of its line, so no text is scanned twice.
+_QUOTED = r""""(?:\\.|[^"\\\n])*+(?:"|\\?)|'(?:\\.|[^'\\\n])*+(?:'|\\?)"""
+_HASH_COMMENTS = re.compile(rf"(?P<keep>{_QUOTED})|\#[^\n]*")
+_ALL_COMMENTS = re.compile(rf"(?P<keep>{_QUOTED})|\#[^\n]*|(?<![:\\])//[^\n]*|/\*.*?(?:\*/|\Z)", re.S)
 _OPEN_CIDR = re.compile(r"0\.0\.0\.0/0|::/0")
 
 
@@ -49,7 +52,7 @@ def strip_comments(prefix: str, code: str) -> str:
 # ── Terraform-like settings ──────────────────────────────────────────────────
 
 def _setting(key: str, bad: str, good: str, name: str) -> Rule:
-    values = re.compile(rf"""(?:^|[{{,;])\s*{key}\s*=\s*["']?([\w-]+)["']?""", re.M | re.I)
+    values = re.compile(rf"""(?:^|[{{,;]){INDENT}{key}\s*=\s*["']?([\w-]+)["']?""", re.M | re.I)
 
     def found(code: str) -> list[str]:
         return [value.lower() for value in values.findall(code)]
@@ -82,7 +85,7 @@ _NET = (
 # ── Secrets ──────────────────────────────────────────────────────────────────
 
 _SECRET = re.compile(
-    r"""(?i)\b([\w.]*(?:secret|password|passwd|token|api_?key)\w*)["']?\s*[:=]\s*(["'])([^"'\n]{4,})\2"""
+    r"""(?i)(?<![\w.])\.*+([\w.]*(?:secret|password|passwd|token|api_?key)\w{0,100}+)["']?\s*[:=]\s*(["'])([^"'\n]{4,})\2"""
 )
 _REFERENCE = r"(os\.environ|os\.getenv|process\.env|var\.|data\.|\$\{|vault|secrets?_?manager|getSecret|await\s+\w*[Ss]ecret)"
 
@@ -106,7 +109,7 @@ _ID = (Rule("hard-coded secret", lambda code: bool(_literal_secrets(code)), _sec
 # ── Dockerfiles ──────────────────────────────────────────────────────────────
 
 def _users(code: str) -> list[str]:
-    return re.findall(r"(?im)^\s*USER\s+(\S+)", code)
+    return re.findall(rf"(?im)^{INDENT}USER\s+(\S+)", code)
 
 
 def _root_user(code: str) -> bool:
@@ -115,7 +118,7 @@ def _root_user(code: str) -> bool:
 
 
 def _mutable_image(code: str) -> bool:
-    images = re.findall(r"(?im)^\s*FROM\s+(?:--\S+\s+)?(\S+)", code)
+    images = re.findall(rf"(?im)^{INDENT}FROM\s+(?:--\S+\s+)?(\S+)", code)
     return any("@sha256:" not in image and image.lower() != "scratch"
                and (":" not in image.split("/")[-1] or image.endswith(":latest")) for image in images)
 
@@ -123,10 +126,10 @@ def _mutable_image(code: str) -> bool:
 _CONT = (
     Rule("root user", _root_user, lambda code, _: bool(_users(code)) and not _root_user(code)),
     Rule("mutable base image", _mutable_image,
-         lambda code, _: bool(re.search(r"(?im)^\s*FROM\s+\S+", code))),
+         lambda code, _: bool(re.search(rf"(?im)^{INDENT}FROM\s+\S+", code))),
     Rule("privileged runtime", _pattern(r"--privileged|--net(work)?=host|--cap-add[= ]ALL|docker\.sock"), _removed),
-    Rule("baked-in secret", _pattern(r"(?im)^\s*(ENV|ARG)\s+\w*(SECRET|PASSWORD|TOKEN|API_?KEY)\w*[= ]\S+|supersecret"), _removed),
-    Rule("remote shell port", _pattern(r"(?im)^\s*EXPOSE\b.*\b22\b"), _removed),
+    Rule("baked-in secret", _pattern(rf"(?im)^{INDENT}(ENV|ARG)\s+\w{{0,100}}(SECRET|PASSWORD|TOKEN|API_?KEY)\w{{0,100}}[= ]\S+|supersecret"), _removed),
+    Rule("remote shell port", _pattern(rf"(?im)^{INDENT}EXPOSE\b.*\b22\b"), _removed),
 )
 
 
@@ -145,7 +148,7 @@ def _fields(code: str, key: str) -> list:
             for value in node:
                 walk(value)
 
-    for document in yaml.safe_load_all(code):
+    for document in load_documents(code):
         walk(document)
     return found
 
@@ -179,7 +182,7 @@ _K8S = (
 
 def _grants(code: str, key: str) -> list[str]:
     """The quoted values given to Action/Resource/Principal, as a string or a list."""
-    blocks = re.findall(rf"""["']?\b{key}["']?\s*[:=]\s*(\[[^\]]*\]|\{{[^}}]*\}}|{_STRINGS})""", code, re.I)
+    blocks = re.findall(rf"""["']?\b{key}["']?\s*[:=]\s*(\[[^\]]{{0,2000}}\]|\{{[^}}]{{0,2000}}\}}|{_STRINGS})""", code, re.I)
     values: list[str] = []
     for block in blocks:
         quoted = re.findall(_STRINGS, block)
@@ -216,7 +219,7 @@ def _keeps_functions(code: str, starter: str) -> bool:
         kept = {node.name for node in ast.walk(ast.parse(code)) if isinstance(node, ast.FunctionDef)}
     except SyntaxError:
         return False
-    return set(re.findall(r"(?m)^\s*def\s+(\w+)", starter)) <= kept
+    return set(re.findall(rf"(?m)^{INDENT}def\s+(\w+)", starter)) <= kept
 
 
 _SLS = (
@@ -224,8 +227,8 @@ _SLS = (
     Rule("unsafe deserialization", _pattern(r"pickle\.loads?\s*\(|yaml\.(unsafe_)?load\s*\("),
          lambda code, _: bool(re.search(r"json\.loads\s*\(|yaml\.safe_load\s*\(", code))),
     Rule("shell execution", _pattern(r"os\.(system|popen)\s*\(|shell\s*=\s*True|child_process\.exec\s*\("), _python(3)),
-    Rule("unchecked command", _pattern(r"subprocess\.\w+\([^\n]*\bevent\b"), _python(3)),
-    Rule("string-built query", _pattern(r"""\.(execute|query)\s*\(\s*(f["']|[^)\n]*["']\s*(\+|%\s|\.format))"""),
+    Rule("unchecked command", _pattern(r"subprocess\.\w+\([^\n]{0,500}\bevent\b"), _python(3)),
+    Rule("string-built query", _pattern(r"""\.(execute|query)\s*\(\s*(f["']|[^)\n]{0,500}["']\s*(\+|%\s|\.format))"""),
          _python(1)),
     Rule("unchecked outbound request", _pattern(r"requests\.\w+\(\s*(event\b|\w*url\b)"), _python(7)),
 )
@@ -239,14 +242,14 @@ def _run_scripts(code: str) -> str:
 
 def _unverified_download(code: str) -> bool:
     scripts = _run_scripts(code)
-    piped = re.search(r"\b(curl|wget)\b[^\n]*\|\s*(sudo\s+)?(ba|z)?sh\b", scripts)
+    piped = re.search(r"\b(curl|wget)\b[^\n]{0,500}\|\s*(sudo\s+)?(ba|z)?sh\b", scripts)
     executed = re.search(r"\b(curl|wget)\b", scripts) and re.search(r"chmod\s+\+x|\b(ba|z)?sh\s+\S+\.sh", scripts)
     return bool(piped or executed and not re.search(r"sha(256|512)sum\s+(-c|--check)|gpg\s+--verify|cosign\s+verify", scripts))
 
 
 def _triggers(code: str) -> str:
     # YAML 1.1 reads a bare `on` key as the boolean True.
-    documents = [d for d in yaml.safe_load_all(code) if isinstance(d, dict)]
+    documents = [d for d in load_documents(code) if isinstance(d, dict)]
     return str([d.get("on", d.get(True)) for d in documents])
 
 
@@ -268,7 +271,7 @@ RULES: dict[str, tuple[Rule, ...]] = {
     "K8S": _K8S, "ARCH": _ARCH, "SLS": _SLS, "CICD": _CICD,
 }
 _PARSE_ERRORS = (SyntaxError, ValueError, TypeError, KeyError, IndexError, AttributeError,
-                 RecursionError, yaml.YAMLError)
+                 RecursionError, MemoryError, yaml.YAMLError)
 
 
 def _prefix(challenge_id: str) -> str:
@@ -310,9 +313,9 @@ def grade(challenge_id: str, code: str, starter: str) -> bool:
         applicable = {rule.name for rule in rules if rule.vulnerable(before)}
         if not applicable or not _keeps_structure(fixed, before):
             return False
-        if prefix == "SLS" and re.search(r"(?m)^\s*def\s", before) and not _keeps_functions(fixed, before):
+        if prefix == "SLS" and re.search(rf"(?m)^{INDENT}def\s", before) and not _keeps_functions(fixed, before):
             return False
-        if re.search(r"\b(if|while)\s*\(?\s*(false|False|0)\b\s*\)?\s*[:{]", fixed):
+        if re.search(r"\b(if|while)\s*(?:\(\s*)?(false|False|0)\b\s*(?:\)\s*)?[:{]", fixed):
             return False
         return all(
             not rule.vulnerable(fixed) and (rule.name not in applicable or rule.repaired(fixed, before))

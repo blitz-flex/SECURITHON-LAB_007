@@ -12,6 +12,7 @@ from app.api.deps import ReportLanguage
 from app.api.v1.endpoints.infrasec import live_labs
 from app.services.lab_translation import localized_labs
 from app.services.arena.infra_rules import RULES, gradeable
+from app.services.arena.types import MAX_CODE_LENGTH
 from app.services.challenge_metadata_service import CATALOGS, local_labs
 
 router = APIRouter()
@@ -35,7 +36,7 @@ class LabCreateRequest(LabUpdateRequest):
     difficulty: Literal["Easy", "Medium", "Hard", "Critical"] = "Medium"
     skill: Literal["exploitation", "defense", "analysis", "cloud_security"]
     file_context: str
-    starter: str = Field(max_length=65536)
+    starter: str = Field(max_length=MAX_CODE_LENGTH)
     task: str
     description: str
     briefing: str = ""
