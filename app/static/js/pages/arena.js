@@ -4,10 +4,11 @@
  */
 import { readEditorSettings } from '../utils/editorPreferences.js';
 import { localizeLab } from '../utils/labLocale.js';
-import { Arena } from '../modules/arena.js?v=48';
+import { Arena } from '../modules/arena.js?v=49';
 import { Terminal } from '../modules/terminal.js?v=23';
 import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js';
 import { formatMarkdown } from '../utils/markdown.js?v=1';
+import { intelCardMarkup } from '../utils/intelCard.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
 
@@ -511,48 +512,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 card.className = 'intel-card';
                 card.style.cursor = 'pointer';
 
-                if (challenge.stage === 'commit') {
-                    // NVD CVE card
-                    const sevClass = (entry.severity || '').toLowerCase();
-                    card.innerHTML = `
-                        <div class="intel-card-header">
-                            <span class="intel-card-id">${entry.id || 'N/A'}</span>
-                            ${entry.severity ? `<span class="intel-card-severity sev-${sevClass}">${entry.severity}</span>` : ''}
-                            ${entry.cvss_score ? `<span class="intel-card-severity sev-medium">CVSS ${entry.cvss_score}</span>` : ''}
-                            <span class="intel-card-date">${entry.published || ''}</span>
-                        </div>
-                        <div class="intel-card-desc">${entry.description || ui.no_description_available}</div>
-                        <div style="margin-top: 6px; font-size: 0.62rem; color: #00ff87; font-weight: 700;">
-                            <i class="fas fa-expand-alt" style="margin-right: 4px;"></i> ${ui.intel_view}
-                        </div>
-                    `;
-                } else if (challenge.stage === 'build') {
-                    // GitHub Advisory card (Restored to original external GitHub link)
-                    const sevClass = (entry.severity || '').toLowerCase();
-                    card.innerHTML = `
-                        <div class="intel-card-header">
-                            <span class="intel-card-id">${entry.ghsa_id || 'N/A'}</span>
-                            ${entry.cve_id ? `<span class="intel-card-id" style="opacity: 0.6;">${entry.cve_id}</span>` : ''}
-                            ${entry.severity ? `<span class="intel-card-severity sev-${sevClass}">${entry.severity}</span>` : ''}
-                            <span class="intel-card-date">${entry.published_at || ''}</span>
-                        </div>
-                        <div class="intel-card-desc">${entry.summary || ui.no_summary}</div>
-                        ${entry.html_url ? `<a class="intel-card-link" href="${entry.html_url}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> ${ui.inspect_ghsa}</a>` : ''}
-                    `;
-                } else if (challenge.stage === 'cluster') {
-                    // Artifact Hub policy card
-                    card.innerHTML = `
-                        <div class="intel-card-header">
-                            <span class="intel-card-id">${entry.name || 'N/A'}</span>
-                            ${entry.version ? `<span class="intel-card-severity sev-medium">v${entry.version}</span>` : ''}
-                            ${entry.repository ? `<span class="intel-card-date">${entry.repository}</span>` : ''}
-                        </div>
-                        <div class="intel-card-desc">${entry.description || ui.no_description}</div>
-                        <button class="intel-card-link" style="background: none; border: none; padding: 0; font-family: inherit; cursor: pointer; text-align: left;">
-                            <i class="fas fa-expand-alt" style="margin-right: 4px; color: #a371f7;"></i> ${ui.intel_view}
-                        </button>
-                    `;
-                }
+                card.innerHTML = intelCardMarkup(challenge.stage, entry, ui);
 
                 if (challenge.stage === 'commit' || challenge.stage === 'cluster') {
                     card.addEventListener('click', (e) => {

@@ -1299,7 +1299,10 @@ function showToast(message, type = 'success') {
     const toast = document.createElement('div');
     toast.className = 'glass-panel';
     toast.style.cssText = `padding:12px 20px;font-family:var(--font-mono);font-size:0.8rem;border-left:4px solid ${type === 'success' ? '#3fb950' : '#f85149'};background:rgba(15,15,17,0.85);backdrop-filter:blur(8px);border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,0.5);color:#fff;`;
-    toast.innerHTML = `<span style="color:${type === 'success' ? '#3fb950' : '#f85149'}">[${type.toUpperCase()}]</span> ${message}`;
+    const label = document.createElement('span');
+    label.style.color = type === 'success' ? '#3fb950' : '#f85149';
+    label.textContent = `[${type.toUpperCase()}]`;
+    toast.append(label, ` ${message}`);
     container.appendChild(toast);
     setTimeout(() => {
         toast.style.opacity = '0';

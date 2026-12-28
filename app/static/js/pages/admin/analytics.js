@@ -1,4 +1,4 @@
-import { fetchWithAuth, showToast, escapeHtml } from './shared.js';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
 
 let activityChart = null;
 const samples = [];
@@ -59,9 +59,9 @@ export async function loadIntelligence() {
                             Operative <span style="color:#60a5fa;">${escapeHtml(ev.user)}</span>
                             &nbsp;·&nbsp; <span style="color:#6ee7b7;font-family:var(--font-data);">${escapeHtml(ev.challenge_id)}</span>
                         </div>
-                        <div class="ae-meta">${ev.id} &bull; ${ev.date}</div>
+                        <div class="ae-meta">${escapeHtml(ev.id)} &bull; ${escapeHtml(ev.date)}</div>
                     </div>
-                    <span class="ae-badge">${ev.status}</span>
+                    <span class="ae-badge">${escapeHtml(ev.status)}</span>
                 </div>`;
             }).join('');
         }
@@ -83,14 +83,14 @@ export async function loadIntelligence() {
                     <div class="vuln-card-top">
                         <span class="vuln-id">${escapeHtml(v.id)}</span>
                         <div class="vuln-badges">
-                            <span class="vuln-badge" style="background:${bgColor};color:${color};border-color:${bdColor};">CVSS&nbsp;${v.cvss}</span>
+                            <span class="vuln-badge" style="background:${bgColor};color:${color};border-color:${bdColor};">CVSS&nbsp;${escapeHtml(v.cvss)}</span>
                             <span class="vuln-badge" style="background:rgba(59,130,246,0.12);color:#60a5fa;border-color:rgba(59,130,246,0.3);">${escapeHtml(v.category)}</span>
                         </div>
                     </div>
                     <div class="vuln-title">${escapeHtml(v.title)}</div>
                     <div class="vuln-footer">
-                        <span>STATUS: <strong style="color:#10b981;">${v.status}</strong></span>
-                        <span>RISK: <strong style="color:${color};">${v.severity}</strong></span>
+                        <span>STATUS: <strong style="color:#10b981;">${escapeHtml(v.status)}</strong></span>
+                        <span>RISK: <strong style="color:${color};">${escapeHtml(v.severity)}</strong></span>
                     </div>
                 </div>`;
             }).join('');
@@ -216,7 +216,7 @@ export async function loadAiMentorAnalytics() {
                     <tr style="${animStyle} cursor:pointer;" onclick="window.openAiConversation(${i})" title="Click to view full conversation">
                         <td>
                             <div style="display:flex; align-items:center; gap:10px;">
-                                <div style="width:32px; height:32px; border-radius:9px; background:linear-gradient(135deg, hsl(${hue},60%,25%), hsl(${hue + 40},50%,20%)); border:1px solid hsl(${hue},50%,35%); display:flex; align-items:center; justify-content:center; font-size:0.62rem; font-weight:800; color:hsl(${hue},70%,75%); font-family:var(--font-data); flex-shrink:0; letter-spacing:0.5px;">${initials}</div>
+                                <div style="width:32px; height:32px; border-radius:9px; background:linear-gradient(135deg, hsl(${hue},60%,25%), hsl(${hue + 40},50%,20%)); border:1px solid hsl(${hue},50%,35%); display:flex; align-items:center; justify-content:center; font-size:0.62rem; font-weight:800; color:hsl(${hue},70%,75%); font-family:var(--font-data); flex-shrink:0; letter-spacing:0.5px;">${escapeHtml(initials)}</div>
                                 <span style="font-weight:700; color:#f1f5f9; font-size:0.78rem; font-family:var(--font-ui);">${escapeHtml(q.student)}</span>
                             </div>
                         </td>
@@ -227,7 +227,7 @@ export async function loadAiMentorAnalytics() {
                         </td>
                         <td>
                             <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="color:rgba(148,163,184,0.9); font-size:0.74rem; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-data);">${q.prompt}</span>
+                                <span style="color:rgba(148,163,184,0.9); font-size:0.74rem; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-data);">${escapeHtml(q.prompt)}</span>
                                 ${msgCount > 0 ? `<span style="font-size:0.58rem; font-family:var(--font-data); color:rgba(148,163,184,0.5); background:rgba(255,255,255,0.04); padding:1px 6px; border-radius:8px; border:1px solid rgba(255,255,255,0.06); white-space:nowrap;">${msgCount} msg</span>` : ''}
                             </div>
                         </td>

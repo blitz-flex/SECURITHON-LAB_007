@@ -1,6 +1,6 @@
 /* Admin — Curriculum / Lab Management */
 import { localizeLab } from '../../utils/labLocale.js';
-import { fetchWithAuth, showToast, escapeHtml } from './shared.js';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
 
 let allLabs = [];
 

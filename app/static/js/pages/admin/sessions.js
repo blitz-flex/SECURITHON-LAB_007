@@ -1,5 +1,5 @@
 /* Admin — Session Management */
-import { fetchWithAuth, showToast } from './shared.js';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
 import { loadAccountAvatars } from '../../utils/avatars.js?v=3';
 
 let currentSessionsData = [];
@@ -27,19 +27,19 @@ export async function loadSessions() {
         return `
         <div class="session-card">
             <div class="session-avatar"${s.has_avatar ? ` data-avatar-username="${encodeURIComponent(s.username)}"` : ''}>
-                ${initial}
+                ${escapeHtml(initial)}
                 <div class="session-pulse"></div>
             </div>
             <div class="session-info">
-                <div class="session-username">${s.username}</div>
+                <div class="session-username">${escapeHtml(s.username)}</div>
                 <div class="session-meta">
                     <span class="session-ip-link" onclick="openSessionGeoModal(${s.id})">
-                        <i class="fas fa-network-wired"></i>${s.ip}
+                        <i class="fas fa-network-wired"></i>${escapeHtml(s.ip)}
                     </span>
                     <span style="opacity:0.2;">·</span>
-                    <span><i class="fas fa-clock"></i>${s.last_active}</span>
+                    <span><i class="fas fa-clock"></i>${escapeHtml(s.last_active)}</span>
                 </div>
-                <div class="session-activity">${s.activity.toUpperCase()}</div>
+                <div class="session-activity">${escapeHtml(s.activity.toUpperCase())}</div>
             </div>
             <button class="session-kick-btn" onclick="kickSession(${s.id})">${ui.disconnect}</button>
         </div>`;

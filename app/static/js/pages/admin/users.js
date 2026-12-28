@@ -1,5 +1,5 @@
 /* Admin — User / Fleet Management */
-import { fetchWithAuth, showToast } from './shared.js';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
 import { loadAccountAvatar, loadAccountAvatars } from '../../utils/avatars.js?v=3';
 
 let allUsers = [];
@@ -163,8 +163,8 @@ function renderFleetTable(users) {
 
         return `<div class="fleet-row">
             <div class="cell-user">
-                <span class="fleet-avatar"${u.has_avatar ? ` data-avatar-username="${encodeURIComponent(u.username)}"` : ''}>${initial}</span>
-                <span class="fleet-name-cell${u.username.length > 10 ? ' is-truncated' : ''}"${u.username.length > 10 ? ` data-tooltip="${u.username}"` : ''}>${u.username.length > 10 ? u.username.slice(0, 10) + '\u2026' : u.username}</span>
+                <span class="fleet-avatar"${u.has_avatar ? ` data-avatar-username="${encodeURIComponent(u.username)}"` : ''}>${escapeHtml(initial)}</span>
+                <span class="fleet-name-cell${u.username.length > 10 ? ' is-truncated' : ''}"${u.username.length > 10 ? ` data-tooltip="${escapeHtml(u.username)}"` : ''}>${escapeHtml(u.username.length > 10 ? u.username.slice(0, 10) + '\u2026' : u.username)}</span>
             </div>
             <div><span class="badge ${rank}">${ui[rank]}</span></div>
             <div style="font-family:var(--font-data);color:var(--text-main);">${(u.points||0).toLocaleString()}</div>

@@ -1,5 +1,5 @@
 /* Admin — System Settings, Audit Logs, Telemetry */
-import { fetchWithAuth, showToast } from './shared.js';
+import { fetchWithAuth, showToast, escapeHtml } from './shared.js?v=2';
 
 export async function loadAuditLogs() {
     const res = await fetchWithAuth('/api/v1/admin/audit-logs');
@@ -9,8 +9,8 @@ export async function loadAuditLogs() {
     if (!list) return;
     list.innerHTML = logs.map(l =>
         `<div class="audit-item" style="font-size:0.75rem;margin-bottom:8px;font-family:var(--font-mono)">
-            <span style="color:var(--text-muted)">${l.time}</span>
-            <span style="color:var(--primary-app)">[${l.action}]</span> ${l.detail}
+            <span style="color:var(--text-muted)">${escapeHtml(l.time)}</span>
+            <span style="color:var(--primary-app)">[${escapeHtml(l.action)}]</span> ${escapeHtml(l.detail)}
         </div>`
     ).join('');
 }
@@ -175,7 +175,7 @@ function runSystemTaskModal({ title, icon, subtext, steps, apiCall }) {
                     line.style.color = 'var(--primary)';
                     line.style.fontWeight = '700';
                     line.style.marginTop = '4px';
-                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--primary);">[SUCCESS]</span> ${data.message || 'Task completed successfully.'}`;
+                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--primary);">[SUCCESS]</span> ${escapeHtml(data.message || 'Task completed successfully.')}`;
                     consoleEl.appendChild(line);
                     consoleEl.scrollTop = consoleEl.scrollHeight;
                 }
@@ -188,7 +188,7 @@ function runSystemTaskModal({ title, icon, subtext, steps, apiCall }) {
                     line.style.color = 'var(--danger)';
                     line.style.fontWeight = '700';
                     line.style.marginTop = '4px';
-                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--danger);">[ERROR]</span> ${data.detail || 'Task failed.'}`;
+                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--danger);">[ERROR]</span> ${escapeHtml(data.detail || 'Task failed.')}`;
                     consoleEl.appendChild(line);
                     consoleEl.scrollTop = consoleEl.scrollHeight;
                 }
@@ -207,7 +207,7 @@ function runSystemTaskModal({ title, icon, subtext, steps, apiCall }) {
             const time = new Date().toLocaleTimeString('en-US', { hour12: false });
             const line = document.createElement('div');
             line.style.color = 'var(--danger)';
-            line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--danger);">[FATAL]</span> ${err.message}`;
+            line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--danger);">[FATAL]</span> ${escapeHtml(err.message)}`;
             consoleEl.appendChild(line);
         }
         if (statusDot) statusDot.className = 'status-indicator offline';
@@ -284,7 +284,7 @@ function runSnapshotVaultModal() {
                     line.style.color = '#10b981';
                     line.style.fontWeight = '700';
                     line.style.marginTop = '6px';
-                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:#10b981;">[VAULT_SECURED]</span> ${data.message}`;
+                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:#10b981;">[VAULT_SECURED]</span> ${escapeHtml(data.message)}`;
                     consoleEl.appendChild(line);
                     consoleEl.scrollTop = consoleEl.scrollHeight;
                 }
@@ -297,7 +297,7 @@ function runSnapshotVaultModal() {
                     const line = document.createElement('div');
                     line.style.color = 'var(--danger)';
                     line.style.fontWeight = '700';
-                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--danger);">[VAULT_ERROR]</span> ${data.detail || 'Snapshot failed'}`;
+                    line.innerHTML = `<span style="color:var(--text-muted); font-size: 0.68rem;">[${time}]</span> <span style="color:var(--danger);">[VAULT_ERROR]</span> ${escapeHtml(data.detail || 'Snapshot failed')}`;
                     consoleEl.appendChild(line);
                     consoleEl.scrollTop = consoleEl.scrollHeight;
                 }
@@ -401,10 +401,10 @@ function addSecurityAlert(data) {
     item.innerHTML = `
         <i class="fas ${isCritical ? 'fa-exclamation-triangle' : 'fa-info-circle'}" style="color:${color};"></i>
         <div style="flex:1;">
-            <div style="font-size:0.75rem;color:#fff;font-weight:600;">${data.category} Event Detected</div>
-            <div style="font-size:0.65rem;color:var(--text-muted);">${data.message}</div>
+            <div style="font-size:0.75rem;color:#fff;font-weight:600;">${escapeHtml(data.category)} Event Detected</div>
+            <div style="font-size:0.65rem;color:var(--text-muted);">${escapeHtml(data.message)}</div>
         </div>
-        <span style="font-size:0.6rem;color:var(--text-muted);font-family:var(--font-data);">${data.time}</span>`;
+        <span style="font-size:0.6rem;color:var(--text-muted);font-family:var(--font-data);">${escapeHtml(data.time)}</span>`;
     list.insertBefore(item, list.firstChild);
     if (list.children.length > 15) list.removeChild(list.lastChild);
 }
@@ -438,8 +438,7 @@ export function initShell() {
 
 // ── Color rendering ─────────────────────────────────────────────────────────
 function renderLine(line) {
-    const esc = (s) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const e = esc(line);
+    const e = escapeHtml(line);
 
     // Section header lines  ═══ ... ═══
     if (/^═/.test(line))
@@ -447,7 +446,7 @@ function renderLine(line) {
     // Key: value pairs
     if (/^\s{2}[\w ]+:\s+\S/.test(line)) {
         const m = line.match(/^(\s{2})([\w ]+:)\s+(.*)/);
-        if (m) return `${m[1]}<span style="color:#3fb950;font-weight:600">${esc(m[2])}</span> <span style="color:#e6edf3">${esc(m[3])}</span>`;
+        if (m) return `${m[1]}<span style="color:#3fb950;font-weight:600">${escapeHtml(m[2])}</span> <span style="color:#e6edf3">${escapeHtml(m[3])}</span>`;
     }
     // ALL CAPS header lines (section titles)
     if (/^[A-Z][A-Z0-9 _\-—:/]+$/.test(line.trim()) && line.trim().length > 4)
@@ -457,7 +456,7 @@ function renderLine(line) {
         return `<span style="color:#e6edf3">${e}</span>`;
     // Timestamp pattern [HH:MM:SS]
     if (/\[\d{2}:\d{2}:\d{2}\]/.test(line))
-        return line.replace(/(\[\d{2}:\d{2}:\d{2}\])/g, '<span style="color:#8b949e">$1</span>')
+        return e.replace(/(\[\d{2}:\d{2}:\d{2}\])/g, '<span style="color:#8b949e">$1</span>')
                    .replace(/\|/g, '<span style="color:#30363d">|</span>');
     // IP addresses
     if (/\d+\.\d+\.\d+\.\d+/.test(line))
@@ -485,7 +484,7 @@ function printOutput(output, text, isCmd = false) {
     if (isCmd) {
         wrapper.innerHTML =
             `<span style="color:var(--primary);font-weight:700">admin@occ:~$</span> ` +
-            `<span style="color:#e6edf3">${text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>`;
+            `<span style="color:#e6edf3">${escapeHtml(text)}</span>`;
     } else {
         const lines = text.split('\n');
         wrapper.innerHTML = lines.map(renderLine).join('<br>');

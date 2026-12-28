@@ -4,20 +4,12 @@
    ═══════════════════════════════════════════════════════════ */
 
 import { loadAccountAvatars } from '../utils/avatars.js?v=3';
+import { escapeHtml } from '../utils/dom.js?v=2';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 10;
 const MAX_RANKS = 100;
 const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
-
-function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
 
 function rankCell(rank) {
     const medal = ['lb-gold', 'lb-silver', 'lb-bronze'][rank - 1];

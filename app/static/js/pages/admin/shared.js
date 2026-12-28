@@ -1,4 +1,6 @@
 /* Admin — Shared Utilities */
+export { escapeHtml } from '../../utils/dom.js?v=2';
+
 
 export async function fetchWithAuth(url, options = {}) {
     const token = localStorage.getItem('token');
@@ -14,12 +16,10 @@ export function showToast(message, type = 'success') {
     const toast = document.createElement('div');
     toast.className = 'glass-panel';
     toast.style.cssText = `padding:12px 20px;font-family:var(--font-mono);font-size:0.8rem;margin-bottom:10px;border-left:4px solid ${type === 'success' ? '#3fb950' : '#f85149'};`;
-    toast.innerHTML = `<span style="color:${type === 'success' ? '#3fb950' : '#f85149'}">[${type.toUpperCase()}]</span> ${message}`;
+    const label = document.createElement('span');
+    label.style.color = type === 'success' ? '#3fb950' : '#f85149';
+    label.textContent = `[${type.toUpperCase()}]`;
+    toast.append(label, ` ${message}`);
     container.appendChild(toast);
     setTimeout(() => toast.remove(), 4000);
-}
-
-export function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

@@ -1,4 +1,4 @@
-import { $, $$ } from '../utils/dom.js';
+import { $, $$, escapeHtml } from '../utils/dom.js?v=2';
 import { readEditorSettings } from '../utils/editorPreferences.js';
 
 const themeMap = {
@@ -766,11 +766,6 @@ export class Arena {
     }
     
     escapeHtml(unsafe) {
-        return unsafe
-             .replace(/&/g, "&amp;")
-             .replace(/</g, "&lt;")
-             .replace(/>/g, "&gt;")
-             .replace(/"/g, "&quot;")
-             .replace(/'/g, "&#039;");
+        return escapeHtml(unsafe);
     }
 }
