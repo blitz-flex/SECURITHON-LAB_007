@@ -176,13 +176,15 @@ def confirm_password_reset(
     """Verify OTP code and reset password for the account."""
     account = (reset_in.get("account") or "").strip()
     otp_code = (reset_in.get("code") or "").strip()
-    new_password = (reset_in.get("new_password") or "").strip()
+    new_password = str(reset_in.get("new_password") or "")
 
     if not account or not otp_code or not new_password:
         raise HTTPException(status_code=400, detail="ALL_FIELDS_REQUIRED")
 
-    if len(new_password) < 6:
-        raise HTTPException(status_code=400, detail="PASSWORD_TOO_SHORT")
+    try:
+        security.require_valid_password(new_password)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
 
     db_user = crud.user.get_by_username(db, username=account)
     if not db_user:

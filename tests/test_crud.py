@@ -7,7 +7,7 @@ from app.core import security
 def test_crud_create_user_success(db):
     username = "cruduser"
     email = "cruduser@example.com"
-    password = "crudpassword"
+    password = "crudpassword1"
     
     user_in = UserCreate(
         username=username,

@@ -2,6 +2,8 @@
    SECURITHON LAB — REGISTER MODULE v1.0
    ═══════════════════════════════════════════════════════════ */
 
+import { isValidPassword } from '../utils/passwordPolicy.js';
+
 document.addEventListener('DOMContentLoaded', () => {
     const registerForm = document.getElementById('registerForm');
     const registerBox = document.getElementById('registerBox');
@@ -39,8 +41,8 @@ document.addEventListener('DOMContentLoaded', () => {
             errorDiv.style.display = 'block';
             return;
         }
-        if (!password || password.trim().length < 6) {
-            errorDiv.textContent = ui.security_key_password_must_be_at;
+        if (!isValidPassword(password)) {
+            errorDiv.textContent = ui.password_must_be_at_least_8;
             errorDiv.style.display = 'block';
             return;
         }

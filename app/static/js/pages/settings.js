@@ -4,6 +4,7 @@
 import { $ } from '../utils/dom.js';
 import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js';
 
+import { PASSWORD_RULES } from '../utils/passwordPolicy.js';
 import { loadSupport } from './support.js';
 
 const sections = {
@@ -92,12 +93,6 @@ function initSettingsDirtyTracking() {
 }
 
 
-
-const PASSWORD_RULES = {
-    length: (v) => v.length >= 8,
-    letter: (v) => /[a-zA-Z]/.test(v),
-    digit: (v) => /\d/.test(v),
-};
 
 function evaluatePassword(password) {
     const checks = {

@@ -245,14 +245,14 @@ def update_user_me(
 ) -> Any:
     """Update display name, email, and/or password for the current user."""
     email_changed = user_in.email and user_in.email != current_user.email
-    if email_changed or user_in.password:
+    if email_changed or user_in.password is not None:
         require_confirmation(db, current_user, user_in.current_password or "", user_in.security_code)
     if email_changed:
         existing = crud.user.get_by_email(db, email=user_in.email)
         if existing and existing.id != current_user.id:
             raise HTTPException(400, "EMAIL_ALREADY_REGISTERED")
     updated = crud.user.update_profile(db, db_user=current_user, obj_in=user_in)
-    if user_in.password:
+    if user_in.password is not None:
         from app.core.sandbox import sandbox_manager
         sandbox_manager.remove_user_labs(updated.id)
     return updated

@@ -1,7 +1,9 @@
 from datetime import UTC, datetime, timedelta
+from string import digits
 from typing import Optional, Any, Union
 from jose import jwt
 from passlib.context import CryptContext
+from passlib.exc import PasswordSizeError
 from app.core.config import settings
 import hmac
 import hashlib
@@ -15,7 +17,19 @@ TOTP_CODE_DIGITS = 6
 TOTP_TIME_DRIFT_INTERVALS = 10
 TOTP_MAX_VALUE = 10**TOTP_CODE_DIGITS  # 1,000,000
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt alone ignores everything after 72 bytes; older plain bcrypt hashes still verify.
+pwd_context = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated="auto")
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 100
+
+
+def require_valid_password(password: str) -> str:
+    """The one rule for every new password; app/static/js/utils/passwordPolicy.js mirrors it."""
+    if not (MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH
+            and any(char.isalpha() for char in password) and any(char in digits for char in password)):
+        raise ValueError("PASSWORD_REQUIREMENTS")
+    return password
+
 
 def create_access_token(subject: Union[str, Any], expires_delta: timedelta = None, *, version: int = 0, session_id: str | None = None) -> str:
     if expires_delta:
@@ -31,7 +45,10 @@ def create_access_token(subject: Union[str, Any], expires_delta: timedelta = Non
     return encoded_jwt
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except PasswordSizeError:
+        return False
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)

@@ -1,6 +1,8 @@
 """Run python -m scripts.create_admin to provision a new administrator."""
 from getpass import getpass
 
+from pydantic import ValidationError
+
 from app.core.security import get_password_hash
 from app.db.session import Base, SessionLocal, engine
 from app.db.migrations import run_db_migrations
@@ -18,7 +20,12 @@ def init_admin():
         password = getpass("New password (12 characters minimum): ")
         if len(password) < 12 or password != getpass("Confirm password: "):
             raise SystemExit("Passwords must match and contain at least 12 characters.")
-        account = UserCreate(username="admin", email=email, password=password)
+        try:
+            account = UserCreate(username="admin", email=email, password=password)
+        except ValidationError as error:
+            # The error's own text would repeat the password.
+            fields = ", ".join(str(item["loc"][0]) for item in error.errors())
+            raise SystemExit(f"Invalid {fields}. Passwords need 12 to 100 characters, a letter and a number.") from None
         db.add(User(username=account.username, email=account.email, is_superuser=True,
                     hashed_password=get_password_hash(password)))
         db.commit()

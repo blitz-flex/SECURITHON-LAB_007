@@ -1,4 +1,5 @@
 import { getPasskey } from '../utils/passkeys.js';
+import { isValidPassword } from '../utils/passwordPolicy.js';
 
 /* ═══════════════════════════════════════════════════════════
    SECURITHON LAB — LOGIN MODULE v2.0 (Email OTP + TOTP)
@@ -267,8 +268,8 @@ document.addEventListener('DOMContentLoaded', () => {
             showResetMsg(ui.enter_a_valid_6_digit_otp);
             return;
         }
-        if (!newPassword || newPassword.length < 6) {
-            showResetMsg(ui.password_must_be_at_least_6);
+        if (!isValidPassword(newPassword || '')) {
+            showResetMsg(ui.password_must_be_at_least_8);
             return;
         }
 

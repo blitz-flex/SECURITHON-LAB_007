@@ -3,6 +3,8 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
 
+from app.core.security import require_valid_password
+
 
 class UserBase(BaseModel):
     username: str
@@ -50,13 +52,7 @@ class UserCreate(UserBase):
     @field_validator('password')
     @classmethod
     def validate_password(cls, v: str) -> str:
-        if not v:
-            raise ValueError("Password cannot be empty.")
-        if not v.strip():
-            raise ValueError("Password cannot consist purely of whitespace.")
-        if len(v) < 6:
-            raise ValueError("Password must be at least 6 characters long.")
-        return v
+        return require_valid_password(v)
 
 
 class UserUpdate(UserBase):
@@ -72,6 +68,11 @@ class UserProfileUpdate(BaseModel):
     profile_bio: str | None = Field(default=None, max_length=240)
     github_url: HttpUrl | None = None
     portfolio_url: HttpUrl | None = None
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str | None) -> str | None:
+        return None if value is None else require_valid_password(value)
 
     @field_validator("profile_bio", "github_url", "portfolio_url", mode="before")
     @classmethod

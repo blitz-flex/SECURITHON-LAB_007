@@ -94,7 +94,7 @@ def admin_user(db):
     """Creates an admin user and returns their token and user object."""
     username = "admin"
     email = "admin@example.com"
-    password = "adminpassword"
+    password = "adminpassword1"
     
     user_in = UserCreate(
         username=username,
