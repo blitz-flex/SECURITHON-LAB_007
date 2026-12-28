@@ -1,114 +1,56 @@
-{% macro track_progress(track) %}
-<div class="module-progress" data-track-progress="{{ track }}">
-    <div class="module-progress-summary" hidden>
-        <strong data-progress-value></strong>
-        <span class="dashboard-meter" aria-hidden="true"><span></span></span>
+{% macro track_card(track, title, url, image, summary, tags, topics, note) %}
+<article class="glass-panel deploy-module track-panel--{{ track }}" aria-labelledby="track-{{ track }}-title"
+         onclick="if (!event.target.closest('a')) window.location.href='{{ url }}'">
+    <header class="dashboard-console-bar">
+        <span class="dashboard-console-marks" aria-hidden="true"></span>
+        <span class="status-chip status-operational">{{ tr['active'] }}</span>
+    </header>
+    <div class="module-hero">
+        <img class="module-art" src="{{ url_static('img/' ~ image) }}" width="960" height="640" alt="">
+        <div class="module-intro">
+            <h2 id="track-{{ track }}-title">{{ title }}</h2>
+            <p class="module-desc">{{ tr[summary] }}</p>
+            <div class="module-meta">
+                {% for tag in tags %}
+                <span class="module-tag">{{ tr[tag] }}</span>
+                {% endfor %}
+            </div>
+        </div>
     </div>
-    <button type="button" class="btn-cta">{{ tr['open_labs'] }}</button>
-</div>
+    <div class="module-footer">
+        <ul class="track-objectives">
+            {% for topic in topics %}
+            <li>{{ tr[topic] }}</li>
+            {% endfor %}
+        </ul>
+        <div class="module-progress" data-track-progress="{{ track }}">
+            <p class="module-footnote t-mono">{{ tr[note] }}</p>
+            <div class="module-progress-summary" hidden>
+                <strong data-progress-value></strong>
+                <span class="dashboard-meter" aria-hidden="true"><span></span></span>
+            </div>
+            <a class="btn-cta" href="{{ url }}">{{ tr['open_labs'] }} <span aria-hidden="true">→</span></a>
+        </div>
+    </div>
+</article>
 {% endmacro %}
 
 <section class="col-ops">
-
     <div class="modules-grid">
-
-        <!-- Module: InfraSec Forge -->
-        <article class="glass-panel deploy-module"
-                 style="--theme-color: #58a6ff; --theme-rgb: 88, 166, 255;"
-                 onclick="window.location.href='/arena?initialize=true'">
-            <div class="module-header-row">
-                <div class="module-title">
-                    <div class="module-icon-wrap" style="background: rgba(88,165,255,0.1);">
-                        <i class="fas fa-server" style="color: #58a6ff;"></i>
-                    </div>
-                    <span class="t-header" style="font-size: 1.25rem;">InfraSec Forge</span>
-                </div>
-                <span class="status-chip status-operational">{{ tr['active'] }}</span>
-            </div>
-            <p class="module-desc">
-                {{ tr['provision_and_harden_cloud_workloads_with_infrastructure'] }}
-            </p>
-            <div class="module-meta">
-                <span class="module-tag">{{ tr['live_labs'] }}</span>
-                <span class="module-tag">{{ tr['multi_language'] }}</span>
-                <span class="module-tag">{{ tr['cisa_kev_aligned'] }}</span>
-            </div>
-            <ul class="track-objectives">
-                <li><i class="fas fa-cloud"></i> {{ tr['cloud_native_configuration'] }}</li>
-                <li><i class="fas fa-key"></i> {{ tr['secret_management_iam'] }}</li>
-                <li><i class="fas fa-radiation"></i> {{ tr['injection_rce_sql_command_log4j'] }}</li>
-                <li><i class="fas fa-file-upload"></i> {{ tr['deserialization_file_upload_attacks'] }}</li>
-            </ul>
-            <p class="module-footnote t-mono">{{ tr['cisa_kev_live_feed_multi_language_defense'] }}</p>
- 
-            {{ track_progress('infra') }}
-        </article>
- 
-        <!-- Module: AppSec Fortress -->
-        <article class="glass-panel deploy-module"
-                 style="--theme-color: #3fb950; --theme-rgb: 63, 185, 80;"
-                 onclick="window.location.href='/appsec?initialize=true'">
-            <div class="module-header-row">
-                <div class="module-title">
-                    <div class="module-icon-wrap" style="background: rgba(63,185,80,0.1);">
-                        <i class="fas fa-network-wired" style="color: #3fb950;"></i>
-                    </div>
-                    <span class="t-header" style="font-size: 1.25rem;">AppSec Fortress</span>
-                </div>
-                <span class="status-chip status-operational">{{ tr['active'] }}</span>
-            </div>
-            <p class="module-desc">
-                {{ tr['secure_code_from_commit_to_cluster_practice'] }}
-            </p>
-            <div class="module-meta">
-                <span class="module-tag">{{ tr['24_labs'] }}</span>
-                <span class="module-tag">{{ tr['all_levels'] }}</span>
-                <span class="module-tag">{{ tr['owasp_cwe_aligned'] }}</span>
-            </div>
-            <ul class="track-objectives">
-                <li><i class="fas fa-code-branch"></i> {{ tr['secure_code_analysis_sast'] }}</li>
-                <li><i class="fas fa-bug"></i> {{ tr['owasp_api_auth_flaws'] }}</li>
-                <li><i class="fas fa-lock"></i> {{ tr['dependency_supply_chain_review'] }}</li>
-                <li><i class="fas fa-box"></i> {{ tr['container_hardening_k8s'] }}</li>
-            </ul>
-            <p class="module-footnote t-mono">{{ tr['curated_labs_deterministic_validators_static_catalog'] }}</p>
-
-            {{ track_progress('appsec') }}
-        </article>
-
-        <!-- Module: LLM Security Hub -->
-        <article class="glass-panel deploy-module"
-                 style="--theme-color: #f85149; --theme-rgb: 248, 81, 73;"
-                 onclick="showComingSoonModal('LLM Security Hub', 'This track is in active development. Upcoming labs cover prompt injection, RAG corpus poisoning, and guardrail bypass—scenarios aligned with production LLM and retrieval-augmented deployments.')">
-            <div class="module-header-row">
-                <div class="module-title">
-                    <div class="module-icon-wrap" style="background: rgba(248,81,73,0.1);">
-                        <i class="fas fa-brain" style="color: #f85149;"></i>
-                    </div>
-                    <span class="t-header" style="font-size: 1.25rem;">{{ tr['llm_security_hub'] }}</span>
-                </div>
-                <span class="status-chip status-critical">{{ tr['critical'] }}</span>
-            </div>
-            <p class="module-desc">
-                {{ tr['preparing_for_deployment_upcoming_scenarios_cover_prompt'] }}
-            </p>
-            <div class="module-meta">
-                <span class="module-tag">{{ tr['ai_ml_track'] }}</span>
-                <span class="module-tag">{{ tr['upcoming'] }}</span>
-                <span class="module-tag module-tag--alert">{{ tr['high_threat'] }}</span>
-            </div>
-            <ul class="track-objectives">
-                <li><i class="fas fa-bolt"></i> Prompt Injection</li>
-                <li><i class="fas fa-brain"></i> {{ tr['rag_corpus_poisoning'] }}</li>
-                <li><i class="fas fa-shield-alt"></i> {{ tr['guardrail_bypass'] }}</li>
-                <li><i class="fas fa-code"></i> {{ tr['tool_function_abuse'] }}</li>
-            </ul>
-            <p class="module-footnote t-mono">{{ tr['deployment_pending_4_prompt_rag_attack_vectors'] }}</p>
-
-            <div class="module-action-row">
-                <button type="button" class="btn-cta">{{ tr['llm_learn_more'] }}</button>
-            </div>
-        </article>
-
+        {{ track_card(
+            'infra', 'InfraSec Forge', '/arena?initialize=true', 'infrasec-console.webp',
+            'provision_and_harden_cloud_workloads_with_infrastructure',
+            ['live_labs', 'multi_language', 'cisa_kev_aligned'],
+            ['cloud_native_configuration', 'secret_management_iam', 'injection_rce_sql_command_log4j', 'deserialization_file_upload_attacks'],
+            'cisa_kev_live_feed_multi_language_defense'
+        ) }}
+        {{ track_card(
+            'appsec', 'AppSec Fortress', '/appsec?initialize=true', 'appsec-console.webp',
+            'secure_code_from_commit_to_cluster_practice',
+            ['24_labs', 'all_levels', 'owasp_cwe_aligned'],
+            ['secure_code_analysis_sast', 'owasp_api_auth_flaws', 'dependency_supply_chain_review', 'container_hardening_k8s'],
+            'curated_labs_deterministic_validators_static_catalog'
+        ) }}
+        {% include "components/dashboard/llm_hub.html" %}
     </div>
 </section>

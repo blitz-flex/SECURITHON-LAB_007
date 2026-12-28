@@ -1,0 +1,46 @@
+{% set topics = ['llm_hub_prompt', 'llm_hub_retrieval', 'llm_hub_guardrails', 'llm_hub_tools'] %}
+<article class="glass-panel llm-hub" aria-labelledby="llm-hub-title">
+    <header class="dashboard-console-bar">
+        <span class="dashboard-console-marks" aria-hidden="true"></span>
+        <span class="llm-hub-status">{{ tr['llm_hub_status'] }}</span>
+    </header>
+    <div class="llm-hub-hero">
+        <img class="llm-hub-art" src="{{ url_static('img/llm-security-terminal.webp') }}" width="960" height="640" alt="">
+        <div class="llm-hub-intro">
+            <h2 id="llm-hub-title">{{ tr['llm_security_hub'] }}</h2>
+            <p>{{ tr['llm_hub_summary'] }}</p>
+        </div>
+    </div>
+    <div class="llm-hub-footer">
+        <ul class="llm-hub-topics">
+            {% for topic in topics %}
+            <li>{{ tr[topic] }}</li>
+            {% endfor %}
+        </ul>
+        <button type="button" id="llm-hub-open" class="llm-hub-button" aria-haspopup="dialog" aria-controls="comingSoonModal">
+            {{ tr['llm_learn_more'] }} <span aria-hidden="true">→</span>
+        </button>
+    </div>
+</article>
+
+<dialog id="comingSoonModal" class="llm-hub-dialog" aria-labelledby="llm-hub-dialog-title">
+    <header class="llm-hub-dialog-header">
+        <div>
+            <span class="llm-hub-status">{{ tr['llm_hub_status'] }}</span>
+            <h2 id="llm-hub-dialog-title">{{ tr['llm_security_hub'] }}</h2>
+        </div>
+        <form method="dialog">
+            <button class="llm-hub-close" type="submit" aria-label="{{ tr['close'] }}" autofocus>×</button>
+        </form>
+    </header>
+    <div class="llm-hub-dialog-body">
+        <dl class="llm-hub-details">
+            {% for topic in topics %}
+            <div>
+                <dt>{{ tr[topic] }}</dt>
+                <dd>{{ tr[topic ~ '_detail'] }}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+    </div>
+</dialog>

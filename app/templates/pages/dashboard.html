@@ -4,6 +4,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_static('css/pages/dashboard.css') }}?v={{ range(1, 10000) | random }}">
+<link rel="stylesheet" href="{{ url_static('css/pages/llm-hub.css') }}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -29,49 +30,6 @@
             <p class="dashboard-preview-status" role="status" data-empty="{{ tr['dashboard_leaderboard_empty'] }}">{{ tr['loading_ranking'] }}</p>
             <ol class="dashboard-preview-list leaderboard-preview-list" hidden></ol>
         </section>
-    </div>
-</div>
-
-<!-- Coming Soon Modal -->
-<div id="comingSoonModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cs-title">
-    <div class="modal-content glass-panel cs-modal-content">
-        <div class="modal-header">
-            <h2 id="cs-title" class="t-header"><i class="fas fa-lock"></i> {{ tr['classified_module'] }}</h2>
-            <button class="btn-close" onclick="closeComingSoonModal()" aria-label="{{ tr['close'] }}"><i class="fas fa-times"></i></button>
-        </div>
-        <div class="modal-body cs-modal-body">
-
-            <!-- Icon orb + laser scanline -->
-            <div class="cs-orb-wrap">
-                <div class="scanning-animation">
-                    <div class="scanline"></div>
-                </div>
-                <div class="cs-orb-ring"></div>
-            </div>
-
-            <!-- Subtitle kicker -->
-            <p id="cs-subtitle" class="cs-kicker">{{ tr['in_development'] }}</p>
-
-            <!-- Badge row — populated by JS -->
-            <div class="cs-badge-row" style="display:none;"></div>
-
-            <!-- Rich description — text or vector list injected by JS -->
-            <div id="cs-desc" class="cs-desc-block"></div>
-
-            <!-- Progress beam -->
-            <div class="cs-progress-row">
-                <div class="cs-progress-track" aria-hidden="true">
-                    <span class="cs-progress-beam"></span>
-                </div>
-                <span class="cs-progress-label t-mono">
-                    {{ tr['in_progress'] }}
-                    <span class="cs-progress-dots" aria-hidden="true">
-                        <i></i><i></i><i></i>
-                    </span>
-                </span>
-            </div>
-
-        </div>
     </div>
 </div>
 

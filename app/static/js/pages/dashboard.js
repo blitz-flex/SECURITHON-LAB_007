@@ -5,105 +5,14 @@ if (!localStorage.getItem('token')) {
     window.location.href = '/login';
 }
 
-// ── Coming Soon Modal ─────────────────────────────────────────────────────────
-// Rich config registry: keyed by exact title string passed from onclick.
-const MODAL_CONFIGS = {
-    'LLM Security Hub': {
-        subtitle: '',
-        badges: [],
-        lead: `<strong><i class="fas fa-rocket"></i> ${ui.llm_lead}</strong> ${ui.llm_details}`,
-        vectors: [
-            { icon: 'fas fa-bolt',       color: '#58a6ff', label: 'Prompt Injection',   detail: ui.direct_indirect_instruction_overrides },
-            { icon: 'fas fa-brain',      color: '#a371f7', label: ui.rag_corpus_poisoning, detail: ui.vector_db_embedding_manipulation },
-            { icon: 'fas fa-shield-alt', color: '#3fb950', label: ui.guardrail_bypass,   detail: ui.safety_alignment_output_sanitization_flaws },
-            { icon: 'fas fa-code',       color: '#f0883e', label: ui.tool_function_abuse, detail: ui.malicious_tool_calls_via_chain_of },
-        ],
-    },
-};
-
-window.showComingSoonModal = (title, desc) => {
-    const modal    = document.getElementById('comingSoonModal');
-    const titleEl  = document.getElementById('cs-title');
-    const descEl   = document.getElementById('cs-desc');
-    const subEl    = document.getElementById('cs-subtitle');
-    if (!modal || !titleEl || !descEl) return;
-
-    if (modal.parentNode !== document.body) {
-        document.body.appendChild(modal);
-    }
-
-    const cfg = MODAL_CONFIGS[title] || null;
-
-    // Title
-    titleEl.innerHTML = `<i class="fas fa-lock"></i> ${(title === 'LLM Security Hub' ? ui.llm : title).toUpperCase()}`;
-
-    // Subtitle
-    if (subEl) {
-        if (cfg && !cfg.subtitle) {
-            subEl.style.display = 'none';
-        } else {
-            subEl.textContent = cfg ? cfg.subtitle : ui.in_development;
-            subEl.style.display = '';
-        }
-    }
-
-    // Badge row — inject once, replace on re-open
-    let badgeRow = modal.querySelector('.cs-badge-row');
-    if (!badgeRow) {
-        badgeRow = document.createElement('div');
-        badgeRow.className = 'cs-badge-row';
-        descEl.before(badgeRow);
-    }
-    if (cfg?.badges?.length) {
-        badgeRow.innerHTML = cfg.badges
-            .map(b => `<span class="cs-badge">${b}</span>`)
-            .join('');
-        badgeRow.style.display = 'flex';
-    } else {
-        badgeRow.innerHTML = '';
-        badgeRow.style.display = 'none';
-    }
-
-    // Description body
-    if (cfg) {
-        descEl.innerHTML =
-            `<p class="cs-lead-text">${cfg.lead}</p>` +
-            `<ul class="cs-vector-list">` +
-            cfg.vectors.map(v =>
-                `<li style="--vec-color: ${v.color}">
-                    <span class="cs-vector-icon"><i class="${v.icon}"></i></span>
-                    <span class="cs-vector-text"><strong>${v.label}</strong> ${v.detail}</span>
-                </li>`
-            ).join('') +
-            `</ul>`;
-    } else {
-        descEl.innerHTML = `<p class="cs-lead-text">${desc}</p>`;
-    }
-
-    modal.classList.add('active');
-    document.body.classList.add('has-active-modal');
-};
-
-window.closeComingSoonModal = () => {
-    const modal = document.getElementById('comingSoonModal');
-    if (modal) modal.classList.remove('active');
-    document.body.classList.remove('has-active-modal');
-};
-
 document.addEventListener('DOMContentLoaded', () => {
-    // Modal closing options (overlay click and Escape key)
-    const csModal = document.getElementById('comingSoonModal');
-    if (csModal) {
-        csModal.addEventListener('click', (e) => {
-            if (e.target === csModal) {
-                closeComingSoonModal();
-            }
-        });
-    }
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeComingSoonModal();
-        }
+    const hubDialog = document.getElementById('comingSoonModal');
+    document.getElementById('llm-hub-open')?.addEventListener('click', () => hubDialog?.showModal());
+    hubDialog?.addEventListener('click', (event) => {
+        if (event.target !== hubDialog) return;
+        const bounds = hubDialog.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom) hubDialog.close();
     });
 
     function setPercentMetric(container, valueEl, value, precision = 0) {
