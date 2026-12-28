@@ -39,6 +39,7 @@ services:
       - ALL
     cap_add:
       - CHOWN
+      - DAC_READ_SEARCH  # folders that only the app may open
     security_opt:
       - no-new-privileges:true
 
