@@ -1,11 +1,11 @@
 import json
 from datetime import datetime, timezone, timedelta
 
-from sqlalchemy import case, or_, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.user import AIMentorQuota
+from app.models.user import AIMentorQuota, User
 
 DEFAULT_AI_MENTOR_QUOTA_LIMIT = 30
 PROMO_AI_MENTOR_QUOTA_LIMIT = 1000
@@ -113,11 +113,23 @@ def has_quota_available(quota: AIMentorQuota) -> bool:
     return get_quota_info(quota)["remaining"] > 0
 
 
-def increment_quota_after_success(db: Session, quota_id: int, questions: list[dict]) -> AIMentorQuota | None:
+def increment_quota_after_success(
+    db: Session, quota_id: int, questions: list[dict], *, history_revision: int | None = None
+) -> AIMentorQuota | None:
     """Claim one slot atomically, including when the request crosses a weekly reset."""
     now = _utcnow()
     start = _for_db(_get_start_of_week(now))
     expired = AIMentorQuota.window_started_at < start
+    can_save = (
+        select(User.id)
+        .where(
+            User.id == AIMentorQuota.user_id,
+            User.mentor_history_enabled.is_(True),
+            User.mentor_history_revision == history_revision,
+        )
+        .correlate(AIMentorQuota)
+        .exists()
+    )
     result = db.execute(
         update(AIMentorQuota)
         .where(AIMentorQuota.id == quota_id, or_(expired, AIMentorQuota.used_count < get_quota_limit(now)))
@@ -125,7 +137,8 @@ def increment_quota_after_success(db: Session, quota_id: int, questions: list[di
             used_count=case((expired, 1), else_=AIMentorQuota.used_count + 1),
             window_started_at=start,
             updated_at=_for_db(now),
-            chat_history=json.dumps(questions, ensure_ascii=False),
+            chat_history=case((can_save, json.dumps(questions, ensure_ascii=False)), else_=AIMentorQuota.chat_history)
+            if history_revision is not None else AIMentorQuota.chat_history,
         )
         .execution_options(synchronize_session=False)
     )

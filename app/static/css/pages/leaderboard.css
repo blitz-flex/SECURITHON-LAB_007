@@ -312,3 +312,31 @@
 @media (prefers-reduced-motion: reduce) {
     .lb-refresh.is-spinning i { animation: none; }
 }
+
+.lb-profile-trigger {
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.lb-profile-trigger:hover { text-decoration: underline; }
+
+.lb-profile-dialog {
+    width: min(420px, calc(100% - 32px));
+    padding: 20px;
+    border: 1px solid var(--border-glass);
+    border-radius: 12px;
+    background: #0d1117;
+    color: var(--text-primary);
+}
+
+.lb-profile-dialog::backdrop { background: #05070acd; }
+.lb-profile-dialog form { float: inline-end; }
+.lb-profile-dialog p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#lb-profile-links { display: flex; flex-wrap: wrap; gap: 12px; }
+#lb-profile-links a { color: var(--primary-app); }
+.lb-profile-dialog:not([open]) { display: none; }

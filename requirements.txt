@@ -16,9 +16,11 @@ pydantic==2.12.5
 pydantic[email]==2.12.5
 python-jose[cryptography]==3.3.0
 python-multipart==0.0.9
+pyotp==2.12.5
 sqlalchemy==2.0.48
 uvicorn==0.29.0
 websockets==16.0
+webauthn==2.8.0
 
 # Testing dependencies
 pytest==9.0.3

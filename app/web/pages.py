@@ -90,6 +90,7 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
             request,
             active_page="arena",
             active_track="infrasec",
+            terminal_configured=bool(os.getenv("DOCKER_HOST", "").strip()),
             sys_user=getpass.getuser(),
             sys_host=socket.gethostname(),
             sys_shell=os.environ.get("SHELL", "/bin/bash").split("/")[-1],
@@ -103,6 +104,7 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
             request,
             active_page="arena",
             active_track="appsec",
+            terminal_configured=bool(os.getenv("DOCKER_HOST", "").strip()),
             sys_user=getpass.getuser(),
             sys_host=socket.gethostname(),
             sys_shell=os.environ.get("SHELL", "/bin/bash").split("/")[-1],
@@ -132,14 +134,19 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
     async def settings_notifications_page(request: Request):
         return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="notifications")
 
-    @router.get("/settings/editor", response_class=HTMLResponse)
-    async def settings_editor_page(request: Request):
-        return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="editor")
+    @router.get("/settings/preferences", response_class=HTMLResponse)
+    async def settings_preferences_page(request: Request):
+        return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="preferences")
 
-    @router.get("/settings/terminal", response_class=HTMLResponse)
-    async def settings_terminal_page(request: Request):
-        return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="terminal")
+    @router.get("/settings/support", response_class=HTMLResponse)
+    async def settings_support_page(request: Request):
+        return _render(templates, "pages/settings.html", request, active_page="settings", active_settings_tab="support")
 
+    @router.get("/settings/editor", include_in_schema=False)
+    async def settings_editor_redirect():
+        return RedirectResponse(url="/arena", status_code=307)
+
+    @router.get("/settings/terminal", include_in_schema=False)
     @router.get("/settings/developer", response_class=HTMLResponse)
     async def settings_developer_page(request: Request):
         return RedirectResponse(url="/settings/profile", status_code=307)

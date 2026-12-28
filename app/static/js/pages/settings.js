@@ -2,57 +2,64 @@
  * Settings Page Entry Point
  */
 import { $ } from '../utils/dom.js';
+import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js';
+
+import { loadSupport } from './support.js';
 
 const sections = {
+    preferences: { title: ui.preferences_title, desc: '' },
+    support: { title: ui.support_title, desc: ui.support_intro },
     'profile': { title: ui.public_profile, desc: ui.manage_how_you_appear_in_the },
     'security': { title: ui.security_access, desc: ui.password_and_multi_factor_authentication },
     'notifications': { title: ui.notifications_alerts, desc: ui.manage_your_email_and_in_app },
-    'editor': { title: ui.code_editor, desc: ui.arena_editor_theme_and_typography },
-    'terminal': { title: ui.terminal_ui, desc: ui.terminal_display_and_cursor_preferences }
 };
 const tabRoutes = {
+    support: '/settings/support',
+    preferences: '/settings/preferences',
     profile: '/settings/profile',
     security: '/settings/security',
     notifications: '/settings/notifications',
-    editor: '/settings/editor',
-    terminal: '/settings/terminal',
 };
 const routeTabs = Object.fromEntries(Object.entries(tabRoutes).map(([tab, route]) => [route, tab]));
 
 let openCustomSelect = null;
 let settingsBaseline = null;
 let suppressDirtyCheck = false;
-
-const RANK_MAP = {
-    1: ui.recruit, 2: ui.rookie, 3: ui.scout, 4: ui.analyst, 5: ui.specialist,
-    6: ui.expert, 7: ui.senior, 8: ui.principal, 9: ui.elite, 10: ui.master,
+const profileDetailFields = {
+    profile_bio: '#profile-bio-input',
+    github_url: '#github-url-input',
+    portfolio_url: '#portfolio-url-input',
 };
+const savedProfileDetails = {};
+
+function readProfileDetails() {
+    return Object.fromEntries(Object.entries(profileDetailFields).map(([key, selector]) => [key, $(selector).value.trim()]));
+}
 
 function collectFormState() {
     return {
         displayName: $('#display-name-input')?.value?.trim() || '',
         email: $('#email-input')?.value?.trim() || '',
         specialization: $('#specialization-input')?.value || 'Red Team / Pentesting',
-        editorTheme: $('#editor-theme-select')?.value || 'default',
-        editorFont: $('#editor-font-select')?.value || 'jetbrains',
-        terminalTyping: $('#terminal-typing-select')?.value || 'standard',
-        terminalCursorStyle: $('#terminal-cursor-style')?.value || 'underline',
-        terminalCursorBlink: $('#terminal-cursor-blink')?.value || 'true',
-        terminalFontSize: String(parseInt($('#terminal-font-size')?.value, 10) || 13),
-        newPassword: $('#new-password-input')?.value || '',
-        verifyPassword: $('#verify-password-input')?.value || '',
+        ...readProfileDetails(),
     };
 }
 
 function captureSettingsBaseline() {
-    settingsBaseline = collectFormState();
+    settingsBaseline = { ...collectFormState(), ...savedProfileDetails };
     updateDirtyState();
 }
 
 function updateDirtyState() {
     const bar = document.getElementById('settings-action-bar');
     if (!bar || suppressDirtyCheck || !settingsBaseline) return;
-    const dirty = JSON.stringify(collectFormState()) !== JSON.stringify(settingsBaseline);
+    const current = collectFormState();
+    const dirty = JSON.stringify(current) !== JSON.stringify(settingsBaseline);
+    const emailPassword = $('#email-confirm-password');
+    if (emailPassword) {
+        emailPassword.hidden = current.email === settingsBaseline.email;
+        if (emailPassword.hidden) emailPassword.value = '';
+    }
     bar.classList.toggle('is-visible', dirty);
     bar.setAttribute('aria-hidden', dirty ? 'false' : 'true');
     if (openCustomSelect?.trigger && openCustomSelect?.options) {
@@ -74,40 +81,11 @@ function runWithoutDirtyTracking(fn) {
     }
 }
 
-function updateProgressPanel(points) {
-    const pts = Math.max(0, Number(points) || 0);
-    const lvl = Math.floor(pts / 1000) + 1;
-    const rank = (RANK_MAP[Math.min(lvl, 10)] || ui.recruit).toUpperCase();
-    const xpIntoLevel = pts % 1000;
-    const pct = xpIntoLevel / 10;
-    const toNext = 1000 - xpIntoLevel;
-
-    const rankEl = $('#profile-rank');
-    if (rankEl) rankEl.textContent = rank;
-    const xpEl = $('#profile-xp');
-    if (xpEl) xpEl.textContent = pts.toLocaleString(document.documentElement.lang);
-    const fillEl = document.getElementById('xp-bar-fill');
-    if (fillEl) fillEl.style.width = pct + '%';
-
-    const intoEl = $('#profile-xp-into');
-    if (intoEl) intoEl.textContent = `${xpIntoLevel.toLocaleString(document.documentElement.lang)} / ${(1000).toLocaleString(document.documentElement.lang)} XP`;
-    const nextEl = $('#profile-xp-next');
-    if (nextEl) {
-        nextEl.textContent = toNext > 0
-            ? `${toNext.toLocaleString(document.documentElement.lang)} XP ${ui.next_rank}`
-            : ui.rank_tier_cap_reached;
-    }
-}
-
 function initSettingsDirtyTracking() {
-    ['#display-name-input', '#email-input', '#new-password-input', '#verify-password-input'].forEach((sel) => {
+    ['#display-name-input', '#email-input', ...Object.values(profileDetailFields)].forEach((sel) => {
         const el = document.querySelector(sel);
         el?.addEventListener('input', () => {
             markSettingsDirty();
-            if (sel === '#display-name-input') {
-                const avatarName = document.getElementById('profile-avatar-name-display');
-                if (avatarName) avatarName.textContent = el.value.trim() || ui.operative;
-            }
         });
         el?.addEventListener('change', markSettingsDirty);
     });
@@ -201,28 +179,12 @@ function validatePasswordForm() {
     const curr = $('#current-password-input');
     const pass1 = $('#new-password-input');
     const pass2 = $('#verify-password-input');
-    if (!pass1 || !pass2) return { ok: true };
-
-    const c = curr?.value || '';
     const a = pass1.value;
     const b = pass2.value;
-
-    // Check if security section is active
-    const activeSection = document.querySelector('.settings-section.active');
-    const isSecuritySection = activeSection && activeSection.id === 'security';
-
-    if (isSecuritySection) {
-        if (!c) {
-            return { ok: false, message: ui.current_password_is_required };
-        }
-        if (!a && !b) {
-            return { ok: false, message: ui.password_fields_are_required_on_this };
-        }
-    } else {
-        if (!c && !a && !b) return { ok: true };
+    if (!curr.value) {
+        return { ok: false, message: ui.current_password_is_required };
     }
-
-    if ((a && !b) || (!a && b)) {
+    if (!a || !b) {
         return { ok: false, message: ui.enter_and_confirm_your_new_password };
     }
     if (a !== b) {
@@ -235,14 +197,68 @@ function validatePasswordForm() {
 }
 
 function resetPasswordFields() {
-    const curr = $('#current-password-input');
-    const pass1 = $('#new-password-input');
-    const pass2 = $('#verify-password-input');
-    if (curr) curr.value = '';
-    if (pass1) pass1.value = '';
-    if (pass2) pass2.value = '';
+    const form = $('#security-password-form');
+    if (!form) return;
+    form.reset();
+    delete form.dataset.dirty;
     clearPasswordFormError();
     updatePasswordStrengthUI();
+}
+
+async function submitSecurityPassword(event) {
+    event.preventDefault();
+    const button = $('#security-password-submit');
+    if (button.disabled) return;
+    const validation = validatePasswordForm();
+    if (!validation.ok) {
+        showPasswordFormError(validation.message);
+        return;
+    }
+
+    button.disabled = true;
+    clearPasswordFormError();
+    try {
+        const factor = await requestSecurityFactor($('#current-password-input').value);
+        if (factor === null) return;
+        const response = await fetch('/api/v1/users/me', {
+            method: 'PUT',
+            headers: authHeaders(),
+            body: JSON.stringify({
+                password: $('#new-password-input').value,
+                current_password: $('#current-password-input').value,
+                security_code: factor,
+            }),
+        });
+        if (!response.ok) {
+            showPasswordFormError(parseApiDetail(await response.json(), ui.settings_password_change_error));
+            return;
+        }
+        resetPasswordFields();
+        localStorage.clear();
+        window.location.replace('/login');
+    } catch {
+        showPasswordFormError(ui.settings_password_change_error);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function signOutAllSessions(event) {
+    const button = event.currentTarget;
+    if (button.disabled || !window.confirm(ui.settings_sign_out_all_confirm)) return;
+    const error = $('#security-sessions-error');
+    error.hidden = true;
+    button.disabled = true;
+    try {
+        const response = await fetch('/api/v1/auth/logout/all', { method: 'POST', headers: authHeaders() });
+        if (!response.ok) throw new Error('Session revocation failed');
+        localStorage.clear();
+        window.location.replace('/login');
+    } catch {
+        error.textContent = ui.settings_sign_out_all_error;
+        error.hidden = false;
+        button.disabled = false;
+    }
 }
 
 function bindPasswordVisibility(inputId, buttonId) {
@@ -372,29 +388,23 @@ function setMfaToggleLoading(loading) {
 }
 
 function initSecurityPage() {
-    const curr = $('#current-password-input');
-    const pass1 = $('#new-password-input');
-    const pass2 = $('#verify-password-input');
-    curr?.addEventListener('input', () => {
-        clearPasswordFormError();
-        markSettingsDirty();
-    });
-    pass1?.addEventListener('input', () => {
+    const form = $('#security-password-form');
+    form?.addEventListener('input', () => {
         clearPasswordFormError();
         updatePasswordStrengthUI();
-        markSettingsDirty();
+        if (Array.from(form.querySelectorAll('input')).some(input => input.value)) form.dataset.dirty = 'true';
+        else delete form.dataset.dirty;
     });
-    pass2?.addEventListener('input', () => {
-        clearPasswordFormError();
-        updatePasswordStrengthUI();
-        markSettingsDirty();
-    });
+    form?.addEventListener('submit', submitSecurityPassword);
+    $('#security-sign-out-all')?.addEventListener('click', signOutAllSessions);
 
     bindPasswordVisibility('current-password-input', 'toggle-current-password');
     bindPasswordVisibility('new-password-input', 'toggle-new-password');
     bindPasswordVisibility('verify-password-input', 'toggle-verify-password');
+    bindPasswordVisibility('mfa-disable-password', 'toggle-mfa-disable-password');
 
     initMfaFlow();
+    initAccountSecurity();
 }
 
 function mountMfaModalPortal() {
@@ -425,6 +435,11 @@ function initMfaFlow() {
     mountMfaModalPortal();
 
     document.getElementById('mfa-toggle-btn')?.addEventListener('click', toggleMfa);
+    $('#mfa-disable-form')?.addEventListener('submit', disableMfa);
+    $('#mfa-disable-cancel')?.addEventListener('click', () => {
+        closeMfaDisableForm();
+        $('#mfa-toggle-btn')?.focus();
+    });
     document.getElementById('mfa-modal-close')?.addEventListener('click', () => closeMfaModal());
     document.getElementById('mfa-modal-cancel')?.addEventListener('click', () => closeMfaModal());
     document.getElementById('mfa-modal-verify')?.addEventListener('click', () => verifyMfaCode());
@@ -436,22 +451,6 @@ function initMfaFlow() {
     });
     modal?.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeMfaModal();
-    });
-
-    document.getElementById('mfa-copy-secret')?.addEventListener('click', async () => {
-        const secret = document.getElementById('mfa-secret-key')?.textContent?.trim();
-        if (!secret) return;
-        try {
-            await navigator.clipboard.writeText(secret);
-            const btn = document.getElementById('mfa-copy-secret');
-            if (btn) {
-                const prev = btn.textContent;
-                btn.textContent = ui.copied;
-                setTimeout(() => { btn.textContent = prev; }, 2000);
-            }
-        } catch {
-            showMfaModalError(ui.could_not_copy_select_the_key);
-        }
     });
 
     const codeInput = document.getElementById('mfa-code-input');
@@ -497,12 +496,6 @@ function setCustomSelectValue(wrapper, value) {
     });
 }
 
-
-function setCustomSelectByHiddenId(hiddenId, value) {
-    const hidden = document.getElementById(hiddenId);
-    const wrapper = hidden?.closest('.custom-select-wrapper');
-    if (wrapper) setCustomSelectValue(wrapper, value);
-}
 
 function setSpecialization(value) {
     setCustomSelectValue($('#specialization-wrapper'), value);
@@ -609,9 +602,13 @@ function initCustomSelects() {
 
 export function switchTab(tabId, element, options = {}) {
     if (!sections[tabId]) return;
-    // Toggle Nav
+    document.querySelectorAll('.settings-nav-item').forEach(item => {
+        const active = item === element;
+        item.classList.toggle('active', active);
+        if (active) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
     if (element) {
-        element.classList.add('active');
         if (typeof element.scrollIntoView === 'function') {
             element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
         }
@@ -621,21 +618,19 @@ export function switchTab(tabId, element, options = {}) {
     document.querySelectorAll('.settings-section').forEach(el => el.classList.remove('active'));
     const target = document.getElementById(tabId);
     if (target) target.classList.add('active');
+    if (tabId === 'security') {
+        loadAccountSecurity();
+    }
+
+    if (tabId === 'support') loadSupport();
 
     // Update Header
     const titleEl = $('#current-section-title');
     const descEl = $('#current-section-desc');
     if (titleEl) titleEl.innerText = sections[tabId].title;
-    if (descEl) descEl.innerText = sections[tabId].desc;
-
-    // Update Mobile Dropdown Label
-    const mobileLabel = document.getElementById('mobileActiveTabLabel');
-    if (mobileLabel && element) {
-        mobileLabel.innerHTML = element.innerHTML;
-    }
-    const sidebar = document.querySelector('.settings-sidebar');
-    if (sidebar) {
-        sidebar.classList.remove('open');
+    if (descEl) {
+        descEl.innerText = sections[tabId].desc;
+        descEl.hidden = !sections[tabId].desc;
     }
 
     // Reset Scroll
@@ -659,37 +654,9 @@ export async function saveSettings(event) {
         displayName: $('#display-name-input')?.value?.trim() || '',
         email: $('#email-input')?.value?.trim() || '',
         specialization: $('#specialization-input')?.value || 'Red Team / Pentesting',
-        editorTheme: $('#editor-theme-select')?.value || 'default',
-        editorFont: $('#editor-font-select')?.value || 'jetbrains',
-        terminalTyping: $('#terminal-typing-select')?.value || 'standard',
-        terminalCursorStyle: $('#terminal-cursor-style')?.value || 'underline',
-        terminalCursorBlink: $('#terminal-cursor-blink')?.value || 'true',
-        terminalFontSize: parseInt($('#terminal-font-size')?.value, 10) || 13,
     };
 
     
-    const pass1 = $('#new-password-input');
-    const pass2 = $('#verify-password-input');
-    const passwordCheck = validatePasswordForm();
-    if (!passwordCheck.ok) {
-        showPasswordFormError(passwordCheck.message);
-        updatePasswordStrengthUI();
-        btn.innerText = ui.check_password;
-        btn.style.background = 'var(--error)';
-        setTimeout(() => {
-            btn.innerText = originalText;
-            btn.style.background = '';
-            btn.disabled = false;
-        }, 2000);
-        return;
-    }
-    clearPasswordFormError();
-    
-    // Save locally
-    const saved = JSON.parse(localStorage.getItem('seclab_settings') || '{}');
-    const updatedSettings = { ...saved, ...settings };
-    localStorage.setItem('seclab_settings', JSON.stringify(updatedSettings));
-
     // Backend API Sync
     const token = localStorage.getItem('token');
     if (token) {
@@ -697,13 +664,22 @@ export async function saveSettings(event) {
             const payload = {
                 full_name: settings.displayName
             };
+            const details = readProfileDetails();
+            for (const [key, value] of Object.entries(details)) {
+                if (value !== (savedProfileDetails[key] || '')) payload[key] = value;
+            }
             if (settings.email) {
                 payload.email = settings.email;
                 payload.current_password = $('#email-confirm-password')?.value || '';
-            }
-            if (pass1 && pass1.value) {
-                payload.password = pass1.value;
-                payload.current_password = $('#current-password-input')?.value || '';
+                if (settings.email !== localStorage.getItem('user_email') && payload.current_password) {
+                    const factor = await requestSecurityFactor(payload.current_password);
+                    if (factor === null) {
+                        btn.innerText = originalText;
+                        btn.disabled = false;
+                        return;
+                    }
+                    payload.security_code = factor;
+                }
             }
             const res = await fetch('/api/v1/users/me', {
                 method: 'PUT',
@@ -721,12 +697,11 @@ export async function saveSettings(event) {
                     const eInput = $('#email-input');
                     if (eInput) eInput.value = data.email;
                 }
-                if (payload.password) {
-                    localStorage.clear();
-                    window.location.replace('/login');
-                    return;
-                }
                 if ($('#email-confirm-password')) $('#email-confirm-password').value = '';
+                for (const [key, selector] of Object.entries(profileDetailFields)) {
+                    const input = $(selector);
+                    if (input.value.trim() === details[key]) input.value = data[key] || '';
+                }
                 window.updateUI(data);
                 showToast(ui.profile_updated_successfully, 'success');
             } else {
@@ -736,11 +711,7 @@ export async function saveSettings(event) {
                     const err = await res.json();
                     detail = parseApiDetail(err, detail);
                 } catch { /* ignore */ }
-                if (pass1?.value) {
-                    showPasswordFormError(detail);
-                } else {
-                    showToast(detail, 'error');
-                }
+                showToast(detail, 'error');
                 btn.innerText = ui.update_failed;
                 btn.style.background = 'var(--error)';
                 setTimeout(() => {
@@ -753,14 +724,21 @@ export async function saveSettings(event) {
 
         } catch (e) {
             console.error("Failed to sync settings with backend:", e);
+            showToast(ui.could_not_save_profile_changes, 'error');
+            btn.innerText = originalText;
+            btn.disabled = false;
+            return;
         }
     }
 
+    const saved = JSON.parse(localStorage.getItem('seclab_settings') || '{}');
+    localStorage.setItem('seclab_settings', JSON.stringify({ ...saved, ...settings }));
+
     // Update topbar initials immediately
-    const userMenuBtn = document.getElementById('userMenuBtn');
+    const userMenuInitials = document.getElementById('userMenuInitials');
     const isSuper = localStorage.getItem('is_admin') === 'true';
-    if (userMenuBtn && settings.displayName && !isSuper) {
-        userMenuBtn.innerText = settings.displayName.substring(0, 2).toUpperCase();
+    if (userMenuInitials && settings.displayName && !isSuper) {
+        userMenuInitials.textContent = Array.from(settings.displayName).slice(0, 2).join('').toUpperCase();
     }
     
     // Update local profile name
@@ -769,9 +747,7 @@ export async function saveSettings(event) {
         profileName.innerText = settings.displayName;
     }
     
-    runWithoutDirtyTracking(() => {
-        resetPasswordFields();
-    });
+    captureSettingsBaseline();
 
     setTimeout(() => {
         btn.innerText = ui.changes_applied;
@@ -795,7 +771,12 @@ export function discardChanges(event) {
 
     runWithoutDirtyTracking(() => {
         const dInput = $('#display-name-input');
-        if (dInput) dInput.value = saved.displayName || defaultName;
+        if (dInput) {
+            dInput.value = saved.displayName || defaultName;
+        }
+        for (const [key, selector] of Object.entries(profileDetailFields)) {
+            $(selector).value = savedProfileDetails[key] || '';
+        }
 
         const eInput = $('#email-input');
         if (eInput) eInput.value = localStorage.getItem('user_email') || saved.email || '';
@@ -803,17 +784,9 @@ export function discardChanges(event) {
         const pName = $('#user-fullname');
         if (pName) pName.innerText = saved.displayName || defaultName;
 
-
         setSpecialization(saved.specialization || 'Red Team / Pentesting');
         closeAllCustomSelects();
-        resetPasswordFields();
 
-        setCustomSelectByHiddenId('editor-theme-select', saved.editorTheme || 'default');
-        setCustomSelectByHiddenId('editor-font-select', saved.editorFont || 'jetbrains');
-        setCustomSelectByHiddenId('terminal-typing-select', saved.terminalTyping || 'standard');
-        setCustomSelectByHiddenId('terminal-cursor-style', saved.terminalCursorStyle || 'underline');
-        setCustomSelectByHiddenId('terminal-cursor-blink', saved.terminalCursorBlink || 'true');
-        setCustomSelectByHiddenId('terminal-font-size', String(saved.terminalFontSize || 13));
     });
 
     setTimeout(() => {
@@ -831,45 +804,25 @@ let isMfaEnabled = false;
 
 export function updateMfaUI(enabled) {
     isMfaEnabled = !!enabled;
-    const desc = document.getElementById('mfa-status-desc');
-    const btn = document.getElementById('mfa-toggle-btn');
-    const badge = document.getElementById('mfa-status-badge');
-    const text = document.getElementById('mfa-status-text');
-    const headerBadge = document.getElementById('mfa-header-badge');
-
-    if (enabled) {
-        if (desc) desc.textContent = ui.your_account_requires_a_6_digit;
-        if (btn) {
-            btn.innerHTML = '<i class="fas fa-shield-slash"></i> ' + ui.disable_email;
-            btn.classList.remove('btn-primary');
-            btn.classList.add('btn-danger', 'mfa-toggle-btn--disable');
-        }
-        badge?.setAttribute('data-state', 'active');
-        if (text) text.textContent = ui.active;
-        if (headerBadge) {
-            headerBadge.textContent = ui.on;
-            headerBadge.classList.add('is-on');
-        }
-    } else {
-        if (desc) desc.textContent = ui.secure_your_account_by_sending_a;
-        if (btn) {
-            btn.innerHTML = '<i class="fas fa-shield-virus"></i> ' + ui.enable_email;
-            btn.classList.remove('btn-danger', 'mfa-toggle-btn--disable');
-            btn.classList.add('btn-primary');
-        }
-        badge?.setAttribute('data-state', 'inactive');
-
-        if (text) text.textContent = ui.inactive;
-        if (headerBadge) {
-            headerBadge.textContent = ui.off;
-            headerBadge.classList.remove('is-on');
-        }
+    const profileStatus = $('#profile-account-mfa');
+    if (profileStatus) {
+        profileStatus.textContent = isMfaEnabled ? ui.active : ui.inactive;
+        profileStatus.dataset.state = isMfaEnabled ? 'active' : 'inactive';
+    }
+    const badge = $('#mfa-status-badge');
+    if (badge) {
+        badge.textContent = enabled ? ui.settings_mfa_enabled : ui.settings_mfa_disabled;
+        badge.dataset.state = enabled ? 'active' : 'inactive';
+    }
+    const button = $('#mfa-toggle-btn');
+    if (button) {
+        button.disabled = false;
+        button.textContent = enabled ? ui.settings_confirm_disable_mfa : ui.enable_email;
+        if (!enabled) closeMfaDisableForm();
     }
 }
 
 export async function openMfaSetup() {
-    const qrImg = document.getElementById('mfa-qr-code');
-    const secretKey = document.getElementById('mfa-secret-key');
     const token = localStorage.getItem('token');
 
     if (!document.getElementById('mfa-setup-modal') || !token) {
@@ -956,6 +909,7 @@ export async function verifyMfaCode() {
 
         if (res.ok) {
             await refreshMfaStatusFromServer();
+            loadAccountSecurity();
             setMfaSetupPhase('success');
             setTimeout(() => closeMfaModal(true), 2000);
         } else {
@@ -983,101 +937,212 @@ export async function verifyMfaCode() {
     }
 }
 
-export async function disableMfa() {
-    const token = localStorage.getItem('token');
-    if (!token) return;
+function closeMfaDisableForm() {
+    const form = $('#mfa-disable-form');
+    if (!form) return;
+    form.reset();
+    form.hidden = true;
+    $('#mfa-disable-error').hidden = true;
+    $('#mfa-toggle-btn').setAttribute('aria-expanded', 'false');
+}
 
-    const password = $('#current-password-input')?.value;
-    if (!password) {
-        showToast(ui.enter_your_current_password_above_to, 'error');
-        $('#current-password-input')?.focus();
+async function disableMfa(event) {
+    event.preventDefault();
+    const button = $('#mfa-disable-submit');
+    if (button.disabled) return;
+    const input = $('#mfa-disable-password');
+    const error = $('#mfa-disable-error');
+    if (!input.value) {
+        error.textContent = ui.current_password_is_required;
+        error.hidden = false;
+        input.focus();
         return;
     }
 
-    setMfaToggleLoading(true);
+    error.hidden = true;
+    button.disabled = true;
     try {
-        const res = await fetch('/api/v1/users/me/mfa-email', {
+        const factor = await requestSecurityFactor(input.value);
+        if (factor === null) return;
+        const response = await fetch('/api/v1/users/me/mfa-email', {
             method: 'PUT',
             headers: authHeaders(),
-            body: JSON.stringify({ enabled: false, current_password: password }),
+            body: JSON.stringify({ enabled: false, current_password: input.value, security_code: factor }),
         });
-        const data = await res.json();
-        if (res.ok) {
-            await refreshMfaStatusFromServer();
-        } else {
-            alert(parseApiDetail(data, ui.could_not_disable_mfa));
+        if (!response.ok) {
+            error.textContent = parseApiDetail(await response.json(), ui.could_not_disable_mfa);
+            error.hidden = false;
+            return;
         }
-    } catch (e) {
-        console.error('Error disabling MFA:', e);
-        alert(ui.network_error_while_disabling_mfa);
+        updateMfaUI(false);
+        await refreshMfaStatusFromServer();
+        loadAccountSecurity();
+        $('#mfa-toggle-btn').focus();
+    } catch {
+        error.textContent = ui.network_error_while_disabling_mfa;
+        error.hidden = false;
     } finally {
-        setMfaToggleLoading(false);
+        button.disabled = false;
     }
 }
 
 export function toggleMfa() {
-    if (isMfaEnabled) {
-        disableMfa();
-    } else {
+    if (!isMfaEnabled) {
         openMfaSetup();
+        return;
     }
-}
-async function loadNotificationPreferences() {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-    try {
-        const res = await fetch('/api/v1/users/me/notifications', { headers: { Authorization: `Bearer ${token}` } });
-        if (res.ok) {
-            const prefs = await res.json();
-            document.querySelectorAll('.notification-toggle').forEach(toggle => {
-                const key = toggle.dataset.key;
-                if (key && prefs[key] !== undefined) {
-                    toggle.checked = prefs[key];
-                }
-            });
-        }
-    } catch (e) {
-        console.error('Failed to load notification preferences:', e);
+    const form = $('#mfa-disable-form');
+    if (!form.hidden) {
+        closeMfaDisableForm();
+        return;
     }
-}
-
-async function updateNotificationPreference() {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-    try {
-        const payload = {};
-        document.querySelectorAll('.notification-toggle').forEach(toggle => {
-            const k = toggle.dataset.key;
-            payload[k] = toggle.checked;
-        });
-        
-        const res = await fetch('/api/v1/users/me/notifications', {
-            method: 'PATCH',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-            if (typeof showToast === 'function') {
-                showToast(ui.notification_preferences_updated, 'success');
-            }
-        } else {
-            if (typeof showToast === 'function') {
-                showToast(ui.failed_to_update_preferences, 'error');
-            }
-        }
-    } catch (e) {
-        console.error('Failed to update notification preferences:', e);
-    }
+    form.hidden = false;
+    $('#mfa-toggle-btn').setAttribute('aria-expanded', 'true');
+    $('#mfa-disable-password').focus();
 }
 
 function initNotificationsPage() {
-    loadNotificationPreferences();
-    document.querySelectorAll('.notification-toggle').forEach(toggle => {
-        toggle.addEventListener('change', () => updateNotificationPreference());
+    const section = $('#notifications');
+    if (!section) return;
+    const toggles = [...section.querySelectorAll('.notification-toggle[data-key]')];
+    const status = section.querySelector('#notification-save-status');
+    const retry = section.querySelector('#notification-retry');
+    let saved;
+    let feedbackRow;
+
+    function setStatus(state, message) {
+        status.dataset.state = state;
+        status.textContent = message;
+    }
+
+    async function request(method, preferences) {
+        const response = await fetch('/api/v1/users/me/notifications', {
+            method,
+            headers: authHeaders(),
+            cache: 'no-store',
+            body: preferences ? JSON.stringify(preferences) : undefined,
+        });
+        if (!response.ok) throw new Error('Notification preferences unavailable');
+        return response.json();
+    }
+
+    function render(preferences) {
+        for (const toggle of toggles) toggle.checked = preferences[toggle.dataset.key];
+    }
+
+    async function load() {
+        for (const toggle of toggles) toggle.disabled = true;
+        retry.hidden = true;
+        setStatus('loading', ui.notification_preferences_loading);
+        try {
+            saved = await request('GET');
+            render(saved);
+            for (const toggle of toggles) toggle.disabled = false;
+            setStatus('ready', ui.settings_notifications_autosave);
+        } catch {
+            setStatus('error', ui.notification_preferences_load_error);
+            retry.hidden = false;
+        }
+    }
+
+    for (const toggle of toggles) {
+        toggle.addEventListener('change', async () => {
+            const restoreFocus = document.activeElement === toggle;
+            const label = document.getElementById(toggle.id + '-label').textContent;
+            const key = toggle.dataset.key;
+            if (feedbackRow) delete feedbackRow.dataset.saveState;
+            feedbackRow = toggle.closest('.settings-notification-row');
+            feedbackRow.dataset.saveState = 'saving';
+            for (const input of toggles) input.disabled = true;
+            setStatus('loading', ui.notification_preferences_saving);
+            try {
+                saved = await request('PATCH', { ...saved, [key]: toggle.checked });
+                if (key === 'in_app_alerts') {
+                    window.dispatchEvent(new CustomEvent('in-app-alerts-changed', { detail: saved[key] }));
+                }
+                const message = saved[key] ? ui.notification_preference_enabled : ui.notification_preference_disabled;
+                feedbackRow.dataset.saveState = 'saved';
+                setStatus('saved', message.replace('{name}', () => label));
+            } catch {
+                feedbackRow.dataset.saveState = 'error';
+                setStatus('error', ui.notification_preference_rollback.replace('{name}', () => label));
+            } finally {
+                render(saved);
+                for (const input of toggles) input.disabled = false;
+                if (restoreFocus && document.activeElement === document.body && section.classList.contains('active')) {
+                    toggle.focus();
+                }
+            }
+        });
+    }
+
+    retry.addEventListener('click', load);
+    load();
+}
+
+function initProfileAvatar() {
+    const fileInput = $('#profile-avatar-file');
+    if (!fileInput) return;
+    const upload = $('#profile-avatar-upload');
+    const uploadLabel = $('#profile-avatar-upload-label');
+    const photo = $('#profile-avatar-photo');
+    const placeholder = $('#profile-avatar-placeholder');
+    const status = $('#profile-avatar-status');
+    let photoUrl;
+
+    const showPhoto = (blob) => {
+        if (photoUrl) URL.revokeObjectURL(photoUrl);
+        photoUrl = blob ? URL.createObjectURL(blob) : null;
+        if (photoUrl) photo.src = photoUrl;
+        else photo.removeAttribute('src');
+        photo.hidden = !photoUrl;
+        placeholder.hidden = !!photoUrl;
+        uploadLabel.textContent = photoUrl ? ui.avatar_replace : ui.avatar_upload;
+    };
+
+    const request = async (method, file) => {
+        upload.disabled = true;
+        status.dataset.error = 'false';
+        status.textContent = method === 'GET' ? '' : ui.avatar_uploading;
+        try {
+            const response = await fetch('/api/v1/users/me/avatar', {
+                method,
+                headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+                body: file,
+            });
+            if (!response.ok) {
+                status.dataset.error = 'true';
+                status.textContent = response.status === 413 ? ui.avatar_too_large
+                    : response.status === 415 ? ui.avatar_invalid_image : ui.avatar_request_failed;
+                return;
+            }
+            const photo = response.status === 204 ? null : await response.blob();
+            showPhoto(photo);
+            if (method !== 'GET') {
+                document.dispatchEvent(new CustomEvent('profileAvatarChanged', { detail: photo }));
+                status.textContent = ui.avatar_saved;
+            }
+        } catch {
+            status.dataset.error = 'true';
+            status.textContent = ui.avatar_request_failed;
+        } finally {
+            upload.disabled = false;
+        }
+    };
+
+    upload.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        fileInput.value = '';
+        if (!file) return;
+        if (file.size > 4 * 1024 * 1024) {
+            status.dataset.error = 'true';
+            status.textContent = ui.avatar_too_large;
+            return;
+        }
+        request('PUT', file);
     });
+    request('GET');
 }
 
 
@@ -1090,9 +1155,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const sync = (user) => {
         const points = user.points || 0;
         localStorage.setItem('user_xp', String(points));
-        updateProgressPanel(points);
+        const username = $('#profile-account-username');
+        if (username && user.username) username.textContent = user.username;
+        const memberSince = $('#profile-account-created');
+        if (memberSince && user.created_at) {
+            const date = user.created_at.slice(0, 10);
+            const joined = new Date(date);
+            const lang = document.documentElement.lang;
+            memberSince.dateTime = date;
+            memberSince.textContent = lang === 'ka'
+                ? `${joined.getUTCDate()} ${ui.months[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`
+                : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(joined);
+        }
 
         if (user.email) {
+            const mfaEmail = $('#security-mfa-email');
+            if (mfaEmail) mfaEmail.textContent = user.email;
             const emailInput = $('#email-input');
             if (emailInput) emailInput.value = user.email;
             localStorage.setItem('user_email', user.email);
@@ -1109,14 +1187,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (input) input.value = name;
             const profileName = $('#user-fullname');
             if (profileName) profileName.innerText = name;
-            const avatarName = $('#profile-avatar-name-display');
-            if (avatarName) avatarName.innerText = name;
-            captureSettingsBaseline();
-        } else {
-            const avatarName = $('#profile-avatar-name-display');
-            if (avatarName) avatarName.innerText = saved.displayName;
-            captureSettingsBaseline();
         }
+        for (const [key, selector] of Object.entries(profileDetailFields)) {
+            if (!Object.hasOwn(user, key)) continue;
+            const input = $(selector);
+            const value = user[key] || '';
+            if (input.value.trim() === (savedProfileDetails[key] || '')) input.value = value;
+            savedProfileDetails[key] = value;
+        }
+        captureSettingsBaseline();
 
         // Sync MFA UI state with user database record
         if (user.hasOwnProperty('is_mfa_enabled')) {
@@ -1142,18 +1221,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const eInput = $('#email-input');
     if (eInput) eInput.value = localStorage.getItem('user_email') || saved.email || '';
 
-    if (saved.editorTheme) setCustomSelectByHiddenId('editor-theme-select', saved.editorTheme);
-    if (saved.editorFont) setCustomSelectByHiddenId('editor-font-select', saved.editorFont);
-    if (saved.terminalTyping) setCustomSelectByHiddenId('terminal-typing-select', saved.terminalTyping);
-    if (saved.terminalCursorStyle) setCustomSelectByHiddenId('terminal-cursor-style', saved.terminalCursorStyle);
-    if (saved.terminalCursorBlink) setCustomSelectByHiddenId('terminal-cursor-blink', saved.terminalCursorBlink);
-    if (saved.terminalFontSize) setCustomSelectByHiddenId('terminal-font-size', String(saved.terminalFontSize));
-
-    // Profile progress from cache when API user is not loaded yet
-    const cachedPoints = parseInt(localStorage.getItem('user_xp') || '0', 10);
-    if (!window.currentUser) {
-        updateProgressPanel(cachedPoints);
-    }
 
     const defaultName = localStorage.getItem('full_name') || localStorage.getItem('username') || '';
     const dInput = $('#display-name-input');
@@ -1170,6 +1237,7 @@ document.addEventListener('DOMContentLoaded', () => {
     captureSettingsBaseline();
 
     if (window.currentUser) sync(window.currentUser);
+    initProfileAvatar();
 
     refreshMfaStatusFromServer();
 
@@ -1186,19 +1254,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.settings-nav-item').forEach((item) => {
         item.addEventListener('click', (e) => {
             const tab = item.getAttribute('data-tab');
-            if (!tab || !sections[tab]) return;
+            if (!tab || !sections[tab] || tab === 'preferences') return;
             e.preventDefault();
             switchTab(tab, item);
         });
     });
-
-    const toggle = document.getElementById('mobileSettingsToggle');
-    const sidebar = document.querySelector('.settings-sidebar');
-    if (toggle && sidebar) {
-        toggle.addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-        });
-    }
 
     const initialTab = getTabFromPath();
     if (initialTab) {

@@ -6,6 +6,7 @@ import ssl
 from datetime import timedelta
 from email.header import Header
 from email.mime.text import MIMEText
+from email.utils import formataddr
 
 from app.core.config import settings
 from app.db.session import utc_now
@@ -18,17 +19,21 @@ def generate_otp(length: int = 6) -> str:
 
 
 def send_email_otp(email_address: str, otp: str) -> bool:
+    return send_email(
+        email_address, "Securithon Lab Verification Code",
+        f"Your verification code is: {otp}\nThis code is valid for 5 minutes.",
+    )
+
+
+def send_email(email_address: str, subject: str, body: str) -> bool:
     if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
         return False
 
     try:
-        subject = "Securithon Lab Verification Code"
-        body = f"Your verification code is: {otp}\nThis code is valid for 5 minutes."
-
         message = MIMEText(body, "plain", "utf-8")
         message["Subject"] = Header(subject, "utf-8")
-        message["From"]    = Header(f"{settings.SMTP_SENDER_NAME} <{settings.SMTP_USER}>", "utf-8")
-        message["To"]      = Header(email_address, "utf-8")
+        message["From"] = formataddr((settings.SMTP_SENDER_NAME, settings.SMTP_USER))
+        message["To"] = email_address
 
         context = ssl.create_default_context()
         if settings.SMTP_PORT == 465:

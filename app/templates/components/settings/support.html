@@ -1,0 +1,47 @@
+{% set labels = tr.client %}
+<section id="support" class="settings-section settings-tab {% if active_settings_tab == 'support' %}active{% endif %}" aria-labelledby="current-section-title">
+    <div class="support-layout">
+        <section class="glass-panel settings-card support-inbox" aria-labelledby="support-inbox-title">
+            <header class="support-heading">
+                <h3 id="support-inbox-title">{{ labels['support_requests'] }}</h3>
+            </header>
+            <div class="support-inbox-body">
+                <div class="support-inbox-tools">
+                    <button id="support-staff" class="btn btn-secondary" type="button" hidden>{{ labels['support_staff'] }}</button>
+                    <button id="support-archives" class="btn btn-secondary" type="button" hidden>{{ labels['support_archives'] }}</button>
+                    <button id="support-new" class="btn btn-secondary" type="button"><i class="fas fa-plus" aria-hidden="true"></i> {{ labels['support_new'] }}</button>
+                </div>
+                <div id="support-tickets" class="support-tickets"></div>
+                <button id="support-more" class="btn btn-secondary" type="button" hidden>{{ labels['support_more'] }}</button>
+            </div>
+        </section>
+
+        <section class="glass-panel settings-card support-conversation" aria-labelledby="support-subject">
+            <header class="support-heading">
+                <div class="support-thread-title">
+                    <h3 id="support-subject">{{ labels['support_new'] }}</h3>
+                    <span id="support-status" class="support-status" hidden></span>
+                </div>
+                <div class="support-actions">
+                    <button id="support-resolve" class="btn btn-secondary" type="button" hidden></button>
+                    <button id="support-archive" class="btn btn-secondary" type="button" hidden>{{ labels['support_archive'] }}</button>
+                </div>
+            </header>
+            <p id="support-expiry" class="support-expiry" hidden></p>
+            <div id="support-messages" class="support-messages" role="log" hidden></div>
+            <form id="support-compose" class="support-compose">
+                <label id="support-subject-field" for="support-subject-input">{{ labels['support_subject'] }}
+                    <input id="support-subject-input" class="form-control" maxlength="120" required>
+                </label>
+                <label for="support-message">{{ labels['support_message'] }}</label>
+                <textarea id="support-message" class="form-control" maxlength="4000" rows="3" required
+                          aria-describedby="support-privacy"></textarea>
+                <div class="support-compose-footer">
+                    <p id="support-privacy">{{ labels['support_privacy'] }}</p>
+                    <button class="btn btn-primary" type="submit">{{ labels['support_send'] }} <i class="fas fa-paper-plane" aria-hidden="true"></i></button>
+                </div>
+            </form>
+            <p id="support-feedback" role="status"></p>
+        </section>
+    </div>
+</section>

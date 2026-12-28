@@ -218,6 +218,10 @@ def test_email_mfa_login_and_disable_require_confirmation(client, normal_user, o
     assert client.post(login, data=credentials, headers={"X-MFA-Code": code}).status_code == 400
     assert client.put(profile + "/mfa-email", headers=headers, json={"enabled": False}).status_code == 400
     payload = {"enabled": False, "current_password": credentials["password"]}
+    assert client.put(profile + "/mfa-email", headers=headers, json=payload).status_code == 400
+    assert client.post(profile + "/security/email-code", headers=headers,
+                       json={"password": credentials["password"]}).status_code == 200
+    payload["security_code"] = outbox[-1]
     assert client.put(profile + "/mfa-email", headers=headers, json=payload).status_code == 200
     assert client.get(profile, headers=headers).json()["is_mfa_enabled"] is False
 

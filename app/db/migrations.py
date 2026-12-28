@@ -9,6 +9,14 @@ logger = logging.getLogger(__name__)
 
 
 USER_COLUMN_MIGRATIONS: dict[str, str] = {
+    "notification_language": "ALTER TABLE users ADD COLUMN notification_language VARCHAR(2) NOT NULL DEFAULT 'en'",
+    "public_profile_visible": "ALTER TABLE users ADD COLUMN public_profile_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "public_avatar_visible": "ALTER TABLE users ADD COLUMN public_avatar_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "public_bio_visible": "ALTER TABLE users ADD COLUMN public_bio_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "public_links_visible": "ALTER TABLE users ADD COLUMN public_links_visible BOOLEAN NOT NULL DEFAULT TRUE",
+    "leaderboard_alias": "ALTER TABLE users ADD COLUMN leaderboard_alias VARCHAR(32)",
+    "mentor_history_enabled": "ALTER TABLE users ADD COLUMN mentor_history_enabled BOOLEAN NOT NULL DEFAULT TRUE",
+    "mentor_history_revision": "ALTER TABLE users ADD COLUMN mentor_history_revision INTEGER NOT NULL DEFAULT 0",
     "sms_otp": "ALTER TABLE users ADD COLUMN sms_otp TEXT",
     "otp_expires_at": "ALTER TABLE users ADD COLUMN otp_expires_at TIMESTAMP",
     "session_version": "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0",
@@ -24,7 +32,11 @@ USER_COLUMN_MIGRATIONS: dict[str, str] = {
     "leaderboard_clean_code_count": "ALTER TABLE users ADD COLUMN leaderboard_clean_code_count INTEGER DEFAULT 0",
     "leaderboard_current_rank": "ALTER TABLE users ADD COLUMN leaderboard_current_rank INTEGER",
     "leaderboard_previous_rank": "ALTER TABLE users ADD COLUMN leaderboard_previous_rank INTEGER",
-    "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{\"email_security\": true, \"email_labs\": true, \"email_rank\": true, \"email_ai_quota\": true, \"in_app_alerts\": true}'",
+    "avatar_photo": "ALTER TABLE users ADD COLUMN avatar_photo TEXT",
+    "profile_bio": "ALTER TABLE users ADD COLUMN profile_bio TEXT",
+    "github_url": "ALTER TABLE users ADD COLUMN github_url TEXT",
+    "portfolio_url": "ALTER TABLE users ADD COLUMN portfolio_url TEXT",
+    "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{}'",
 }
 
 CHALLENGE_ATTEMPT_COLUMN_MIGRATIONS: dict[str, str] = {
@@ -54,6 +66,13 @@ def run_db_migrations(engine: Engine) -> None:
                 continue
             logger.info("Applying lightweight DB migration for users.%s", column_name)
             conn.execute(text(statement))
+
+    if "support_tickets" in table_names:
+        columns = {column["name"] for column in inspector.get_columns("support_tickets")}
+        if "archived_at" not in columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE support_tickets ADD COLUMN archived_at TIMESTAMP"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_support_tickets_archived_at ON support_tickets (archived_at)"))
 
     if "challenge_attempts" not in table_names:
         return

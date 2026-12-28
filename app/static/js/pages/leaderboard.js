@@ -3,6 +3,8 @@
    Renders a real, XP-ranked leaderboard from the backend.
    ═══════════════════════════════════════════════════════════ */
 
+import { loadAccountAvatars } from '../utils/avatars.js?v=3';
+
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 10;
 const MAX_RANKS = 100;
@@ -46,9 +48,15 @@ function metricMarkup(value) {
     return `<span class="lb-metric">${numberFormat.format(value)}</span>`;
 }
 
-function avatarMarkup(name) {
+function avatarMarkup(entry, name) {
     const initials = Array.from(name).slice(0, 2).join('').toUpperCase();
-    return `<span class="lb-avatar" aria-hidden="true">${escapeHtml(initials)}</span>`;
+    const photo = entry.has_avatar ? ` data-avatar-username="${escapeHtml(entry.username)}"` : '';
+    return `<span class="lb-avatar" aria-hidden="true"${photo}>${escapeHtml(initials)}</span>`;
+}
+
+function playerName(entry, name) {
+    if (!entry.profile_visible) return `<span class="lb-player-name">${escapeHtml(name)}</span>`;
+    return `<button type="button" class="lb-player-name lb-profile-trigger" data-profile="${escapeHtml(entry.username)}">${escapeHtml(name)}</button>`;
 }
 
 function rowMarkup(entry, { sticky = false } = {}) {
@@ -62,10 +70,10 @@ function rowMarkup(entry, { sticky = false } = {}) {
         <div class="${classes.join(' ')}" role="row"${sticky ? ` aria-label="${ui.your_ranking}"` : ''}>
             <span class="lb-col-rank" role="cell">${rankCell(entry.rank)}</span>
             <span class="lb-col-player" role="cell">
-                ${avatarMarkup(name)}
+                ${avatarMarkup(entry, name)}
                 <span class="lb-player-id">
-                    <span class="lb-player-line"><span class="lb-player-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span> ${meTag}</span>
-                    <span class="lb-player-handle">@${handle}</span>
+                    <span class="lb-player-line">${playerName(entry, name)} ${meTag}</span>
+                    ${entry.is_alias ? '' : `<span class="lb-player-handle">@${handle}</span>`}
                 </span>
             </span>
             <span class="lb-col-num lb-col-security" role="cell">
@@ -149,10 +157,10 @@ function renderPodium(leaders) {
                     <span>${places[rank - 1]}</span>
                 </div>
                 <div class="lb-podium-player">
-                    ${avatarMarkup(name)}
+                    ${avatarMarkup(entry, name)}
                     <div class="lb-player-id">
-                        <h3 title="${escapeHtml(name)}">${escapeHtml(name)}</h3>
-                        <span class="lb-player-handle">@${escapeHtml(entry.username)}</span>
+                        <h3>${playerName(entry, name)}</h3>
+                        ${entry.is_alias ? '' : `<span class="lb-player-handle">@${escapeHtml(entry.username)}</span>`}
                     </div>
                 </div>
                 <div class="lb-podium-score">
@@ -172,6 +180,7 @@ function renderPage(data, totalPages) {
     yourRank.textContent = me ? `#${numberFormat.format(me.rank)}` : '—';
     body.innerHTML = top.map(entry => rowMarkup(entry)).join('');
     pinned.innerHTML = showPinned ? rowMarkup(me, { sticky: true }) : '';
+    loadAccountAvatars(document.getElementById('leaderboard-page'));
     pinned.hidden = !showPinned;
     tableHead.hidden = top.length === 0 && !showPinned;
     status.hidden = !tableHead.hidden;
@@ -251,3 +260,47 @@ refresh.addEventListener('click', () => loadLeaderboard());
 document.addEventListener('visibilitychange', refreshIfVisible);
 setInterval(refreshIfVisible, REFRESH_INTERVAL_MS);
 loadLeaderboard();
+
+
+const profileDialog = document.getElementById('lb-profile');
+let profileRequest;
+profileDialog.addEventListener('close', () => profileRequest?.abort());
+document.querySelector('main').addEventListener('click', async event => {
+    const button = event.target.closest('[data-profile]');
+    if (!button) return;
+
+    profileRequest?.abort();
+    const request = new AbortController();
+    profileRequest = request;
+    const name = document.getElementById('lb-profile-name');
+    const bio = document.getElementById('lb-profile-bio');
+    const links = document.getElementById('lb-profile-links');
+    name.textContent = button.textContent;
+    bio.textContent = '…';
+    links.replaceChildren();
+    profileDialog.showModal();
+    try {
+        const response = await fetch('/api/v1/users/profiles/' + encodeURIComponent(button.dataset.profile), {
+            cache: 'no-store', signal: request.signal,
+            headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
+        });
+        if (!response.ok) throw new Error();
+        const profile = await response.json();
+        if (request.signal.aborted) return;
+        name.textContent = profile.full_name || profile.username;
+        bio.textContent = profile.bio || '';
+        for (const [address, label] of [[profile.github_url, 'GitHub'], [profile.portfolio_url, ui.security_profile_portfolio]]) {
+            if (!address) continue;
+            const url = new URL(address);
+            if (!['https:', 'http:'].includes(url.protocol)) continue;
+            const link = document.createElement('a');
+            link.href = url.href;
+            link.rel = 'noopener noreferrer';
+            link.target = '_blank';
+            link.textContent = label;
+            links.append(link);
+        }
+    } catch {
+        if (!request.signal.aborted) bio.textContent = ui.security_request_failed;
+    }
+});

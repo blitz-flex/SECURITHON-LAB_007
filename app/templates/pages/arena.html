@@ -143,7 +143,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<main id="arenaLayout" class="console-panel-hidden" data-active-track="{{ active_track | default('infrasec') }}">
+<main id="arenaLayout" class="console-panel-hidden" data-active-track="{{ active_track | default('infrasec') }}"
+      data-terminal-configured="{{ 'true' if terminal_configured else 'false' }}">
     {% include "components/arena/sidebar.html" %}
     {% include "components/arena/main_content.html" %}
     {% include "components/arena/console.html" %}

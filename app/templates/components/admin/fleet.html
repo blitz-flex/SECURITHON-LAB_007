@@ -453,6 +453,17 @@
     }
 
     /* Avatar circle */
+    .fleet-avatar {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 30px;
+        height: 30px;
+        border-radius: 7px;
+        color: var(--primary-app);
+        background: color-mix(in srgb, var(--primary-app) 12%, transparent);
+    }
+
     .session-avatar {
         width: 34px;
         height: 34px;
@@ -473,6 +484,7 @@
     /* Pulse dot on avatar */
     .session-pulse {
         position: absolute;
+        z-index: 1;
         bottom: 0;
         right: 0;
         width: 9px;

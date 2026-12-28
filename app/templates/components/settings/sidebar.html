@@ -1,8 +1,4 @@
 <aside class="settings-sidebar">
-    <div class="mobile-sidebar-toggle" id="mobileSettingsToggle" role="button" aria-haspopup="listbox" tabindex="0">
-        <span id="mobileActiveTabLabel"><i class="fas fa-user-astronaut"></i> {{ tr['public_profile'] }}</span>
-        <i class="fas fa-chevron-down toggle-chevron"></i>
-    </div>
     <div class="sidebar-nav" style="overflow-y: hidden !important; max-height: calc(100vh - 100px);">
         <span class="nav-section-label">{{ tr['account'] }}</span>
         <a href="/settings/profile" class="settings-nav-item nav-item {% if (active_settings_tab or 'profile') == 'profile' %}active{% endif %}" data-tab="profile">
@@ -17,17 +13,13 @@
             <i class="fas fa-bell"></i>
             <span>{{ tr['notifications_alerts'] }}</span>
         </a>
-
-
-        <span class="nav-section-label">{{ tr['environment'] }}</span>
-        <a href="/settings/editor" class="settings-nav-item nav-item {% if active_settings_tab == 'editor' %}active{% endif %}" data-tab="editor">
-            <i class="fas fa-code"></i>
-            <span>{{ tr['code_editor'] }}</span>
+        <a href="/settings/support" class="settings-nav-item nav-item {% if active_settings_tab == 'support' %}active{% endif %}" data-tab="support">
+            <i class="fas fa-headset" aria-hidden="true"></i>
+            <span>{{ tr.client['support_title'] }}</span>
         </a>
-        <a href="/settings/terminal" class="settings-nav-item nav-item {% if active_settings_tab == 'terminal' %}active{% endif %}" data-tab="terminal">
-            <i class="fas fa-terminal"></i>
-            <span>{{ tr['terminal_ui'] }}</span>
+        <a href="/settings/preferences" class="settings-nav-item nav-item {% if active_settings_tab == 'preferences' %}active{% endif %}" data-tab="preferences">
+            <i class="fas fa-sliders" aria-hidden="true"></i>
+            <span>{{ tr.client['preferences_title'] }}</span>
         </a>
-
     </div>
 </aside>

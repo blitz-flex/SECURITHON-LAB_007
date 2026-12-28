@@ -27,6 +27,7 @@ class UserResponse(schemas.user.User):
     id: int
     is_active: bool
     is_superuser: bool
+    has_avatar: bool = False
     last_active: Any = None
     last_ip: Any = None
     user_agent: Any = None

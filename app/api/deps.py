@@ -2,6 +2,7 @@
 FastAPI Dependency Injection helpers.
 Uses CRUDUser repository for user look-ups — no raw db.query() here.
 """
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Cookie, Depends, HTTPException, Request, Response, status
@@ -34,6 +35,7 @@ def authenticate_token(
     *,
     token: str,
     authenticate_value: str = "Bearer",
+    request: Request | None = None,
 ) -> tuple[User, list[str]]:
     """Decode a JWT and return the matching active user plus token scopes."""
     try:
@@ -56,11 +58,23 @@ def authenticate_token(
     from app.crud import user as user_crud  # local import avoids circular imports
     db_user = user_crud.get_by_username(db, username=username)
     if not db_user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(status_code=401, detail="Session expired")
     if payload.get("ver") != db_user.session_version:
         raise HTTPException(status_code=401, detail="Session expired")
     if not db_user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
+    session_id = payload.get("sid")
+    if session_id is not None:
+        from app.services.account_sessions import get_session
+        account_session = get_session(db, db_user, session_id)
+        if account_session is None:
+            raise HTTPException(status_code=401, detail="Session expired")
+        if request is not None:
+            request.state.account_session_id = account_session.id
+            now = utc_now()
+            if now - account_session.last_active >= timedelta(minutes=1):
+                account_session.last_active = now
+                db.commit()
     return db_user, token_scopes
 
 
@@ -85,6 +99,7 @@ def get_current_user(
         db,
         token=token,
         authenticate_value=authenticate_value,
+        request=request,
     )
 
     # ── Scope enforcement ────────────────────────────────────────────────────
@@ -99,7 +114,6 @@ def get_current_user(
             )
 
     # ── Activity tracking via repository ─────────────────────────────────────
-    from datetime import timedelta
     if db_user.last_active and utc_now() - db_user.last_active < timedelta(minutes=1):
         return db_user
     client_ip = request.client.host if request.client else "127.0.0.1"

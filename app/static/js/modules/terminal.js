@@ -65,19 +65,11 @@ export class Terminal {
             termTheme.green = '#b8bb26';
         }
 
-        const fontMap = {
-            'jetbrains': '"JetBrains Mono", monospace',
-            'fira': '"Fira Code", monospace',
-            'roboto': '"Roboto Mono", monospace',
-            'source': '"Source Code Pro", monospace',
-            'consolas': 'Consolas, monospace'
-        };
-
         this.xterm = new window.Terminal({
             cursorBlink: settings.terminalCursorBlink !== 'false',
             cursorStyle: settings.terminalCursorStyle || 'underline',
             theme: termTheme,
-            fontFamily: fontMap[settings.editorFont] || '"JetBrains Mono", monospace',
+            fontFamily: '"JetBrains Mono", monospace',
             fontSize: settings.terminalFontSize || 13,
             lineHeight: 1.2,
             letterSpacing: 0.5,

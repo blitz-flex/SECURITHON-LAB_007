@@ -3,18 +3,23 @@ Users Router
 Uses CRUDUser repository — no direct db.query() calls here.
 MFA request/response schemas are defined locally (small, endpoint-specific models).
 """
+from base64 import b64decode, b64encode
+from io import BytesIO
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
+from app.services.account_security import require_confirmation
+from app.services import notifications
 from app.api import deps
-from app.core.security import verify_password
 from app.core.email import issue_code, consume_code
-from app.models.user import User
+from app.models.user import AccountAuthenticator, AccountNotification, AccountRecoveryCode, User
 from app.services.tactical_stats_service import (
     compute_tactical_stats,
     leaderboard_lab_ids,
@@ -31,6 +36,7 @@ class MfaCodeVerify(BaseModel):
 
 class MfaToggle(BaseModel):
     enabled: bool
+    security_code: str = Field(default="", max_length=60)
     current_password: str = ""
 
 class NotificationPreferences(BaseModel):
@@ -39,6 +45,7 @@ class NotificationPreferences(BaseModel):
     email_rank: bool
     email_ai_quota: bool
     in_app_alerts: bool
+    email_maintenance: bool = notifications.DEFAULT_PREFERENCES["email_maintenance"]
 
 
 class LabProgressSync(BaseModel):
@@ -47,13 +54,102 @@ class LabProgressSync(BaseModel):
 
 # ── Profile ──────────────────────────────────────────────────────────────────
 
-@router.get("/me", response_model=schemas.user.User)
+@router.get("/me", response_model=schemas.user.CurrentUserProfile)
 def read_user_me(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Return the currently authenticated user's profile."""
     return current_user
+
+
+@router.get("/me/security-events", response_model=list[schemas.user.SecurityEvent])
+def read_security_events(
+    response: Response,
+    current_user: User = Depends(deps.get_current_user),
+    db: Session = Depends(deps.get_db),
+):
+    """Return the signed-in user's recent account security events."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return crud.user.get_recent_security_events(db, current_user.id)
+
+
+AVATAR_MAX_BYTES = 4 * 1024 * 1024
+AVATAR_MAX_PIXELS = 16_000_000
+AVATAR_CACHE_HEADERS = {"Cache-Control": "private, no-store"}
+
+
+async def read_avatar_upload(request: Request) -> bytes:
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > AVATAR_MAX_BYTES:
+            raise HTTPException(413, "AVATAR_TOO_LARGE")
+        data.extend(chunk)
+    return bytes(data)
+
+
+def avatar_response(photo: str | None) -> Response:
+    if not photo:
+        return Response(status_code=204, headers=AVATAR_CACHE_HEADERS)
+    return Response(b64decode(photo), media_type="image/jpeg", headers=AVATAR_CACHE_HEADERS)
+
+
+@router.get("/me/avatar", response_class=Response)
+def read_avatar(current_user: User = Depends(deps.get_current_user)) -> Response:
+    return avatar_response(current_user.avatar_photo)
+
+
+@router.get("/avatars/{username}", response_class=Response)
+def read_account_avatar(
+    username: str,
+    viewer: User = Depends(deps.get_current_user),
+    db: Session = Depends(deps.get_db),
+) -> Response:
+    photo = crud.user.get_avatar_photo(db, username, include_private=viewer.is_superuser or viewer.username == username)
+    return avatar_response(photo)
+
+
+@router.get("/profiles/{username}")
+def read_visible_profile(username: str, response: Response, db: Session = Depends(deps.get_db),
+                         viewer: User = Depends(deps.get_current_user)):
+    profile = crud.user.get_by_username(db, username)
+    if not profile or not profile.is_active or (
+        viewer.id != profile.id and (not profile.public_profile_visible or profile.leaderboard_alias)
+    ):
+        raise HTTPException(404, "Profile not found")
+    response.headers["Cache-Control"] = "private, no-store"
+    own = viewer.id == profile.id
+    return {
+        "username": profile.username, "full_name": profile.full_name,
+        "bio": profile.profile_bio if own or profile.public_bio_visible else None,
+        "github_url": profile.github_url if own or profile.public_links_visible else None,
+        "portfolio_url": profile.portfolio_url if own or profile.public_links_visible else None,
+        "has_avatar": bool(profile.has_avatar and (own or profile.public_avatar_visible)),
+    }
+
+
+@router.put("/me/avatar", response_class=Response)
+def update_avatar(
+    current_user: User = Depends(deps.get_current_user),
+    upload: bytes = Depends(read_avatar_upload),
+    db: Session = Depends(deps.get_db),
+) -> Response:
+    try:
+        with Image.open(BytesIO(upload), formats=("JPEG", "PNG", "WEBP")) as image:
+            if image.width * image.height > AVATAR_MAX_PIXELS:
+                raise HTTPException(413, "AVATAR_TOO_LARGE")
+            normalized = ImageOps.fit(ImageOps.exif_transpose(image).convert("RGB"), (256, 256))
+            output = BytesIO()
+            normalized.save(output, format="JPEG", quality=86)
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(413, "AVATAR_TOO_LARGE") from exc
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as exc:
+        raise HTTPException(415, "AVATAR_INVALID_IMAGE") from exc
+
+    photo = output.getvalue()
+    current_user.avatar_photo = b64encode(photo).decode("ascii")
+    db.commit()
+    return Response(photo, media_type="image/jpeg", headers=AVATAR_CACHE_HEADERS)
 
 
 @router.get("/me/tactical-stats", response_model=dict)
@@ -99,8 +195,11 @@ def read_leaderboard(
         )
         return {
             "rank": user.rank,
-            "username": user.username,
-            "full_name": user.full_name or user.username,
+            "username": user.leaderboard_alias or user.username,
+            "full_name": user.leaderboard_alias or (user.full_name if user.public_profile_visible else None) or user.username,
+            "has_avatar": bool(user.has_avatar and user.public_profile_visible and user.public_avatar_visible and not user.leaderboard_alias),
+            "profile_visible": bool(user.public_profile_visible and not user.leaderboard_alias),
+            "is_alias": bool(user.leaderboard_alias),
             "points": points,
             "labs_solved": solved,
             "labs_total": total_labs,
@@ -137,7 +236,7 @@ def sync_lab_progress(
     return compute_tactical_stats(current_user)
 
 
-@router.put("/me", response_model=schemas.user.User)
+@router.put("/me", response_model=schemas.user.CurrentUserProfile)
 def update_user_me(
     *,
     db: Session = Depends(deps.get_db),
@@ -145,24 +244,13 @@ def update_user_me(
     user_in: schemas.user.UserProfileUpdate,
 ) -> Any:
     """Update display name, email, and/or password for the current user."""
-    if user_in.email and user_in.email != current_user.email:
-        if not user_in.current_password or not verify_password(user_in.current_password, current_user.hashed_password):
-            raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    email_changed = user_in.email and user_in.email != current_user.email
+    if email_changed or user_in.password:
+        require_confirmation(db, current_user, user_in.current_password or "", user_in.security_code)
+    if email_changed:
         existing = crud.user.get_by_email(db, email=user_in.email)
         if existing and existing.id != current_user.id:
-            raise HTTPException(
-                status_code=400,
-                detail="EMAIL_ALREADY_REGISTERED",
-            )
-
-    if user_in.password:
-        if not user_in.current_password or not verify_password(
-            user_in.current_password, current_user.hashed_password
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="INCORRECT_CURRENT_PASSWORD",
-            )
+            raise HTTPException(400, "EMAIL_ALREADY_REGISTERED")
     updated = crud.user.update_profile(db, db_user=current_user, obj_in=user_in)
     if user_in.password:
         from app.core.sandbox import sandbox_manager
@@ -216,8 +304,9 @@ def toggle_mfa(
     """Enable or disable MFA for the current user."""
     if mfa_in.enabled:
         raise HTTPException(400, "Verify the email code to enable MFA")
-    if not verify_password(mfa_in.current_password, current_user.hashed_password):
-        raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    require_confirmation(db, current_user, mfa_in.current_password, mfa_in.security_code)
+    if db.get(AccountAuthenticator, current_user.id) is None:
+        db.execute(delete(AccountRecoveryCode).where(AccountRecoveryCode.user_id == current_user.id))
     crud.user.set_mfa_enabled(db, db_user=current_user, enabled=mfa_in.enabled)
     status_str = "enabled" if mfa_in.enabled else "disabled"
     return {"status": "success", "message": f"MFA {status_str} successfully."}
@@ -245,9 +334,7 @@ def get_notifications(
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """Fetch current notification preferences."""
-    import json
-    prefs_str = current_user.notification_preferences or '{"email_security": true, "email_labs": true, "email_rank": true, "email_ai_quota": true, "in_app_alerts": true}'
-    return json.loads(prefs_str)
+    return notifications.preferences(current_user)
 
 
 @router.patch("/me/notifications", response_model=NotificationPreferences)
@@ -258,11 +345,40 @@ def update_notifications(
     prefs_in: NotificationPreferences,
 ) -> Any:
     """Update notification preferences."""
-    import json
-    prefs_dict = prefs_in.dict()
-    current_user.notification_preferences = json.dumps(prefs_dict)
-    db.add(current_user)
+    prefs = {**notifications.preferences(current_user), **prefs_in.model_dump(exclude_unset=True)}
+    notifications.apply_preferences(db, current_user, prefs)
     db.commit()
-    db.refresh(current_user)
-    return prefs_dict
+    return prefs
 
+
+@router.get("/me/notices")
+def read_notices(
+    response: Response,
+    request: Request,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    language = "ka" if request.cookies.get("language") == "ka" else "en"
+    if current_user.notification_language != language:
+        current_user.notification_language = language
+        db.commit()
+    if not notifications.preferences(current_user)["in_app_alerts"]:
+        return []
+    items = db.scalars(select(AccountNotification).where(
+        AccountNotification.user_id == current_user.id, AccountNotification.unread.is_(True),
+    ).order_by(AccountNotification.id).limit(5))
+    return [notifications.notification_text(item, language) for item in items]
+
+
+@router.post("/me/notices/{notification_id}/read", status_code=204)
+def mark_notice_read(
+    notification_id: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+):
+    db.execute(update(AccountNotification).where(
+        AccountNotification.user_id == current_user.id, AccountNotification.id == notification_id,
+    ).values(unread=False))
+    db.commit()
+    return Response(status_code=204)

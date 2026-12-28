@@ -11,12 +11,13 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.user import User
+from app.models.user import AIMentorQuota, User
 from app.services.ai_mentor_quota_service import (
     get_initial_quota_info,
     get_or_create_quota,
@@ -82,6 +83,8 @@ class ChatRequest(BaseModel):
     mode: Literal["socratic", "step_by_step", "analyze_code"] = "socratic"
     language: Literal["en", "ka"] | None = None
     check_feedback: str | None = Field(default=None, max_length=1024)
+    history_revision: int | None = Field(default=None, ge=0)
+    save_history: bool = True
 
     @field_validator("messages")
     @classmethod
@@ -101,11 +104,55 @@ class QuotaInfo(BaseModel):
     reset_at: datetime
 
 
+class HistoryPrivacy(BaseModel):
+    enabled: bool
+    revision: int
+
+
 class ChatResponse(BaseModel):
     reply: str
     answered: bool = True
     points: int | None = None
     quota: QuotaInfo | None = None
+    history_saved: bool = False
+    history_privacy: HistoryPrivacy | None = None
+
+
+class HistoryPreference(BaseModel):
+    enabled: bool
+
+
+def _history_privacy(user: User) -> HistoryPrivacy:
+    return HistoryPrivacy(enabled=user.mentor_history_enabled, revision=user.mentor_history_revision)
+
+
+@router.get("/history", response_model=HistoryPrivacy)
+def read_history_privacy(current_user: User = Depends(deps.get_current_user)) -> HistoryPrivacy:
+    return _history_privacy(current_user)
+
+
+@router.put("/history", response_model=HistoryPrivacy)
+def update_history_privacy(
+    preference: HistoryPreference,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> HistoryPrivacy:
+    current_user.mentor_history_enabled = preference.enabled
+    db.commit()
+    return _history_privacy(current_user)
+
+
+@router.delete("/history", response_model=HistoryPrivacy)
+def clear_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> HistoryPrivacy:
+    db.execute(update(User).where(User.id == current_user.id).values(
+        mentor_history_revision=User.mentor_history_revision + 1,
+    ))
+    db.execute(update(AIMentorQuota).where(AIMentorQuota.user_id == current_user.id).values(chat_history=None))
+    db.commit()
+    return _history_privacy(current_user)
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -234,6 +281,7 @@ async def chat_with_mentor(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Challenge '{request.challenge_id}' not found.")
 
     user_id = current_user.id
+    initial_privacy = _history_privacy(current_user)
     quota = get_or_create_quota(db, user_id=user_id, challenge_id=request.challenge_id)
     quota_info = get_quota_info(quota)
     quota_id = quota.id
@@ -274,11 +322,22 @@ async def chat_with_mentor(
         )
 
     questions = [m.model_dump() for m in request.messages if m.role == "user"]
-    quota = increment_quota_after_success(db, quota_id, questions)
+    # Serialize history writes with account-level deletion on PostgreSQL.
+    current_user = db.execute(
+        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
+    ).scalar_one()
+    privacy = _history_privacy(current_user)
+    can_save = (
+        request.save_history and initial_privacy.enabled and privacy.enabled
+        and initial_privacy.revision == privacy.revision
+        and (request.history_revision is None or request.history_revision == privacy.revision)
+    )
+    quota = increment_quota_after_success(db, quota_id, questions, history_revision=privacy.revision if can_save else None)
     if quota is None:
         current = get_quota(db, user_id=user_id, challenge_id=request.challenge_id)
         raise quota_exceeded(get_quota_info(current) if current else get_initial_quota_info())
-    return ChatResponse(reply=reply, points=points, quota=get_quota_info(quota))
+    return ChatResponse(reply=reply, points=points, quota=get_quota_info(quota),
+                        history_saved=can_save, history_privacy=_history_privacy(current_user))
 
 
 @router.get("/quota/{challenge_id}", response_model=QuotaInfo)

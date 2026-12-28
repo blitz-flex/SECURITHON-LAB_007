@@ -271,3 +271,11 @@ button[type="submit"], .submit-btn, .btn-auth, .btn-login, .btn-register {
         transform-origin: top center;
     }
 }
+
+.passkey-login {
+    margin-top: 10px;
+    border: 1px solid var(--border-glass);
+    background: #161b22;
+    color: var(--text-primary);
+}
+.passkey-login[hidden] { display: none; }

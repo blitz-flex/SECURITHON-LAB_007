@@ -1,6 +1,21 @@
 import { $, $$ } from '../utils/dom.js';
+import { readEditorSettings } from '../utils/editorPreferences.js';
 
+const themeMap = {
+    'default': 'material-darker',
+    'cyberpunk': 'monokai',
+    'high-contrast': 'darcula',
+    'dracula': 'dracula',
+    'nord': 'nord',
+    'gruvbox': 'gruvbox-dark'
+};
 export class Arena {
+    applyEditorTheme() {
+        const { editorTheme } = readEditorSettings();
+        const theme = Object.hasOwn(themeMap, editorTheme) ? themeMap[editorTheme] : themeMap.default;
+        this.editorInstance?.setOption?.('theme', theme);
+    }
+
     constructor(config) {
         this.challenges = config.challenges || {};
         this.terminal = config.terminal || null;
@@ -521,42 +536,15 @@ export class Arena {
             this.elements.editor.appendChild(input);
             this.editorInstance = { getValue: () => input.value, refresh: () => input.focus() };
         } else {
-            let settings = {};
-            try { settings = JSON.parse(localStorage.getItem('seclab_settings') || '{}') || {}; } catch {}
-            const themeMap = {
-                'default': 'material-darker',
-                'cyberpunk': 'monokai',
-                'high-contrast': 'darcula',
-                'dracula': 'dracula',
-                'nord': 'nord',
-                'gruvbox': 'gruvbox-dark'
-            };
-            const editorTheme = themeMap[settings.editorTheme] || 'material-darker';
-
-            const fontMap = {
-                'jetbrains': '"JetBrains Mono", monospace',
-                'fira': '"Fira Code", monospace',
-                'roboto': '"Roboto Mono", monospace',
-                'source': '"Source Code Pro", monospace',
-                'consolas': 'Consolas, monospace'
-            };
-            const editorFontFamily = fontMap[settings.editorFont] || '"JetBrains Mono", monospace';
-
             this.editorInstance = CodeMirror(this.elements.editor, {
                 value: editorCode,
                 mode: mode,
-                theme: editorTheme,
                 lineNumbers: true,
                 indentUnit: 4,
                 tabSize: 4,
                 lineWrapping: true,
                 viewportMargin: Infinity
             });
-
-            const editorContainer = this.elements.editor.querySelector('.CodeMirror');
-            if (editorContainer) {
-                editorContainer.style.fontFamily = editorFontFamily;
-            }
 
             challenge.vulnCode.forEach((line, index) => {
                 if (!savedCode && line?.vuln) {
@@ -565,6 +553,7 @@ export class Arena {
             });
 
         }
+        this.applyEditorTheme();
         this.elements.fileName.textContent = challenge.file;
         const rawCodeTitle = challenge.label || challenge.display_title || challenge.title || id;
         this.elements.instLabel.textContent = `Active Challenge: ${this.cleanChallengeTitle(rawCodeTitle)}`;

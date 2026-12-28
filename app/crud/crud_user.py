@@ -4,18 +4,24 @@ All database interactions for the User model live here.
 Endpoints must NOT call db.query(User) directly — use this module instead.
 """
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Optional
 import json
 import secrets
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app.db.session import utc_now
-from app.models.user import User
+from app.models.user import User, UserSecurityEvent
 from app.schemas.user import UserCreate, UserProfileUpdate
 from app.core.security import get_password_hash, verify_totp, get_current_totp_code
+
+from app.services.notifications import SECURITY_ALERTS, enqueue
+
+
+SECURITY_EVENT_RETENTION = timedelta(days=90)
 
 
 class CRUDUser:
@@ -28,6 +34,14 @@ class CRUDUser:
     def get_by_username(self, db: Session, username: str) -> Optional[User]:
         """Fetch a user by username (case-sensitive)."""
         return db.query(User).filter(User.username == username).first()
+
+    def get_avatar_photo(self, db: Session, username: str, *, include_private: bool = False) -> str | None:
+        statement = select(User.avatar_photo).where(User.username == username)
+        if not include_private:
+            statement = statement.where(User.is_active.is_(True),
+                                        User.public_profile_visible.is_(True), User.public_avatar_visible.is_(True),
+                                        User.leaderboard_alias.is_(None))
+        return db.execute(statement).scalar_one_or_none()
 
     def get_by_email(self, db: Session, email: str) -> Optional[User]:
         """Fetch a user by email address."""
@@ -43,13 +57,14 @@ class CRUDUser:
 
     # ── Create ──────────────────────────────────────────────────────────────
 
-    def create(self, db: Session, *, obj_in: UserCreate) -> User:
+    def create(self, db: Session, *, obj_in: UserCreate, session_version: int = 0) -> User:
         """Create a new user with a bcrypt-hashed password."""
         db_user = User(
             username=obj_in.username,
             email=obj_in.email,
             full_name=obj_in.full_name,
             hashed_password=get_password_hash(obj_in.password),
+            session_version=session_version,
         )
         db.add(db_user)
         db.commit()
@@ -59,14 +74,23 @@ class CRUDUser:
     # ── Update — Profile ─────────────────────────────────────────────────────
 
     def update_profile(self, db: Session, *, db_user: User, obj_in: UserProfileUpdate) -> User:
-        """Update display name, email and/or password."""
+        """Update account details and explicitly supplied profile fields."""
         if obj_in.full_name is not None:
             db_user.full_name = obj_in.full_name
         if obj_in.email is not None:
+            if obj_in.email != db_user.email:
+                self.record_security_event(db, db_user, "email_changed")
             db_user.email = obj_in.email
         if obj_in.password is not None:
             db_user.hashed_password = get_password_hash(obj_in.password)
             db_user.session_version += 1
+            self.record_security_event(db, db_user, "password_changed")
+        if "profile_bio" in obj_in.model_fields_set:
+            db_user.profile_bio = obj_in.profile_bio
+        for field in ("github_url", "portfolio_url"):
+            if field in obj_in.model_fields_set:
+                value = getattr(obj_in, field)
+                setattr(db_user, field, str(value) if value else None)
         db.add(db_user)
         db.commit()
         db.refresh(db_user)
@@ -127,7 +151,7 @@ class CRUDUser:
         db.flush()
         ranked = self._ranked_players()
         # Advance rank history only for players whose rank changed.
-        db.execute(
+        changed = db.execute(
             update(User)
             .where(
                 User.id == ranked.c.id,
@@ -137,8 +161,13 @@ class CRUDUser:
                 leaderboard_previous_rank=func.coalesce(User.leaderboard_current_rank, ranked.c.rank),
                 leaderboard_current_rank=ranked.c.rank,
             )
+            .returning(User.id, User.leaderboard_previous_rank, User.leaderboard_current_rank)
             .execution_options(synchronize_session=False)
-        )
+        ).all()
+        ranks = {uid: current for uid, previous, current in changed if previous != current}
+        if ranks:
+            for user in db.scalars(select(User).where(User.id.in_(ranks))):
+                enqueue(db, user, "rank", str(ranks[user.id]))
 
     def get_leaderboard(
         self, db: Session, *, viewer_id: int, limit: int, offset: int, include_leaders: bool = False
@@ -155,6 +184,10 @@ class CRUDUser:
                 User.id,
                 User.username,
                 User.full_name,
+                User.has_avatar.label("has_avatar"),
+                User.public_profile_visible,
+                User.public_avatar_visible,
+                User.leaderboard_alias,
                 User.points,
                 User.solved_labs,
                 User.leaderboard_efficiency_total,
@@ -226,15 +259,13 @@ class CRUDUser:
     # ── MFA — Enable / Disable ───────────────────────────────────────────────
 
     def enable_mfa(self, db: Session, *, db_user: User) -> User:
-        """Mark MFA as enabled after successful TOTP verification."""
-        db_user.is_mfa_enabled = True
-        db.add(db_user)
-        db.commit()
-        db.refresh(db_user)
-        return db_user
+        """Mark MFA as enabled after successful email code verification."""
+        return self.set_mfa_enabled(db, db_user=db_user, enabled=True)
 
     def set_mfa_enabled(self, db: Session, *, db_user: User, enabled: bool) -> User:
         """Toggle MFA on or off."""
+        if bool(db_user.is_mfa_enabled) != enabled:
+            self.record_security_event(db, db_user, "mfa_enabled" if enabled else "mfa_disabled")
         db_user.is_mfa_enabled = enabled
         db.add(db_user)
         db.commit()
@@ -242,6 +273,29 @@ class CRUDUser:
         return db_user
 
     # ── Activity Tracking ────────────────────────────────────────────────────
+
+    def record_security_event(self, db: Session, user: User, action: str) -> None:
+        db.add(UserSecurityEvent(user_id=user.id, action=action))
+        if action in SECURITY_ALERTS:
+            enqueue(db, user, "security", action)
+
+    def get_recent_security_events(self, db: Session, user_id: int) -> Sequence[UserSecurityEvent]:
+        statement = (
+            select(UserSecurityEvent)
+            .where(
+                UserSecurityEvent.user_id == user_id,
+                UserSecurityEvent.occurred_at >= utc_now() - SECURITY_EVENT_RETENTION,
+            )
+            .order_by(UserSecurityEvent.occurred_at.desc(), UserSecurityEvent.id.desc())
+            .limit(7)
+        )
+        return db.scalars(statement).all()
+
+    def purge_expired_security_events(self, db: Session) -> None:
+        db.execute(delete(UserSecurityEvent).where(
+            UserSecurityEvent.occurred_at < utc_now() - SECURITY_EVENT_RETENTION,
+        ))
+        db.commit()
 
     def touch(self, db: Session, *, db_user: User, ip: str, user_agent: str | None = None) -> User:
         """Update last_active timestamp, last known IP address, and user agent."""

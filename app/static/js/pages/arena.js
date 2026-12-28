@@ -2,9 +2,11 @@
  * Arena Page Entry Point — TryHackMe-Style Lab Engine
  * Manages lab lifecycle, status polling, and terminal connection.
  */
+import { readEditorSettings } from '../utils/editorPreferences.js';
 import { localizeLab } from '../utils/labLocale.js';
-import { Arena } from '../modules/arena.js?v=44';
-import { Terminal } from '../modules/terminal.js?v=22';
+import { Arena } from '../modules/arena.js?v=48';
+import { Terminal } from '../modules/terminal.js?v=23';
+import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js';
 import { formatMarkdown } from '../utils/markdown.js?v=1';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -16,7 +18,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const arenaLayout = document.getElementById('arenaLayout');
     const consolePanel = document.getElementById('consolePanel');
 
-    const historyPrefix = 'seclab_chat_history_' + encodeURIComponent(localStorage.getItem('username') || 'guest') + ':';
+    const username = localStorage.getItem('username') || 'guest';
+    const historyPrefix = mentorHistoryPrefix(username);
     let currentChallengeId = null;
     let terminal;
     let selection = 0;
@@ -63,7 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         terminal?.disconnect();
         terminalNode.hidden = true;
         terminalConnectionLabel.textContent = ui.static_checks;
-        if (!lab || !window.Terminal) return;
+        if (arenaLayout.dataset.terminalConfigured !== 'true' || !lab || !window.Terminal) return;
 
         terminalConnectionLabel.textContent = ui.connecting;
         try {
@@ -94,6 +97,39 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     window.arena = new Arena({ challenges: {} });
     window.arena.init();
+
+    const themeTrigger = document.getElementById('arena-editor-theme-trigger');
+    const themeMenu = document.getElementById('arena-editor-theme-menu');
+    const themeSelect = document.getElementById('arena-editor-theme');
+    const { editorTheme } = readEditorSettings();
+    if ([...themeSelect.options].some(option => option.value === editorTheme)) {
+        themeSelect.value = editorTheme;
+    }
+    themeSelect.addEventListener('change', () => {
+        localStorage.setItem('seclab_settings', JSON.stringify({
+            ...readEditorSettings(), editorTheme: themeSelect.value,
+        }));
+        window.arena.applyEditorTheme();
+    });
+
+    function positionThemeMenu() {
+        const trigger = themeTrigger.getBoundingClientRect();
+        themeMenu.dataset.placement = trigger.left >= 166 ? 'left' : 'above';
+        themeMenu.style.setProperty('--editor-theme-anchor-x', `${trigger.left}px`);
+        themeMenu.style.setProperty('--editor-theme-anchor-top', `${trigger.top}px`);
+        themeMenu.style.setProperty('--editor-theme-control-height', `${trigger.height}px`);
+        themeMenu.style.setProperty('--editor-theme-anchor-y', `${trigger.top + trigger.height / 2}px`);
+    }
+
+    themeMenu.addEventListener('beforetoggle', (event) => {
+        if (event.newState === 'open') positionThemeMenu();
+    });
+    window.addEventListener('resize', () => {
+        if (themeMenu.matches(':popover-open')) positionThemeMenu();
+    });
+    window.addEventListener('scroll', () => {
+        if (themeMenu.matches(':popover-open')) positionThemeMenu();
+    }, { capture: true, passive: true });
 
     const CURRICULUM_POLL_MS = 5 * 60 * 1000;
     const requestedTrack = new URLSearchParams(window.location.search).get('track');
@@ -900,6 +936,36 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         });
 
+        let privacy = readMentorPrivacy(username);
+
+        function applyPrivacy(next) {
+            if (!next || (privacy && next.revision < privacy.revision)) return;
+            const cleared = next.revision > (privacy?.revision ?? 0);
+            const resumedSaving = next.enabled && !privacy?.enabled;
+            privacy = next;
+            if (!cleared && !resumedSaving) return;
+            chatHistory = !cleared && activeKey ? readConversation(activeKey) : [];
+            pending.clear();
+            drafts.clear();
+            input.value = '';
+            input.dispatchEvent(new Event('input'));
+            renderHistory();
+            updateQuotaUI(activeChallengeId);
+            if (!historyPanel.classList.contains('hidden')) loadAllHistories();
+        }
+
+        function syncPrivacy() {
+            requestMentorPrivacy().then(applyPrivacy).catch(() => {});
+        }
+
+        window.addEventListener('storage', (event) => {
+            if (event.key === mentorPrivacyKey(username)) applyPrivacy(readMentorPrivacy(username));
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) syncPrivacy();
+        });
+        syncPrivacy();
+
         function readConversation(key) {
             try {
                 const saved = JSON.parse(localStorage.getItem(key) || '[]');
@@ -985,6 +1051,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // The mentor window overlay with inset:0 will cover it completely
             chatWindow.setAttribute('aria-hidden', String(!isOpen));
             if (isOpen) {
+                syncPrivacy();
                 if (activeChallengeId) fetchQuota(activeChallengeId);
                 positionMentorOverlay();
                 resizeInput();
@@ -1027,13 +1094,19 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!cid || pending.has(activeKey) || pending.has(historyPrefix + cid)) return;
                 const mainKey = historyPrefix + cid;
                 const current = readConversation(mainKey);
-                if (current.length) {
+                if (privacy?.enabled && current.length) {
                     localStorage.setItem(mainKey + '_' + Date.now(), JSON.stringify(current));
                     localStorage.removeItem(mainKey);
                 }
                 input.value = '';
                 drafts.delete(mainKey);
-                loadConversation(mainKey, cid);
+                if (privacy?.enabled) {
+                    loadConversation(mainKey, cid);
+                } else {
+                    activeKey = mainKey;
+                    chatHistory = [];
+                    renderHistory();
+                }
                 playCyberBeep(false);
                 input.value = "";
                 resizeInput();
@@ -1219,6 +1292,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
 
             const key = activeKey;
+            const sentPrivacy = privacy;
             const question = { role: 'user', content: text };
             const history = chatHistory;
             const turns = [];
@@ -1242,6 +1316,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                     body: JSON.stringify({
                         challenge_id: challengeId,
+                        history_revision: sentPrivacy?.revision ?? null,
+                        save_history: sentPrivacy?.enabled === true,
                         user_code: userCode,
                         check_feedback: checkFeedback?.slice(0, 1024),
                         messages: [...turns.slice(-20), question],
@@ -1253,6 +1329,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (token !== localStorage.getItem('token')) return;
                 const quota = data.quota || data.detail?.quota;
                 if (quota) updateQuotaUI(challengeId, quota);
+                if (data.history_privacy && data.history_privacy.revision > (privacy?.revision ?? 0)) {
+                    applyPrivacy(rememberMentorPrivacy(username, data.history_privacy));
+                }
+                applyPrivacy(readMentorPrivacy(username));
                 if (pending.get(key) !== question) return;
                 if (response.status === 401) {
                     localStorage.removeItem('token');
@@ -1278,7 +1358,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     playCyberBeep(true);
                 }
                 try {
-                    localStorage.setItem(key, JSON.stringify(completed));
+                    if (data.history_saved && sentPrivacy?.enabled && privacy?.enabled &&
+                        sentPrivacy.revision === privacy.revision) {
+                        localStorage.setItem(key, JSON.stringify(completed));
+                    }
                 } catch {
                     console.warn('Could not persist mentor history');
                 }

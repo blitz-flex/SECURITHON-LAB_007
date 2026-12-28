@@ -1,0 +1,147 @@
+from base64 import urlsafe_b64encode
+from datetime import datetime, timedelta
+from hashlib import sha256
+from secrets import token_hex, token_urlsafe
+
+import pyotp
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import HTTPException
+from sqlalchemy import delete, update
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+from app.core.config import settings
+from app.core.email import consume_code
+from app.core.security import verify_password
+from app.db.session import utc_now
+from app.models.user import (
+    AccountAuthenticator, AccountRecoveryCode, AccountSecurityChallenge, AccountSecurityRate, AccountSession,
+)
+
+
+def _rate_window() -> int:
+    return int((utc_now() - datetime(1970, 1, 1)).total_seconds()) // 300
+
+
+def purge_expired_security_state(db):
+    db.execute(delete(AccountSecurityRate).where(AccountSecurityRate.window < _rate_window() - 1))
+    db.execute(delete(AccountSecurityChallenge).where(AccountSecurityChallenge.expires_at <= utc_now()))
+    db.execute(delete(AccountSession).where(AccountSession.expires_at <= utc_now()))
+    db.commit()
+
+
+def limit_attempts(db, key: str, maximum: int = 8):
+    window = _rate_window()
+    rate = AccountSecurityRate
+    insert = postgres_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    statement = insert(rate).values(key=key, window=window, attempts=1)
+    count = db.scalar(statement.on_conflict_do_update(
+        index_elements=[rate.key, rate.window], set_={"attempts": rate.attempts + 1},
+        where=rate.attempts < maximum,
+    ).returning(rate.attempts))
+    db.commit()
+    if count is None:
+        raise HTTPException(429, "SECURITY_RATE_LIMIT")
+
+
+def _authenticator_cipher():
+    key = sha256(b"securithon:authenticator:" + settings.SECRET_KEY.encode()).digest()
+    return Fernet(urlsafe_b64encode(key))
+
+
+def encrypt_authenticator(secret: str) -> str:
+    return _authenticator_cipher().encrypt(secret.encode()).decode()
+
+
+def decrypt_authenticator(secret: str) -> str:
+    return _authenticator_cipher().decrypt(secret.encode()).decode()
+
+
+def totp_counter(secret: str, code: str) -> int | None:
+    if len(code) != 6 or not code.isascii() or not code.isdigit():
+        return None
+    try:
+        return pyotp.TOTP(decrypt_authenticator(secret)).verify_and_get_timecode(code, valid_window=1)
+    except (InvalidToken, pyotp.OTPVerificationError):
+        return None
+
+
+def consume_authenticator(db, user, code: str) -> bool:
+    authenticator = db.get(AccountAuthenticator, user.id)
+    if authenticator is None:
+        return False
+    counter = totp_counter(authenticator.encrypted_secret, code)
+    if counter is None:
+        return False
+    return bool(db.execute(update(AccountAuthenticator).where(
+        AccountAuthenticator.user_id == user.id,
+        AccountAuthenticator.last_counter < counter,
+    ).values(last_counter=counter)).rowcount)
+
+
+def _recovery_digest(code: str) -> str:
+    normalized = code.strip().lower().replace("-", "")
+    return sha256(normalized.encode()).hexdigest()
+
+
+def consume_recovery_code(db, user, code: str) -> bool:
+    return bool(db.execute(delete(AccountRecoveryCode).where(
+        AccountRecoveryCode.user_id == user.id,
+        AccountRecoveryCode.digest == _recovery_digest(code),
+    )).rowcount)
+
+
+def replace_recovery_codes(db, user) -> list[str]:
+    db.execute(delete(AccountRecoveryCode).where(AccountRecoveryCode.user_id == user.id))
+    codes = []
+    for _ in range(8):
+        value = token_hex(12)
+        code = "-".join(value[index:index + 6] for index in range(0, len(value), 6))
+        codes.append(code)
+        db.add(AccountRecoveryCode(digest=_recovery_digest(code), user_id=user.id))
+    return codes
+
+
+def method_for(db, user) -> str | None:
+    if db.get(AccountAuthenticator, user.id) is not None:
+        return "totp"
+    return "email" if user.is_mfa_enabled else None
+
+
+def require_confirmation(db, user, password: str, code: str = "", *, allow_recovery: bool = False):
+    limit_attempts(db, f"confirm:{user.id}")
+    if not verify_password(password, user.hashed_password):
+        raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    method = method_for(db, user)
+    if method == "totp" and not consume_authenticator(db, user, code):
+        if not allow_recovery or not consume_recovery_code(db, user, code):
+            raise HTTPException(400, "AUTHENTICATOR_CODE_REQUIRED")
+    if method == "email" and not consume_code(db, user, "security", code):
+        if not allow_recovery or not consume_recovery_code(db, user, code):
+            raise HTTPException(400, "SECURITY_EMAIL_CODE_REQUIRED")
+
+
+def issue_challenge(db, purpose, value, *, user_id=None, session_id=None):
+    now = utc_now()
+    db.execute(delete(AccountSecurityChallenge).where(AccountSecurityChallenge.expires_at <= now))
+    challenge = AccountSecurityChallenge(
+        id=token_urlsafe(32), purpose=purpose, value=value, user_id=user_id,
+        session_id=session_id, expires_at=now + timedelta(minutes=5),
+    )
+    db.add(challenge)
+    db.commit()
+    return challenge.id
+
+
+def consume_challenge(db, challenge_id, purpose, *, user_id=None, session_id=None):
+    value = db.scalar(delete(AccountSecurityChallenge).where(
+        AccountSecurityChallenge.id == challenge_id,
+        AccountSecurityChallenge.purpose == purpose,
+        AccountSecurityChallenge.user_id == user_id,
+        AccountSecurityChallenge.session_id == session_id,
+        AccountSecurityChallenge.expires_at > utc_now(),
+    ).returning(AccountSecurityChallenge.value))
+    db.commit()
+    if value is None:
+        raise HTTPException(400, "SECURITY_CHALLENGE_EXPIRED")
+    return value
