@@ -15,6 +15,16 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy the rest of the application files
 COPY . .
 
+# The process may write its data and the lab catalogs that administrators edit. The catalogs move out of
+# the package: whoever can write next to the code can add a module that the next start would run.
+RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin app \
+    && chmod -R a+rX . \
+    && mkdir -p data catalogs \
+    && mv app/api/v1/endpoints/*curriculum.json catalogs/ \
+    && ln -s /app/catalogs/*.json app/api/v1/endpoints/ \
+    && chown -R app:app data catalogs
+USER 10001:10001
+
 # Expose port 8000 for FastAPI
 EXPOSE 8000
 

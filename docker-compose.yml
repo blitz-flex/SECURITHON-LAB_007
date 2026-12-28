@@ -18,7 +18,29 @@ services:
       DOCKER_HOST: "${LAB_DOCKER_HOST:-}"
     volumes:
       - app-data:/app/data
+    depends_on:
+      data-owner:
+        condition: service_completed_successfully
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
+
+  # Volumes from before the app stopped running as root still belong to root.
+  data-owner:
+    build: .
+    user: root
+    command: ["chown", "-R", "app:app", "/app/data"]
+    volumes:
+      - app-data:/app/data
+    network_mode: none
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   app-data:

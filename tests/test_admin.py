@@ -147,6 +147,19 @@ def test_catalog_updates_are_shared_and_do_not_overwrite_other_track(client, adm
     assert catalog.find_lab(cid) and len(load_appsec_curriculum()) == 24
 
 
+def test_lab_edits_follow_a_link_out_of_the_package(tmp_path):
+    """The container keeps the catalogs outside the package, where its user may not write."""
+    from app.api.v1.endpoints.admin.curriculum import _save
+
+    kept, link = tmp_path / "catalogs" / "labs.json", tmp_path / "package" / "labs.json"
+    for path in (kept, link):
+        path.parent.mkdir()
+    link.symlink_to(kept)
+    _save(link, [{"id": "ID_22"}])
+    assert link.is_symlink() and "ID_22" in kept.read_text()
+    assert list(link.parent.iterdir()) == [link]
+
+
 def test_admin_measures_submissions_not_opens(client, admin_user, normal_user):
     url = "/api/v1/admin/intelligence"
     cid = "APPSEC_NVD_001"

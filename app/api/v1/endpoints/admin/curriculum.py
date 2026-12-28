@@ -44,6 +44,7 @@ class LabCreateRequest(LabUpdateRequest):
 
 
 def _save(path: Path, labs: list[dict]) -> None:
+    path = path.resolve()  # a link in the container, where this package is read-only
     with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
         try:
             json.dump(labs, tmp, indent=4, ensure_ascii=False)

@@ -61,6 +61,8 @@ python run.py
 
 Open http://127.0.0.1:8000. To run with Docker, use `docker compose up --build`.
 
+The container runs as the unprivileged user 10001 and can write only to `/app/data` and `/app/catalogs`. Compose hands an `app-data` volume from an earlier version over to that user. If you mount a host folder at `/app/data` instead, run `chown -R 10001:10001` on it once.
+
 ## Runtime configuration
 
 - Compose stores SQLite in the `app-data` volume. Set `DATABASE_URL` to use an existing database. Back up the database before the first startup, which adds missing columns. Set `DEV_MODE=true` only for local HTTP development. It also turns on the API description at `/docs`, which is off everywhere else.
