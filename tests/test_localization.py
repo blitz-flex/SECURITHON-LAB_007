@@ -66,7 +66,8 @@ def test_mentor_language(client, normal_user, monkeypatch, mode, lang):
     assert response.json()["reply"] == answer
 
 
-def test_infrasec_reports_preserve_english_and_handle_revisions(client, monkeypatch):
+def test_infrasec_reports_preserve_english_and_handle_revisions(client, normal_user, monkeypatch):
+    client.headers.update(normal_user["headers"])
     description = "Microsoft Defender contains an unspecified vulnerability that allows for denial of service."
     item = dict(cveID="CVE-2026-45498", vendorProject="Microsoft", product="Defender",
                 shortDescription=description, knownRansomwareCampaignUse="Known")

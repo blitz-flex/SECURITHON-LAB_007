@@ -1,3 +1,5 @@
+import asyncio
+
 from appsec_fixes import LIVE_SQL_FIX
 import pytest
 from fastapi import BackgroundTasks
@@ -7,21 +9,11 @@ from app.api.v1.endpoints import infrasec
 
 @pytest.fixture(autouse=True)
 def reset_cisa_cache(monkeypatch):
-    infrasec._cisa_kev_cache.update({
-        "items": [],
-        "fetched_at": 0.0,
-        "fetched_at_wall": None,
-        "refreshing": False,
-    })
+    infrasec.clear_cisa_kev_cache()
     monkeypatch.setattr(infrasec, "_CISA_CACHE_TTL_SECONDS", 60 * 60)
     monkeypatch.setattr(infrasec, "_CISA_KEV_REFRESH_MODE", "ttl")
     yield
-    infrasec._cisa_kev_cache.update({
-        "items": [],
-        "fetched_at": 0.0,
-        "fetched_at_wall": None,
-        "refreshing": False,
-    })
+    infrasec.clear_cisa_kev_cache()
 
 
 @pytest.mark.asyncio
@@ -73,6 +65,25 @@ async def test_empty_cisa_cache_failure_returns_empty_list(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_cisa_is_asked_once_however_many_pages_wait(monkeypatch):
+    calls = 0
+
+    async def fail_fetch():
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0)
+        raise RuntimeError("network unavailable")
+
+    monkeypatch.setattr(infrasec, "_fetch_cisa_kev", fail_fetch)
+    assert await asyncio.gather(*(infrasec.get_cached_cisa_kev() for _ in range(10))) == [[]] * 10
+    assert calls == 1
+
+    infrasec._cisa_kev_cache["retry_at"] = 0.0  # the pause is over
+    await infrasec.get_cached_cisa_kev()
+    assert calls == 2
+
+
+@pytest.mark.asyncio
 async def test_refresh_curriculum_reloads_live_threats(monkeypatch):
     infrasec._cisa_kev_cache.update(
         {
@@ -87,7 +98,8 @@ async def test_refresh_curriculum_reloads_live_threats(monkeypatch):
 
     monkeypatch.setattr(infrasec, "_fetch_cisa_kev", fake_fetch)
 
-    curriculum = await infrasec._build_infrasec_curriculum(refresh=True)
+    await infrasec.refresh_cisa_kev_cache(force=True)
+    curriculum = await infrasec._build_infrasec_curriculum()
 
     live_titles = [challenge["title"] for challenge in curriculum if challenge.get("is_live")]
     assert any("CVE-2025-0001" in title for title in live_titles)
@@ -120,7 +132,7 @@ def test_weekly_cisa_cache_stays_fresh_within_same_week(monkeypatch):
     assert infrasec._cached_cisa_kev_is_fresh() is True
 
 
-def test_live_feed_status_reports_revision(client):
+def test_live_feed_status_reports_revision(client, normal_user):
     infrasec._cisa_kev_cache.update({
         "items": [
             {"cveID": "CVE-2026-1001"},
@@ -131,7 +143,7 @@ def test_live_feed_status_reports_revision(client):
         "refreshing": False,
     })
 
-    response = client.get("/api/v1/infrasec/live-feed-status")
+    response = client.get("/api/v1/infrasec/live-feed-status", headers=normal_user["headers"])
 
     assert response.status_code == 200
     data = response.json()
@@ -358,7 +370,7 @@ async def test_archive_is_independent_of_training_selection(monkeypatch):
         }]
 
     monkeypatch.setattr(infrasec, "_fetch_cisa_kev", catalog)
-    labs = await infrasec._build_infrasec_curriculum(refresh=True)
+    labs = await infrasec._build_infrasec_curriculum()
     assert len([lab for lab in labs if lab.get("is_live")]) == 20
     archive = await infrasec.get_archive_feed(BackgroundTasks())
     assert archive["count"] == 1

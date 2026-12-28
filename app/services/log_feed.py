@@ -10,6 +10,8 @@ from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
 
+MAX_READERS = 20
+SESSION_CHECK_SECONDS = 30
 
 LOG_MESSAGES: list[tuple[str, str]] = [
     ("[auditd] sandbox policy denied privileged exec request", "SEC"),

@@ -7,7 +7,8 @@ import asyncio
 import logging
 import re
 import time
-from typing import Any
+from collections import defaultdict
+from collections.abc import Awaitable, Callable
 
 import httpx
 
@@ -39,21 +40,28 @@ def _is_valid_k8s_rule(rule_id: str) -> bool:
 
 
 # ── In-Memory Cache ───────────────────────────────────────────────────────────
-_cache: dict[str, dict[str, Any]] = {}
+_cache: dict[str, tuple[float, list[dict]]] = {}  # when to ask again, and the last good answer
+_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 _NVD_TTL = 12 * 3600       # 12 hours
 _GITHUB_TTL = 6 * 3600     # 6 hours
 _ARTIFACT_TTL = 24 * 3600  # 24 hours
+_RETRY_SECONDS = 5 * 60
+_TIMEOUT_SECONDS = 4.0
 
 
-def _cache_get(key: str, ttl: float) -> Any | None:
-    entry = _cache.get(key)
-    if entry and (time.monotonic() - entry["ts"]) < ttl:
-        return entry["data"]
-    return None
-
-
-def _cache_set(key: str, data: Any) -> None:
-    _cache[key] = {"data": data, "ts": time.monotonic()}
+async def _cached(key: str, ttl: float, request: Callable[[], Awaitable[list[dict]]]) -> list[dict]:
+    """Ask an outside service once per period, however many readers wait; a failure is remembered too."""
+    async with _locks[key]:
+        ask_again_at, answer = _cache.get(key, (0.0, []))
+        if time.monotonic() < ask_again_at:
+            return answer
+        try:
+            answer = await asyncio.wait_for(request(), _TIMEOUT_SECONDS)
+        except Exception as exc:
+            logger.warning("Threat intelligence request failed for %s: %s", key, str(exc) or type(exc).__name__)
+            ttl = _RETRY_SECONDS
+        _cache[key] = (time.monotonic() + ttl, answer)
+        return answer
 
 
 # ── NVD NIST API ──────────────────────────────────────────────────────────────
@@ -62,17 +70,12 @@ async def fetch_nvd_cwe_intel(cwe_id: str) -> list[dict]:
     if not _is_valid_cwe(cwe_id):
         return []
 
-    cache_key = f"nvd:{cwe_id}"
-    cached = _cache_get(cache_key, _NVD_TTL)
-    if cached is not None:
-        return cached
-
-    try:
+    async def request() -> list[dict]:
         headers = {}
         if getattr(settings, "NVD_API_KEY", None):
             headers["apiKey"] = settings.NVD_API_KEY
 
-        async with httpx.AsyncClient(timeout=4.0) as client:
+        async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as client:
             r = await client.get(
                 "https://services.nvd.nist.gov/rest/json/cves/2.0",
                 params={"cweId": cwe_id, "resultsPerPage": 5},
@@ -105,12 +108,9 @@ async def fetch_nvd_cwe_intel(cwe_id: str) -> list[dict]:
                 "published": cve.get("published", "")[:10],
             })
 
-        _cache_set(cache_key, result)
         return result
 
-    except Exception as exc:
-        logger.warning("NVD API fetch failed for %s: %s", cwe_id, exc)
-        return []
+    return await _cached(f"nvd:{cwe_id}", _NVD_TTL, request)
 
 
 # ── GitHub Advisory Database API ──────────────────────────────────────────────
@@ -123,12 +123,7 @@ async def fetch_github_advisory(ecosystem: str, package: str) -> list[dict]:
     eco_map = {"PYPI": "PIP", "NPM": "NPM", "MAVEN": "MAVEN", "GO": "GO", "NUGET": "NUGET", "RUBYGEMS": "RUBYGEMS", "PIP": "PIP"}
     gh_eco = eco_map.get(eco_upper, eco_upper)
 
-    cache_key = f"ghsa:{gh_eco}:{package}"
-    cached = _cache_get(cache_key, _GITHUB_TTL)
-    if cached is not None:
-        return cached
-
-    try:
+    async def request() -> list[dict]:
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
@@ -136,7 +131,7 @@ async def fetch_github_advisory(ecosystem: str, package: str) -> list[dict]:
         if getattr(settings, "GITHUB_TOKEN", None):
             headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN}"
 
-        async with httpx.AsyncClient(timeout=4.0) as client:
+        async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as client:
             r = await client.get(
                 "https://api.github.com/advisories",
                 params={
@@ -162,12 +157,9 @@ async def fetch_github_advisory(ecosystem: str, package: str) -> list[dict]:
                 "html_url": adv.get("html_url", ""),
             })
 
-        _cache_set(cache_key, result)
         return result
 
-    except Exception as exc:
-        logger.warning("GitHub Advisory fetch failed for %s/%s: %s", ecosystem, package, exc)
-        return []
+    return await _cached(f"ghsa:{gh_eco}:{package}", _GITHUB_TTL, request)
 
 
 # ── Artifact Hub / CNCF API ───────────────────────────────────────────────────
@@ -189,13 +181,8 @@ async def fetch_artifact_hub_policies(cwe_id: str) -> list[dict]:
     if not search_query:
         return []
 
-    cache_key = f"ahub:{cwe_id}"
-    cached = _cache_get(cache_key, _ARTIFACT_TTL)
-    if cached is not None:
-        return cached
-
-    try:
-        async with httpx.AsyncClient(timeout=4.0) as client:
+    async def request() -> list[dict]:
+        async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as client:
             r = await client.get(
                 "https://artifacthub.io/api/v1/packages/search",
                 params={
@@ -221,9 +208,6 @@ async def fetch_artifact_hub_policies(cwe_id: str) -> list[dict]:
                 "url": f"https://artifacthub.io/packages/search?ts_query_web={search_query.replace(' ', '+')}&kind=13",
             })
 
-        _cache_set(cache_key, result)
         return result
 
-    except Exception as exc:
-        logger.warning("Artifact Hub fetch failed for %s: %s", cwe_id, exc)
-        return []
+    return await _cached(f"ahub:{cwe_id}", _ARTIFACT_TTL, request)

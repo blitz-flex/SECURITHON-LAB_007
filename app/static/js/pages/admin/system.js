@@ -383,14 +383,17 @@ export function initLogFeed() {
     const list = document.getElementById('securityAlertsList');
     if (!list) return;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    let ws, reconnectTimeout = null;
+    let retryDelay = 3000;
 
     function connect() {
-        if (reconnectTimeout) { clearTimeout(reconnectTimeout); reconnectTimeout = null; }
-        ws = new WebSocket(`${protocol}//${window.location.host}/ws/logs`);
+        const ws = new WebSocket(`${protocol}//${window.location.host}/ws/logs`);
+        ws.onopen = () => { retryDelay = 3000; };
         ws.onmessage = (e) => { try { addSecurityAlert(JSON.parse(e.data)); } catch {} };
-        ws.onclose = () => { reconnectTimeout = setTimeout(connect, 3000); };
-        ws.onerror = () => ws.close();
+        // The server refuses the feed once the session has ended, so ask less and less often.
+        ws.onclose = () => {
+            setTimeout(connect, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, 60000);
+        };
     }
     connect();
 }

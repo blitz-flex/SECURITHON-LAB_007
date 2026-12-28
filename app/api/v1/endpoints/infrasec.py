@@ -22,6 +22,7 @@ router = APIRouter()
 
 _CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 _CISA_CACHE_TTL_SECONDS = int(os.getenv("CISA_CACHE_TTL_SECONDS", str(60 * 60)))
+_CISA_RETRY_SECONDS = 5 * 60
 _CISA_KEV_REFRESH_MODE = os.getenv("CISA_KEV_REFRESH_MODE", "weekly").strip().lower()
 _LIVE_THREAT_LIMIT_PER_YEAR = 20
 _LIVE_THREAT_YEARS = set(range(2025, 2027))
@@ -39,6 +40,7 @@ _cisa_kev_cache: dict[str, Any] = {
     "items": [],
     "fetched_at": 0.0,
     "fetched_at_wall": None,
+    "retry_at": 0.0,
     "refreshing": False,
 }
 
@@ -856,8 +858,14 @@ def clear_cisa_kev_cache() -> None:
         "archive": [],
         "fetched_at": 0.0,
         "fetched_at_wall": None,
+        "retry_at": 0.0,
         "refreshing": False,
     })
+
+
+def _cisa_request_is_due() -> bool:
+    """After a failure CISA is left alone for a while, however many pages ask."""
+    return not _cached_cisa_kev_is_fresh() and time.monotonic() >= _cisa_kev_cache.get("retry_at", 0.0)
 
 
 async def _fetch_cisa_kev() -> list[dict]:
@@ -870,11 +878,11 @@ async def _fetch_cisa_kev() -> list[dict]:
 
 async def refresh_cisa_kev_cache(force: bool = False) -> list[dict]:
     """Refresh the CISA KEV cache, returning stale data if CISA is unavailable."""
-    if not force and _cached_cisa_kev_is_fresh():
+    if not force and not _cisa_request_is_due():
         return list(_cisa_kev_cache["items"])
 
     async with _cisa_cache_lock:
-        if not force and _cached_cisa_kev_is_fresh():
+        if not force and not _cisa_request_is_due():
             return list(_cisa_kev_cache["items"])
 
         _cisa_kev_cache["refreshing"] = True
@@ -900,6 +908,7 @@ async def refresh_cisa_kev_cache(force: bool = False) -> list[dict]:
                 _iso_week_key(_utc_now()),
             )
         except Exception as e:
+            _cisa_kev_cache["retry_at"] = time.monotonic() + _CISA_RETRY_SECONDS
             logger.warning("Failed to refresh CISA KEV cache; using stale data if available: %s", e)
         finally:
             _cisa_kev_cache["refreshing"] = False
@@ -909,18 +918,18 @@ async def refresh_cisa_kev_cache(force: bool = False) -> list[dict]:
 
 async def get_cached_cisa_kev(background_tasks: BackgroundTasks | None = None) -> list[dict]:
     """Return cached CISA KEV data and refresh stale entries without blocking users."""
-    if _cached_cisa_kev_is_fresh():
+    if not _cisa_request_is_due():
         return list(_cisa_kev_cache["items"])
 
     if _cisa_kev_cache["items"]:
         if not _cisa_kev_cache["refreshing"]:
             if background_tasks:
-                background_tasks.add_task(refresh_cisa_kev_cache, True)
+                background_tasks.add_task(refresh_cisa_kev_cache)
             else:
-                asyncio.create_task(refresh_cisa_kev_cache(True))
+                asyncio.create_task(refresh_cisa_kev_cache())
         return list(_cisa_kev_cache["items"])
 
-    return await refresh_cisa_kev_cache(force=True)
+    return await refresh_cisa_kev_cache()
 
 
 async def warm_cisa_kev_cache() -> None:
@@ -953,17 +962,13 @@ async def run_cisa_kev_weekly_refresh_worker() -> None:
 
 async def _build_infrasec_curriculum(
     background_tasks: BackgroundTasks | None = None,
-    refresh: bool = False,
     language: str = "en",
 ) -> list[dict[str, Any]]:
     """Return local labs combined with yearly grouped CISA KEV threat intelligence."""
     from app.services.challenge_metadata_service import local_labs
     labs = localized_labs([lab for lab in local_labs("infra") if not lab.get("disabled")], language)
     try:
-        if refresh:
-            await refresh_cisa_kev_cache(force=True)
-        else:
-            await get_cached_cisa_kev(background_tasks)
+        await get_cached_cisa_kev(background_tasks)
         labs.extend(live_labs(language))
     except Exception as e:
         logger.error("Failed to integrate live CISA threats: %s", e)
@@ -977,10 +982,9 @@ async def _build_infrasec_curriculum(
 @router.get("/curriculum", response_model=list[dict])
 async def get_infrasec_curriculum(
     background_tasks: BackgroundTasks,
-    refresh: bool = False,
     language: ReportLanguage = "en",
 ) -> list[dict[str, Any]]:
-    return await _build_infrasec_curriculum(background_tasks, refresh, language)
+    return await _build_infrasec_curriculum(background_tasks, language)
 
 
 @router.get("/live-feed-status")

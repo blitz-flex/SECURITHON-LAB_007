@@ -57,7 +57,7 @@ def test_admin_can_sign_in_during_maintenance(client, admin_user):
 
 def test_audit_view_reads_the_database(client, admin_user, db, monkeypatch):
     # The test keeps one open transaction, so audit writes have to share its connection.
-    monkeypatch.setattr("app.db.session.SessionLocal", sessionmaker(bind=db.connection()))
+    monkeypatch.setattr("app.api.v1.endpoints.admin.shared.SessionLocal", sessionmaker(bind=db.connection()))
     client.post(SETTINGS, headers=admin_user["headers"], json={"threat_level": "HIGH"})
     entries = client.get("/api/v1/admin/audit-logs", headers=admin_user["headers"]).json()
     assert entries[0]["action"] == "SETTINGS_UPDATE"

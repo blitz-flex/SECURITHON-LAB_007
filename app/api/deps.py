@@ -13,9 +13,11 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import get_db, utc_now
 from app.models.user import User
+from app.services.account_security import limit_attempts
 from app.services.lab_translation import translation_revision
 
 SESSION_COOKIE = "access_token"
+FEED_REQUESTS_PER_WINDOW = 120
 _bearer_header = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login/access-token", auto_error=False)
 
 
@@ -131,3 +133,8 @@ def get_current_user(
     db_user = user_crud.touch(db, db_user=db_user, ip=client_ip, user_agent=user_agent)
 
     return db_user
+
+
+def limited_reader(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> None:
+    """For the exercise catalogs and live feeds: large answers, some with outside services behind them."""
+    limit_attempts(db, f"feeds:{user.id}", maximum=FEED_REQUESTS_PER_WINDOW)

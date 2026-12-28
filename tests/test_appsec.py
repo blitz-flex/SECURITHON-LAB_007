@@ -41,8 +41,8 @@ def test_appsec_curriculum_shape():
     assert sum(categories.values()) == 24
 
 
-def test_appsec_curriculum_endpoint_registered(client):
-    response = client.get("/api/v1/appsec/curriculum")
+def test_appsec_curriculum_endpoint_registered(client, normal_user):
+    response = client.get("/api/v1/appsec/curriculum", headers=normal_user["headers"])
 
     assert response.status_code == 200
     data = response.json()

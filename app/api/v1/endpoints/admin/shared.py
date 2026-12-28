@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.api import deps
+from app.db.session import SessionLocal
 from app.models.user import User
 from app.services.account_security import require_admin
 from app.services.platform_config import PLATFORM_CONFIG  # noqa: F401 - re-exported
@@ -41,13 +42,23 @@ def get_current_admin_user(
     return current_user
 
 
+def is_admin_session(token: str | None) -> bool:
+    """The same rule for a connection that stays open: it asks again from time to time."""
+    with SessionLocal() as db:
+        try:
+            user, _scopes = deps.authenticate_token(db, token=token or "")
+            require_admin(db, user)
+        except HTTPException:
+            return False
+        return True
+
+
 # ── Audit log helper ──────────────────────────────────────────────────────────
 
 def add_audit_log(user_id: int, action: str, detail: str, username: str = None) -> None:
     """Write an audit entry to the database."""
     # persist to database
     try:
-        from app.db.session import SessionLocal
         from app.models.audit import AuditLog
         db = SessionLocal()
         try:
@@ -69,7 +80,6 @@ def add_audit_log(user_id: int, action: str, detail: str, username: str = None) 
 def get_audit_logs(limit: int = 50, action_filter: str = None, user_id: int = None):
     """Read recent audit entries from the DB (persistent across restarts)."""
     try:
-        from app.db.session import SessionLocal
         from app.models.audit import AuditLog
         from sqlalchemy import desc
         db = SessionLocal()
