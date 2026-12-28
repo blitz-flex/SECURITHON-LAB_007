@@ -5,9 +5,9 @@ Uses CRUDUser repository for user look-ups — no raw db.query() here.
 from datetime import timedelta
 from typing import Annotated
 
+import jwt
 from fastapi import Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer, SecurityScopes
-from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -39,7 +39,8 @@ def authenticate_token(
 ) -> tuple[User, list[str]]:
     """Decode a JWT and return the matching active user plus token scopes."""
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+                             options={"require": ["exp", "sub"]})
         username: str | None = payload.get("sub")
         if username is None:
             raise HTTPException(
@@ -48,7 +49,7 @@ def authenticate_token(
                 headers={"WWW-Authenticate": authenticate_value},
             )
         token_scopes: list[str] = payload.get("scopes", [])
-    except JWTError:
+    except jwt.InvalidTokenError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",

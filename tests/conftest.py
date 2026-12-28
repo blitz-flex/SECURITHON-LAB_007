@@ -1,5 +1,4 @@
 import os
-import anyio
 import pytest
 from fastapi.testclient import TestClient
 
@@ -54,8 +53,6 @@ def client(db):
     try:
         with TestClient(app) as test_client:
             yield test_client
-        # Starlette 0.36 closes only the send stream during shutdown.
-        anyio.run(test_client.stream_receive.aclose)
     finally:
         app.dependency_overrides.clear()
 

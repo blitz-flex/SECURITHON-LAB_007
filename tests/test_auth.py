@@ -31,7 +31,7 @@ def test_register_invalid_email_fails(client):
         "password": "somepassword123"
     }
     response = client.post("/api/v1/auth/register", json=payload)
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 def test_login_success(client, normal_user):
     # Form data login

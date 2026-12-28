@@ -1,6 +1,6 @@
 import pytest
 from datetime import timedelta
-from jose import jwt, JWTError
+import jwt
 from app.core import security
 from app.core.config import settings
 
@@ -25,7 +25,7 @@ def test_jwt_expired_token():
     subject = "test_expired_user"
     # Create token with a negative expiry delta to force immediate expiration
     token = security.create_access_token(subject=subject, expires_delta=timedelta(minutes=-5))
-    with pytest.raises(JWTError):
+    with pytest.raises(jwt.ExpiredSignatureError):
         jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
 
 def test_totp_code_verification_success():

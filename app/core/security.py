@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from string import digits
 from typing import Optional, Any, Union
-from jose import jwt
+import jwt
 from passlib.context import CryptContext
 from passlib.exc import PasswordSizeError
 from app.core.config import settings
