@@ -2027,6 +2027,7 @@ body.settings-modal-open {
 .settings-security-dialog {
     width: min(460px, calc(100% - 32px));
     max-height: calc(100% - 32px);
+    margin: auto; /* the global reset removes the browser's centring */
     padding: 0;
     overflow: auto;
     border: 1px solid var(--border-glass);
