@@ -3,6 +3,7 @@
    ═══════════════════════════════════════════════════════════ */
 
 import { isValidPassword } from '../utils/passwordPolicy.js';
+import { completeSignIn } from '../utils/signIn.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const registerForm = document.getElementById('registerForm');
@@ -42,6 +43,63 @@ document.addEventListener('DOMContentLoaded', () => {
             body: JSON.stringify(body)
         });
     }
+
+    // Google has confirmed the address; all that is left is to choose a name.
+    const googleForm = document.getElementById('googleForm');
+    const googleUsername = document.getElementById('googleUsername');
+
+    async function showGoogleStep() {
+        registerForm.hidden = true;
+        try {
+            const response = await fetch('/api/v1/auth/google/signup');
+            const data = await response.json();
+            if (!response.ok) {
+                registerForm.hidden = false;
+                showFailure(data);
+                return;
+            }
+            document.getElementById('googleNote').textContent =
+                ui.google_signup_note.replace('{email}', () => data.email);
+            googleUsername.value = data.username;
+            document.getElementById('googleFullname').value = data.full_name;
+            googleForm.hidden = false;
+            googleUsername.focus();
+        } catch (err) {
+            registerForm.hidden = false;
+            showError(ui.telemetry_link_failure);
+        }
+    }
+
+    googleForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorDiv.style.display = 'none';
+        const submit = googleForm.querySelector('button[type="submit"]');
+        if (submit.disabled) return;
+        const username = googleUsername.value.trim();
+        if (!/^[a-zA-Z0-9_-]+$/.test(username)) {
+            showError(ui.operator_id_cannot_contain_spaces_or);
+            return;
+        }
+        if (username.length < 3) {
+            showError(ui.operator_id_must_be_between_3);
+            return;
+        }
+        submit.disabled = true;
+        try {
+            const response = await post('/google/register', {
+                username, full_name: document.getElementById('googleFullname').value.trim()
+            });
+            const data = await response.json();
+            if (!response.ok) showFailure(data);
+            else if (!await completeSignIn(data.expires_in)) showError(ui.errors.SESSION_COOKIE_REFUSED);
+        } catch (err) {
+            showError(ui.telemetry_link_failure);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    if (new URLSearchParams(location.search).has('google')) showGoogleStep();
 
     confirmForm.addEventListener('submit', async (e) => {
         e.preventDefault();

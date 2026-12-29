@@ -19,6 +19,8 @@ TOTP_MAX_VALUE = 10**TOTP_CODE_DIGITS  # 1,000,000
 
 # bcrypt alone ignores everything after 72 bytes; older plain bcrypt hashes still verify.
 pwd_context = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated="auto")
+# Stored instead of a hash for an account that only signs in with Google. It matches no password.
+NO_PASSWORD = "!"
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 100
 
@@ -55,7 +57,8 @@ def create_access_token(subject: Union[str, Any], expires_delta: timedelta = Non
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     # Decided before the hash is read: neither the answer nor its timing tells what kind of account it is.
-    return _can_be_hashed(plain_password) and pwd_context.verify(plain_password, hashed_password)
+    return (_can_be_hashed(plain_password) and hashed_password != NO_PASSWORD
+            and pwd_context.verify(plain_password, hashed_password))
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)

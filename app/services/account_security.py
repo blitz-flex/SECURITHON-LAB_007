@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import settings
-from app.core.email import consume_code
+from app.core.email import consume_code, issue_code
 from app.core.security import get_password_hash, verify_password
 from app.db.session import utc_now
 from app.models.user import (
@@ -60,8 +60,9 @@ def check_password_login(db, user, *, username: str, address: str, password: str
     limit_attempts(db, f"login-ip:{sha256(address.encode()).hexdigest()[:40]}", maximum=LOGIN_ATTEMPTS_PER_ADDRESS)
     key = f"login:{sha256(f'{username.casefold()}|{address}'.encode()).hexdigest()[:40]}"
     limit_attempts(db, key, maximum=maximum)
-    valid = verify_password(password, user.hashed_password if user else _UNKNOWN_USER_HASH)
-    if user is None or not valid:
+    known = user is not None and user.has_password
+    valid = verify_password(password, user.hashed_password if known else _UNKNOWN_USER_HASH)
+    if not known or not valid:
         return False
     reset_attempts(db, key)
     return True
@@ -141,10 +142,54 @@ def require_admin(db, user) -> None:
         raise HTTPException(403, "ADMIN_2FA_REQUIRED" if user.is_superuser else "Admin access required.")
 
 
-def require_confirmation(db, user, password: str, code: str = "", *, allow_recovery: bool = False):
+def ask_for_second_factor(db, user, method: str) -> str:
+    """Mail the sign-in code if that is the method. The answer says what the sign-in page should ask for."""
+    if method == "totp":
+        return "MFA_REQUIRED_TOTP"
+    limit_attempts(db, f"email-login:{user.id}", maximum=3)
+    return "MFA_REQUIRED" if issue_code(db, user, "login") else "MFA_REQUIRED_EMAIL_UNAVAILABLE"
+
+
+def check_second_factor(db, user, method: str | None, code: str) -> None:
+    limit_attempts(db, f"mfa-login:{user.id}")
+    if method == "totp":
+        accepted = consume_authenticator(db, user, code)
+    else:
+        accepted = consume_code(db, user, "login", code)
+    if not accepted and not consume_recovery_code(db, user, code):
+        raise HTTPException(400, "INVALID_MFA_CODE")
+
+
+# An account without a password confirms sensitive actions by signing in with Google again.
+_REAUTH = "google-reauth"
+
+
+def record_reauthentication(db, user, session_id: str) -> None:
+    issue_challenge(db, _REAUTH, "", user_id=user.id, session_id=session_id)
+
+
+def recently_reauthenticated(db, user, session_id: str | None) -> bool:
+    return bool(session_id) and db.scalar(select(AccountSecurityChallenge.id).where(
+        AccountSecurityChallenge.purpose == _REAUTH,
+        AccountSecurityChallenge.user_id == user.id,
+        AccountSecurityChallenge.session_id == session_id,
+        AccountSecurityChallenge.expires_at > utc_now(),
+    ).limit(1)) is not None
+
+
+def require_identity(db, user, password: str, session_id: str | None) -> None:
+    """The password, or for an account without one a Google sign-in made minutes ago in this session."""
+    if user.has_password:
+        if not verify_password(password, user.hashed_password):
+            raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    elif not recently_reauthenticated(db, user, session_id):
+        raise HTTPException(400, "GOOGLE_REAUTH_REQUIRED")
+
+
+def require_confirmation(db, user, password: str, code: str = "", *, session_id: str | None = None,
+                         allow_recovery: bool = False):
     limit_attempts(db, f"confirm:{user.id}")
-    if not verify_password(password, user.hashed_password):
-        raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    require_identity(db, user, password, session_id)
     method = method_for(db, user)
     if method == "totp" and not consume_authenticator(db, user, code):
         if not allow_recovery or not consume_recovery_code(db, user, code):
@@ -154,12 +199,12 @@ def require_confirmation(db, user, password: str, code: str = "", *, allow_recov
             raise HTTPException(400, "SECURITY_EMAIL_CODE_REQUIRED")
 
 
-def issue_challenge(db, purpose, value, *, user_id=None, session_id=None):
+def issue_challenge(db, purpose, value, *, user_id=None, session_id=None, lifetime=timedelta(minutes=5)):
     now = utc_now()
     db.execute(delete(AccountSecurityChallenge).where(AccountSecurityChallenge.expires_at <= now))
     challenge = AccountSecurityChallenge(
         id=token_urlsafe(32), purpose=purpose, value=value, user_id=user_id,
-        session_id=session_id, expires_at=now + timedelta(minutes=5),
+        session_id=session_id, expires_at=now + lifetime,
     )
     db.add(challenge)
     db.commit()

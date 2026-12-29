@@ -11,6 +11,8 @@ os.environ["SECRET_KEY"] = secrets.token_urlsafe(48)
 os.environ["DOCKER_HOST"] = f"unix://{_test_dir.name}/disabled.sock"
 # A developer's own mail account must never be used by a test.
 os.environ["SMTP_USER"] = os.environ["SMTP_PASSWORD"] = ""
+# Nor their Google client; a test that needs one sets a made-up client itself.
+os.environ["GOOGLE_CLIENT_ID"] = os.environ["GOOGLE_CLIENT_SECRET"] = os.environ["GOOGLE_REDIRECT_URI"] = ""
 
 # Import after setting the env var so that the engine loads the test database
 from app.main import app

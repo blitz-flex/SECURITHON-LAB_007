@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.api import deps
 from app.core.config import settings
+from app.services import google_oidc
 from app.services.account_security import require_admin
 from app.web.i18n import CATALOGS
 from app.db.session import SessionLocal
@@ -95,11 +96,16 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
 
     @router.get("/login", response_class=HTMLResponse)
     async def login_page(request: Request):
-        return _render(templates, "pages/login.html", request)
+        return _render(templates, "pages/login.html", request, google_enabled=google_oidc.configured())
 
     @router.get("/register", response_class=HTMLResponse)
     async def register_page(request: Request):
-        return _render(templates, "pages/register.html", request)
+        return _render(templates, "pages/register.html", request, google_enabled=google_oidc.configured())
+
+    @router.get("/google/done", response_class=HTMLResponse, include_in_schema=False)
+    async def google_done_page(request: Request):
+        """The end of the pop-up that confirms an account without a password."""
+        return _render(templates, "pages/google_done.html", request)
 
     @router.get("/dashboard", response_class=HTMLResponse)
     async def dashboard_page(request: Request):

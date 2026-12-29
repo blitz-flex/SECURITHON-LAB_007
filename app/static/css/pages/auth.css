@@ -280,4 +280,6 @@ button[type="submit"], .submit-btn, .btn-auth, .btn-login, .btn-register {
     background: #161b22;
     color: var(--text-primary);
 }
-.passkey-login[hidden] { display: none; }
+a.btn-auth { box-sizing: border-box; text-align: center; text-decoration: none; font-size: 0.83rem; }
+.passkey-login[hidden], a.btn-auth[hidden] { display: none; }
+.auth-step-title { margin-bottom: 0.75rem; font-size: 1.05rem; }

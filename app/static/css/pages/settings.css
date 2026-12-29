@@ -2134,6 +2134,9 @@ body.settings-modal-open {
 
 .security-visibility-footer [data-state="saved"] { color: var(--primary-app); }
 .security-visibility-footer [data-state="error"] { color: var(--error); }
+#security-google-message[data-state="saved"] { color: var(--primary-app); }
+#security-google-message[data-state="error"] { color: var(--error); }
+#security-google-message:empty { display: none; }
 
 .security-data-body {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));

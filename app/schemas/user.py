@@ -7,6 +7,18 @@ from app.core.security import require_valid_password
 from app.services.platform_config import PLATFORM_CONFIG
 
 
+def valid_username(value: str) -> str:
+    """The one rule for a new account's name."""
+    name = value.strip() if value else ""
+    if not name:
+        raise ValueError("Username cannot be empty.")
+    if len(name) < 3 or len(name) > 30:
+        raise ValueError("Username must be between 3 and 30 characters.")
+    if not re.match(r'^[a-zA-Z0-9_-]+$', name):
+        raise ValueError("Username can only contain letters, numbers, underscores, and hyphens (no spaces allowed).")
+    return name
+
+
 class UserBase(BaseModel):
     username: str
     email: Optional[str] = None
@@ -19,16 +31,7 @@ class UserBase(BaseModel):
     @field_validator('username')
     @classmethod
     def validate_username(cls, v: str) -> str:
-        if not v:
-            raise ValueError("Username cannot be empty.")
-        v_stripped = v.strip()
-        if not v_stripped:
-            raise ValueError("Username cannot consist purely of whitespace.")
-        if len(v_stripped) < 3 or len(v_stripped) > 30:
-            raise ValueError("Username must be between 3 and 30 characters.")
-        if not re.match(r'^[a-zA-Z0-9_-]+$', v_stripped):
-            raise ValueError("Username can only contain letters, numbers, underscores, and hyphens (no spaces allowed).")
-        return v_stripped
+        return valid_username(v)
 
     @field_validator('full_name')
     @classmethod
@@ -59,6 +62,26 @@ class UserCreate(UserBase):
 class RegistrationCode(BaseModel):
     registration_id: str = Field(min_length=20, max_length=48)
     code: str = Field(min_length=1, max_length=20)
+
+
+class GoogleRegistration(BaseModel):
+    """What a person still chooses when Google has already told us their address."""
+    username: str
+    full_name: Optional[str] = Field(default=None, max_length=100)
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        return valid_username(value)
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip() or None if value else None
+
+
+class SecondFactor(BaseModel):
+    code: str = Field(min_length=1, max_length=60)
 
 
 class UserUpdate(UserBase):
@@ -107,6 +130,8 @@ class User(UserInDBBase):
 
 class CurrentUserProfile(User):
     created_at: Optional[datetime] = None
+    has_password: bool = True
+    google_linked: bool = False
     has_avatar: bool = False
     profile_bio: str | None = None
     github_url: str | None = None

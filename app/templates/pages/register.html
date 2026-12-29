@@ -11,7 +11,7 @@
     
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v=2">
-    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=4">
     {% include "components/common/locale.html" %}
 </head>
 <body>
@@ -49,6 +49,28 @@
                 <button type="submit" class="btn-auth">
                     {{ tr['initialize_deployment'] }} <i class="fas fa-user-plus"></i>
                 </button>
+                {% if google_enabled %}
+                <a class="btn-auth btn-auth-secondary" href="/api/v1/auth/google/start">
+                    <i class="fab fa-google" aria-hidden="true"></i> {{ tr['google_continue'] }}
+                </a>
+                {% endif %}
+            </form>
+
+            <form id="googleForm" hidden>
+                <h3 class="auth-step-title">{{ tr['google_signup_title'] }}</h3>
+                <p class="auth-code-note" id="googleNote" role="status"></p>
+                <div class="form-group">
+                    <label for="googleUsername">{{ tr['operator_id'] }}</label>
+                    <input type="text" id="googleUsername" autocomplete="username" maxlength="30" required>
+                </div>
+                <div class="form-group">
+                    <label for="googleFullname">{{ tr['full_name'] }}</label>
+                    <input type="text" id="googleFullname" autocomplete="name" maxlength="100">
+                </div>
+                <button type="submit" class="btn-auth">
+                    {{ tr['google_signup_submit'] }} <i class="fas fa-user-plus"></i>
+                </button>
+                <a class="btn-auth btn-auth-secondary" href="/register">{{ tr['google_signup_cancel'] }}</a>
             </form>
 
             <form id="confirmForm" hidden>

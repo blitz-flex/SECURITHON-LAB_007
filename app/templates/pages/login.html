@@ -11,7 +11,7 @@
     
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v=2">
-    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=4">
     {% include "components/common/locale.html" %}
 </head>
 <body>
@@ -52,6 +52,11 @@
                 {{ tr['initialize_login'] }} <i class="fas fa-bolt"></i>
             </button>
         </form>
+        {% if google_enabled %}
+        <a class="btn-auth btn-auth-secondary" id="google-login" href="/api/v1/auth/google/start">
+            <i class="fab fa-google" aria-hidden="true"></i> {{ tr['google_continue'] }}
+        </a>
+        {% endif %}
         <button type="button" class="btn-auth passkey-login" id="passkey-login" hidden>
             <i class="fas fa-key" aria-hidden="true"></i> {{ tr['security_passkey_login'] }}
         </button>

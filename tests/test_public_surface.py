@@ -16,6 +16,8 @@ from app.services import log_feed
 PUBLIC = {
     "/auth/login/access-token", "/auth/passkey/options", "/auth/passkey/confirm", "/auth/register", "/auth/register/confirm",
     "/auth/password-reset/request", "/auth/password-reset/confirm",
+    # Each answers only the browser that holds the cookie of a Google flow it started.
+    "/auth/google/start", "/auth/google/callback", "/auth/google/mfa", "/auth/google/signup", "/auth/google/register",
     "/lab/challenges", "/system/announcement", "/system/cve/{cwe_id}",
 }
 

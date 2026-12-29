@@ -47,6 +47,12 @@ class Settings:
     SMTP_PASSWORD: str | None = os.getenv("SMTP_PASSWORD")
     SMTP_SENDER_NAME: str = os.getenv("SMTP_SENDER_NAME", "Securithon Lab")
 
+    # ── Google sign-in (optional) ──────────────────────────────
+    GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
+    # Only needed when the address the app sees is not the public one, as behind a reverse proxy.
+    GOOGLE_REDIRECT_URI: str = os.getenv("GOOGLE_REDIRECT_URI", "")
+
     # ── Dev Settings / Fallbacks ────────────────────────────────
     DEV_MODE: bool = os.getenv("DEV_MODE", "false").lower() in ("true", "1", "yes")
     WEBAUTHN_ORIGIN: str = os.getenv("WEBAUTHN_ORIGIN", "https://securithon-cyber-range.onrender.com")

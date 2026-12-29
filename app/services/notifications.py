@@ -34,7 +34,7 @@ DEFAULT_PREFERENCES = {
 SECURITY_ALERTS = frozenset({
     "password_changed", "password_reset", "email_changed", "mfa_enabled", "mfa_disabled",
     "authenticator_enabled", "authenticator_disabled", "recovery_codes_changed", "passkey_added",
-    "passkey_removed",
+    "passkey_removed", "google_linked", "google_unlinked",
 })
 
 

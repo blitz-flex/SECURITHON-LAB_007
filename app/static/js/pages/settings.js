@@ -3,7 +3,7 @@
  */
 import { $ } from '../utils/dom.js';
 import { handleActions } from '../utils/actions.js';
-import { initAccountSecurity, loadAccountSecurity, requestEmailCode, requestSecurityFactor } from './accountSecurity.js?v=3';
+import { initAccountSecurity, loadAccountSecurity, requestEmailCode, requestSecurityFactor } from './accountSecurity.js?v=4';
 
 import { PASSWORD_RULES } from '../utils/passwordPolicy.js';
 import { loadSupport } from './support.js?v=2';
@@ -38,6 +38,21 @@ function readProfileDetails() {
     return Object.fromEntries(Object.entries(profileDetailFields).map(([key, selector]) => [key, $(selector).value.trim()]));
 }
 
+// An account that only signs in with Google has no password to ask for.
+const passwordless = () => window.currentUser?.has_password === false;
+
+function showPasswordlessForms(user) {
+    if (user.has_password !== false) return;
+    for (const id of ['#current-password-input', '#mfa-disable-password']) {
+        const field = $(id)?.closest('.form-group');
+        if (field) field.hidden = true;
+    }
+    const title = $('#security-password-title');
+    if (title) title.textContent = ui.security_set_password;
+    const submit = $('#security-password-submit');
+    if (submit) submit.textContent = ui.security_set_password;
+}
+
 function collectFormState() {
     return {
         displayName: $('#display-name-input')?.value?.trim() || '',
@@ -59,7 +74,7 @@ function updateDirtyState() {
     const dirty = JSON.stringify(current) !== JSON.stringify(settingsBaseline);
     const emailPassword = $('#email-confirm-password');
     if (emailPassword) {
-        emailPassword.hidden = current.email === settingsBaseline.email;
+        emailPassword.hidden = current.email === settingsBaseline.email || passwordless();
         if (emailPassword.hidden) emailPassword.value = '';
     }
     bar.classList.toggle('is-visible', dirty);
@@ -177,7 +192,7 @@ function validatePasswordForm() {
     const pass2 = $('#verify-password-input');
     const a = pass1.value;
     const b = pass2.value;
-    if (!curr.value) {
+    if (!curr.value && !passwordless()) {
         return { ok: false, message: ui.current_password_is_required };
     }
     if (!a || !b) {
@@ -667,7 +682,7 @@ export async function saveSettings(event) {
             const currentEmail = localStorage.getItem('user_email') || '';
             if (settings.email && settings.email.toLowerCase() !== currentEmail.toLowerCase()) {
                 const password = $('#email-confirm-password')?.value || '';
-                if (!password) {
+                if (!password && !passwordless()) {
                     showToast(ui.current_password_is_required, 'error');
                     btn.innerText = originalText;
                     btn.disabled = false;
@@ -968,7 +983,7 @@ async function disableMfa(event) {
     if (button.disabled) return;
     const input = $('#mfa-disable-password');
     const error = $('#mfa-disable-error');
-    if (!input.value) {
+    if (!input.value && !passwordless()) {
         error.textContent = ui.current_password_is_required;
         error.hidden = false;
         input.focus();
@@ -1211,6 +1226,7 @@ document.addEventListener('DOMContentLoaded', () => {
             savedProfileDetails[key] = value;
         }
         captureSettingsBaseline();
+        showPasswordlessForms(user);
 
         // Sync MFA UI state with user database record
         if (user.hasOwnProperty('is_mfa_enabled')) {

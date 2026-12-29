@@ -25,10 +25,6 @@ from app.services import account_security, account_sessions, registration
 router = APIRouter()
 
 
-def _client_address(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 @router.post("/register", response_model=schemas.user.User,
              responses={202: {"description": "A code was sent to the address; confirm it to create the account."}})
 def register(user_in: schemas.user.UserCreate, request: Request, db: Session = Depends(get_db)) -> Any:
@@ -41,7 +37,7 @@ def register(user_in: schemas.user.UserCreate, request: Request, db: Session = D
             hashed_password=security.get_password_hash(user_in.password),
         )
     identifier = registration.send_code(
-        db, user_in, client=_client_address(request),
+        db, user_in, client=deps.client_address(request),
         language="ka" if request.cookies.get("language") == "ka" else "en",
     )
     return JSONResponse({"status": "code_sent", "registration_id": identifier}, status_code=202)
@@ -66,7 +62,7 @@ def login_access_token(
 
     if not account_security.check_password_login(
         db, db_user, username=form_data.username, password=form_data.password,
-        address=_client_address(request),
+        address=deps.client_address(request),
         maximum=int(PLATFORM_CONFIG["max_login_attempts"]),
     ):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
@@ -77,18 +73,8 @@ def login_access_token(
     method = account_security.method_for(db, db_user)
     if method:
         if not x_mfa_code:
-            if method == "email":
-                account_security.limit_attempts(db, f"email-login:{db_user.id}", maximum=3)
-                if not issue_code(db, db_user, "login"):
-                    raise HTTPException(400, "MFA_REQUIRED_EMAIL_UNAVAILABLE")
-            raise HTTPException(400, "MFA_REQUIRED_TOTP" if method == "totp" else "MFA_REQUIRED")
-        account_security.limit_attempts(db, f"mfa-login:{db_user.id}")
-        if method == "totp":
-            accepted = account_security.consume_authenticator(db, db_user, x_mfa_code)
-        else:
-            accepted = consume_code(db, db_user, "login", x_mfa_code)
-        if not accepted and not account_security.consume_recovery_code(db, db_user, x_mfa_code):
-            raise HTTPException(400, "INVALID_MFA_CODE")
+            raise HTTPException(400, account_security.ask_for_second_factor(db, db_user, method))
+        account_security.check_second_factor(db, db_user, method, x_mfa_code)
     return start_account_session(db, request, response, db_user)
 
 

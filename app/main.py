@@ -40,6 +40,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _MAINTENANCE_EXEMPT = {
     "/admin", "/api/v1/admin", "/api/v1/system", "/static", "/favicon.ico", "/api/v1/users/me",
     "/login", "/api/v1/auth/login", "/api/v1/auth/passkey", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+    "/api/v1/auth/google/start", "/api/v1/auth/google/callback", "/api/v1/auth/google/mfa", "/google/done",
 }
 
 

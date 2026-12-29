@@ -1,4 +1,5 @@
 import { getPasskey } from '../utils/passkeys.js';
+import { completeSignIn } from '../utils/signIn.js';
 import { isValidPassword } from '../utils/passwordPolicy.js';
 
 /* ═══════════════════════════════════════════════════════════
@@ -19,6 +20,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!loginForm) return;
 
     let isMfaStep = false;
+    let googleMfa = false; // Google has signed the person in; only the second factor is left
+
+    function showError(text) {
+        errorDiv.textContent = text;
+        errorDiv.style.display = 'block';
+    }
 
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -36,11 +43,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const response = await fetch('/api/v1/auth/login/access-token', {
-                method: 'POST',
-                headers: headers,
-                body: formData
-            });
+            const response = googleMfa
+                ? await fetch('/api/v1/auth/google/mfa', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: mfaInput.value.trim() })
+                })
+                : await fetch('/api/v1/auth/login/access-token', {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData
+                });
 
             const data = await response.json();
 
@@ -50,23 +63,12 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 const detail = typeof data.detail === 'string' ? data.detail : '';
 
+                if (googleMfa && detail === 'GOOGLE_SIGN_IN_EXPIRED') {
+                    window.location.replace('/login?google=' + detail);
+
                 // Email OTP required
-                if (detail.startsWith('MFA_REQUIRED')) {
-                    isMfaStep = true;
-                    showMfaStep();
-
-                    const mfaLabel = mfaGroup ? mfaGroup.querySelector('label') : null;
-                    if (mfaLabel) mfaLabel.textContent = ui.email_otp_2fa_code;
-                    if (mfaInput) {
-                        mfaInput.placeholder = ui.n_6_digit_otp_code_sent_to;
-                        mfaInput.value = '';
-                        mfaInput.focus();
-                    }
-                    if (submitBtn) submitBtn.innerHTML = ui.otp + ' <i class="fas fa-shield-cat"></i>';
-
-                    const hint = detail === 'MFA_REQUIRED_TOTP' ? ui.security_mfa_app_hint
-                        : detail === 'MFA_REQUIRED_EMAIL_UNAVAILABLE' ? ui.security_mfa_recovery_hint : ui.security_mfa_email_hint;
-                    showInfoHint(hint);
+                } else if (detail.startsWith('MFA_REQUIRED')) {
+                    startMfaStep(detail);
 
                 // Email OTP Code Invalid
                 } else if (detail.startsWith('INVALID_MFA_CODE')) {
@@ -89,39 +91,44 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     async function completeLogin(data) {
-    localStorage.clear();
-    // Only markers: the credential itself stays in an HttpOnly cookie.
-    localStorage.setItem('session', String(Date.now()));
-    localStorage.setItem('session_expires_at', String(Date.now() + data.expires_in * 1000));
-
-    const userRes = await fetch('/api/v1/users/me');
-    if (userRes.status === 401) {
-        // The browser dropped the cookie: a Secure one is refused over plain HTTP.
-        localStorage.clear();
-        errorDiv.textContent = ui.errors.SESSION_COOKIE_REFUSED;
-        errorDiv.style.display = 'block';
-        return;
+        if (!await completeSignIn(data.expires_in)) showError(ui.errors.SESSION_COOKIE_REFUSED);
     }
-    if (userRes.ok) {
-        const userData = await userRes.json();
-        const isAdmin = !!userData.is_superuser;
-        localStorage.setItem('username', userData.username);
-        localStorage.setItem('full_name', userData.full_name || userData.username);
-        localStorage.setItem('user_xp', String(userData.points || 0));
-        localStorage.setItem('is_admin', isAdmin ? 'true' : 'false');
-        if (userData.solved_labs) {
-            try {
-                const solved = JSON.parse(userData.solved_labs);
-                if (Array.isArray(solved)) {
-                    localStorage.setItem('solved_challenges', JSON.stringify(solved));
-                }
-            } catch (e) {}
-        } else {
-            localStorage.removeItem('solved_challenges');
+
+    function startMfaStep(detail) {
+        isMfaStep = true;
+        showMfaStep();
+
+        const mfaLabel = mfaGroup ? mfaGroup.querySelector('label') : null;
+        if (mfaLabel) mfaLabel.textContent = ui.email_otp_2fa_code;
+        if (mfaInput) {
+            mfaInput.placeholder = ui.n_6_digit_otp_code_sent_to;
+            mfaInput.value = '';
+            mfaInput.focus();
         }
+        if (submitBtn) submitBtn.innerHTML = ui.otp + ' <i class="fas fa-shield-cat"></i>';
+
+        const hint = detail === 'MFA_REQUIRED_TOTP' ? ui.security_mfa_app_hint
+            : detail === 'MFA_REQUIRED_EMAIL_UNAVAILABLE' ? ui.security_mfa_recovery_hint : ui.security_mfa_email_hint;
+        showInfoHint(hint);
     }
 
-    window.location.href = '/dashboard';
+    // Back from Google: the address says what happened, and the cookie carries the rest.
+    async function finishGoogleSignIn(result) {
+        history.replaceState(null, '', '/login');
+        if (result === 'ok') {
+            try {
+                const response = await fetch('/api/v1/auth/refresh', { method: 'POST' });
+                if (response.ok) await completeLogin(await response.json());
+                else showError(ui.errors.SESSION_COOKIE_REFUSED);
+            } catch {
+                showError(ui.telemetry_link_failure_try_again);
+            }
+        } else if (result.startsWith('MFA_REQUIRED')) {
+            googleMfa = true;
+            startMfaStep(result);
+        } else {
+            showError(ui.errors[result] || ui.errors.GOOGLE_SIGN_IN_FAILED);
+        }
     }
 
     const passkey = document.getElementById('passkey-login');
@@ -158,6 +165,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mfaInput) mfaInput.required = true;
         if (usernameInput) usernameInput.required = false;
         if (passwordInput) passwordInput.required = false;
+        const google = document.getElementById('google-login');
+        if (google) google.hidden = true;
     }
 
     function showInfoHint(text) {
@@ -173,6 +182,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const old = document.getElementById('mfa-hint');
         if (old) old.remove();
     }
+
+    const googleResult = new URLSearchParams(location.search).get('google');
+    if (googleResult) finishGoogleSignIn(googleResult);
 
     // ── Password Eye Toggle ──
     const togglePassword = document.getElementById('togglePassword');

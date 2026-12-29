@@ -239,6 +239,7 @@ def sync_lab_progress(
 @router.put("/me", response_model=schemas.user.CurrentUserProfile)
 def update_user_me(
     *,
+    request: Request,
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
     user_in: schemas.user.UserProfileUpdate,
@@ -247,7 +248,8 @@ def update_user_me(
     if user_in.email and user_in.email.lower() != current_user.email.lower():
         raise HTTPException(400, "EMAIL_CHANGE_NEEDS_CODE")
     if user_in.password is not None:
-        require_confirmation(db, current_user, user_in.current_password or "", user_in.security_code)
+        require_confirmation(db, current_user, user_in.current_password or "", user_in.security_code,
+                             session_id=deps.current_session_id(request))
     updated = crud.user.update_profile(db, db_user=current_user, obj_in=user_in)
     if user_in.password is not None:
         from app.core.sandbox import sandbox_manager
@@ -296,6 +298,7 @@ def mfa_verify(
 @router.put("/me/mfa-email", response_model=dict)
 def toggle_mfa(
     *,
+    request: Request,
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
     mfa_in: MfaToggle,
@@ -303,7 +306,8 @@ def toggle_mfa(
     """Enable or disable MFA for the current user."""
     if mfa_in.enabled:
         raise HTTPException(400, "Verify the email code to enable MFA")
-    require_confirmation(db, current_user, mfa_in.current_password, mfa_in.security_code)
+    require_confirmation(db, current_user, mfa_in.current_password, mfa_in.security_code,
+                         session_id=deps.current_session_id(request))
     if db.get(AccountAuthenticator, current_user.id) is None:
         db.execute(delete(AccountRecoveryCode).where(AccountRecoveryCode.user_id == current_user.id))
     crud.user.set_mfa_enabled(db, db_user=current_user, enabled=mfa_in.enabled)

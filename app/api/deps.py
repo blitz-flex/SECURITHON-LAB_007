@@ -21,6 +21,15 @@ FEED_REQUESTS_PER_WINDOW = 120
 _bearer_header = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login/access-token", auto_error=False)
 
 
+def client_address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def current_session_id(request: Request) -> str | None:
+    """Set once the current user has been resolved; older tokens have no session."""
+    return getattr(request.state, "account_session_id", None)
+
+
 def request_token(request: Request, header: str | None = Depends(_bearer_header)) -> str:
     """API clients send a Bearer header; the web pages only have the HttpOnly cookie."""
     token = header or request.cookies.get(SESSION_COOKIE)

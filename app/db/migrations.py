@@ -37,6 +37,7 @@ USER_COLUMN_MIGRATIONS: dict[str, str] = {
     "github_url": "ALTER TABLE users ADD COLUMN github_url TEXT",
     "portfolio_url": "ALTER TABLE users ADD COLUMN portfolio_url TEXT",
     "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{}'",
+    "google_sub": "ALTER TABLE users ADD COLUMN google_sub VARCHAR(255)",
 }
 
 CHALLENGE_ATTEMPT_COLUMN_MIGRATIONS: dict[str, str] = {
@@ -66,6 +67,8 @@ def run_db_migrations(engine: Engine) -> None:
                 continue
             logger.info("Applying lightweight DB migration for users.%s", column_name)
             conn.execute(text(statement))
+        # One Google account signs in to one account. ALTER TABLE cannot add the constraint itself.
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_sub ON users (google_sub)"))
 
     if "support_tickets" in table_names:
         columns = {column["name"] for column in inspector.get_columns("support_tickets")}

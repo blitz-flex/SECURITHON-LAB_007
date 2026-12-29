@@ -24,15 +24,15 @@ from webauthn.helpers.structs import (
 from app import schemas
 from app.api import deps
 from app.api.v1.endpoints.auth import start_account_session
+from app.api.v1.endpoints.google import begin_flow
 from app.core.config import settings
 from app.core.email import consume_code, issue_code
 from app.core.sandbox import sandbox_manager
-from app.core.security import verify_password
 from app.crud import user as user_crud
 from app.db.session import get_db
 from app.models.audit import AuditLog
 from app.models.user import AccountAuthenticator, AccountPasskey, AccountRecoveryCode, AccountSession, User
-from app.services import account_security as security, account_sessions as sessions
+from app.services import account_security as security, account_sessions as sessions, google_oidc
 from app.services.notifications import email_confirmation_letter
 
 router = APIRouter()
@@ -41,7 +41,7 @@ NO_STORE = {"Cache-Control": "private, no-store"}
 
 
 class Confirmation(BaseModel):
-    password: str = Field(min_length=1, max_length=100)
+    password: str = Field(default="", max_length=100)  # empty for an account that has none
     code: str = Field(default="", max_length=60)
 
 
@@ -125,6 +125,8 @@ def overview(request: Request, db: Session = Depends(get_db), user: User = Depen
         "method": security.method_for(db, user),
         "email_mfa": bool(user.is_mfa_enabled),
         "account_deletion_disabled": bool(user.is_superuser),
+        "has_password": user.has_password,
+        "google": {"available": google_oidc.configured(), "linked": user.google_linked},
         "recovery_codes": db.scalar(select(func.count()).where(AccountRecoveryCode.user_id == user.id)),
         "passkeys": [{"id": p.credential_id, "name": p.name, "created_at": p.created_at.isoformat() + "Z"}
                      for p in user.passkeys],
@@ -147,11 +149,12 @@ def end_session(identifier: str, request: Request, response: Response,
 
 
 @router.post("/email-code")
-def request_security_code(data: Confirmation, db: Session = Depends(get_db),
+def request_security_code(data: Confirmation, request: Request, db: Session = Depends(get_db),
                           user: User = Depends(deps.get_current_user)):
     security.limit_attempts(db, f"security-email:{user.id}", maximum=3)
-    if security.method_for(db, user) != "email" or not verify_password(data.password, user.hashed_password):
+    if security.method_for(db, user) != "email":
         raise HTTPException(400, "INCORRECT_CURRENT_PASSWORD")
+    security.require_identity(db, user, data.password, deps.current_session_id(request))
     if not issue_code(db, user, "security"):
         raise HTTPException(503, "SECURITY_EMAIL_UNAVAILABLE")
     return {"status": "sent"}
@@ -168,13 +171,13 @@ def _require_free_address(db, user, address):
 
 
 @router.post("/email")
-def request_email_change(data: EmailChange, db: Session = Depends(get_db),
+def request_email_change(data: EmailChange, request: Request, db: Session = Depends(get_db),
                          user: User = Depends(deps.get_current_user)):
     """Step one of changing the e-mail: send a code to the new address."""
     address = data.email.lower()
     if address == user.email.lower():
         raise HTTPException(400, "EMAIL_UNCHANGED")
-    security.require_confirmation(db, user, data.password, data.code)
+    security.require_confirmation(db, user, data.password, data.code, session_id=deps.current_session_id(request))
     _require_free_address(db, user, address)
     # The address is whatever was typed, so limit both the sender and what one mailbox can receive.
     security.limit_attempts(db, f"email-change:{user.id}", maximum=3)
@@ -201,11 +204,61 @@ def confirm_email_change(data: EmailCode, db: Session = Depends(get_db),
         raise HTTPException(400, "EMAIL_ALREADY_REGISTERED") from error
 
 
+def _require_google() -> None:
+    if not google_oidc.configured():
+        raise HTTPException(404, "GOOGLE_UNAVAILABLE")
+
+
+@router.post("/google/link")
+def link_google(data: Confirmation, request: Request, response: Response, db: Session = Depends(get_db),
+                user: User = Depends(deps.get_current_user)):
+    """Return Google's address. The account is connected when the browser comes back from it."""
+    _require_google()
+    current = session_id(request)
+    if user.google_sub:
+        raise HTTPException(409, "GOOGLE_ALREADY_CONNECTED")
+    security.require_confirmation(db, user, data.password, data.code, session_id=current)
+    return {"url": begin_flow(db, request, response, "link", user=user, session_id=current)}
+
+
+@router.post("/google/unlink")
+def unlink_google(data: Confirmation, request: Request, db: Session = Depends(get_db),
+                  user: User = Depends(deps.get_current_user)):
+    if not user.google_sub:
+        raise HTTPException(404, "GOOGLE_NOT_CONNECTED")
+    if not user.has_password:  # it would leave no way to sign in
+        raise HTTPException(409, "SET_PASSWORD_FIRST")
+    security.require_confirmation(db, user, data.password, data.code, session_id=deps.current_session_id(request))
+    user.google_sub = None
+    event(db, user, "google_unlinked")
+    return {"status": "unlinked"}
+
+
+@router.post("/google/reauth")
+def start_google_reauthentication(request: Request, response: Response, db: Session = Depends(get_db),
+                                  user: User = Depends(deps.get_current_user)):
+    """For an account without a password: sign in to the same Google account again."""
+    _require_google()
+    current = session_id(request)
+    if user.has_password or not user.google_sub:
+        raise HTTPException(409, "USE_YOUR_PASSWORD")
+    security.limit_attempts(db, f"google-reauth:{user.id}", maximum=10)
+    return {"url": begin_flow(db, request, response, "reauth", user=user, session_id=current,
+                              login_hint=user.google_sub)}
+
+
+@router.get("/google/reauth")
+def google_reauthentication_status(request: Request, db: Session = Depends(get_db),
+                                   user: User = Depends(deps.get_current_user)):
+    return JSONResponse({"confirmed": security.recently_reauthenticated(db, user, deps.current_session_id(request))},
+                        headers=NO_STORE)
+
+
 @router.post("/authenticator/options")
 def authenticator_options(data: Confirmation, request: Request, db: Session = Depends(get_db),
                           user: User = Depends(deps.get_current_user)):
     current = session_id(request)
-    security.require_confirmation(db, user, data.password, data.code, allow_recovery=True)
+    security.require_confirmation(db, user, data.password, data.code, session_id=current, allow_recovery=True)
     secret = pyotp.random_base32()
     challenge = security.issue_challenge(db, "authenticator", security.encrypt_authenticator(secret),
                                          user_id=user.id, session_id=current)
@@ -229,8 +282,9 @@ def confirm_authenticator(data: ConfirmChallenge, request: Request, db: Session 
 
 
 @router.post("/authenticator/remove")
-def remove_authenticator(data: Confirmation, db: Session = Depends(get_db), user: User = Depends(deps.get_current_user)):
-    security.require_confirmation(db, user, data.password, data.code)
+def remove_authenticator(data: Confirmation, request: Request, db: Session = Depends(get_db),
+                         user: User = Depends(deps.get_current_user)):
+    security.require_confirmation(db, user, data.password, data.code, session_id=deps.current_session_id(request))
     if not user.authenticator:
         raise HTTPException(404, "AUTHENTICATOR_NOT_FOUND")
     if not user.is_mfa_enabled:
@@ -241,8 +295,9 @@ def remove_authenticator(data: Confirmation, db: Session = Depends(get_db), user
 
 
 @router.post("/recovery-codes")
-def recovery_codes(data: Confirmation, db: Session = Depends(get_db), user: User = Depends(deps.get_current_user)):
-    security.require_confirmation(db, user, data.password, data.code)
+def recovery_codes(data: Confirmation, request: Request, db: Session = Depends(get_db),
+                   user: User = Depends(deps.get_current_user)):
+    security.require_confirmation(db, user, data.password, data.code, session_id=deps.current_session_id(request))
     if not security.method_for(db, user):
         raise HTTPException(409, "ENABLE_MFA_FIRST")
     codes = security.replace_recovery_codes(db, user)
@@ -255,7 +310,7 @@ def passkey_options(data: Confirmation, request: Request, db: Session = Depends(
                     user: User = Depends(deps.get_current_user)):
     origin, rp_id = passkey_origin(request)
     current = session_id(request)
-    security.require_confirmation(db, user, data.password, data.code)
+    security.require_confirmation(db, user, data.password, data.code, session_id=current)
     options = generate_registration_options(
         rp_id=rp_id, rp_name="Securithon Lab", user_name=user.username,
         user_id=str(user.id).encode(), user_display_name=user.full_name or user.username,
@@ -310,9 +365,9 @@ def rename_passkey(identifier: str, data: PasskeyName, db: Session = Depends(get
 
 
 @router.post("/passkeys/{identifier}/remove")
-def remove_passkey(identifier: str, data: Confirmation, db: Session = Depends(get_db),
+def remove_passkey(identifier: str, data: Confirmation, request: Request, db: Session = Depends(get_db),
                    user: User = Depends(deps.get_current_user)):
-    security.require_confirmation(db, user, data.password, data.code)
+    security.require_confirmation(db, user, data.password, data.code, session_id=deps.current_session_id(request))
     db.delete(owned_passkey(db, user, identifier))
     event(db, user, "passkey_removed")
     return {"status": "removed"}
@@ -366,11 +421,13 @@ def update_privacy(data: PrivacyOptions, db: Session = Depends(get_db), user: Us
 
 
 @router.post("/export")
-def export_data(data: Confirmation, db: Session = Depends(get_db), user: User = Depends(deps.get_current_user)):
-    security.require_confirmation(db, user, data.password, data.code)
+def export_data(data: Confirmation, request: Request, db: Session = Depends(get_db),
+                user: User = Depends(deps.get_current_user)):
+    security.require_confirmation(db, user, data.password, data.code, session_id=deps.current_session_id(request))
     payload = {
         "profile": {field: getattr(user, field) for field in
-                    ("username", "full_name", "email", "profile_bio", "github_url", "portfolio_url", "avatar_photo")},
+                    ("username", "full_name", "email", "google_sub", "profile_bio", "github_url", "portfolio_url",
+                     "avatar_photo")},
         "preferences": {**privacy_settings(user), "notifications": json.loads(user.notification_preferences or "{}"),
                         "mentor_history_enabled": user.mentor_history_enabled},
         "points": user.points,
@@ -385,11 +442,11 @@ def export_data(data: Confirmation, db: Session = Depends(get_db), user: User = 
 
 
 @router.post("/delete")
-def delete_account(data: Confirmation, response: Response, db: Session = Depends(get_db),
+def delete_account(data: Confirmation, request: Request, response: Response, db: Session = Depends(get_db),
                    user: User = Depends(deps.get_current_user)):
     if user.is_superuser:
         raise HTTPException(403, "ADMIN_SELF_DELETE_DISABLED")
-    security.require_confirmation(db, user, data.password, data.code)
+    security.require_confirmation(db, user, data.password, data.code, session_id=deps.current_session_id(request))
     identifier = user.id
     db.execute(update(AuditLog).where(AuditLog.user_id == identifier).values(
         user_id=None, username=None, ip_address=None, detail=None,

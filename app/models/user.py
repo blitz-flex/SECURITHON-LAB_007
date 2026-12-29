@@ -1,5 +1,6 @@
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import column_property, deferred, relationship
+from app.core.security import NO_PASSWORD
 from app.db.session import Base, utc_now
 
 class User(Base):
@@ -10,6 +11,7 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+    google_sub = Column(String(255), unique=True, index=True, nullable=True)  # Google's fixed account id
     is_active = Column(Boolean(), default=True)
     is_superuser = Column(Boolean(), default=False)
     session_version = Column(Integer, nullable=False, default=0)
@@ -54,6 +56,14 @@ class User(Base):
     notification_events = relationship("AccountNotification", cascade="all, delete-orphan")
     support_tickets = relationship("SupportTicket", cascade="all, delete-orphan")
     security_events = relationship("UserSecurityEvent", cascade="all, delete-orphan")
+
+    @property
+    def has_password(self) -> bool:
+        return self.hashed_password != NO_PASSWORD
+
+    @property
+    def google_linked(self) -> bool:
+        return self.google_sub is not None
 
 
 User.has_avatar = column_property(User.avatar_photo.is_not(None))

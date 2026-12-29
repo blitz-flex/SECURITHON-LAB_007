@@ -22,6 +22,12 @@ function errorMessage(error) {
     return ui.errors[error.message] || ui.security_request_failed;
 }
 
+function showDialogError(error) {
+    // The Google confirmation may have run out while the dialog was open.
+    if (error.message === 'GOOGLE_REAUTH_REQUIRED') $('account-security-dialog-google').hidden = false;
+    $('account-security-dialog-status').textContent = errorMessage(error);
+}
+
 function setStatus(message = '') {
     $('security-overview-status').textContent = message;
 }
@@ -84,7 +90,48 @@ function updateProfileVisibility() {
     $('security-alias-field').hidden = !$('security-use-alias').checked;
 }
 
+function showGoogleMessage(text, state) {
+    const message = $('security-google-message');
+    message.dataset.state = state;
+    message.textContent = text;
+}
+
+function renderGoogle(data) {
+    const { available, linked } = data.google;
+    $('security-google-card').hidden = !available && !linked;
+    const status = $('security-google-status');
+    status.textContent = linked ? ui.security_google_connected : ui.security_google_not_connected;
+    status.dataset.state = linked ? 'active' : 'inactive';
+    $('security-google-description').textContent = !linked ? ui.security_google_intro
+        : data.has_password ? ui.security_google_linked_note : ui.security_google_only;
+    $('security-google-connect').hidden = linked || !available;
+    $('security-google-disconnect').hidden = !linked;
+    $('security-google-disconnect').disabled = !data.has_password;
+}
+
+function showGoogleConfirmed() {
+    $('account-security-dialog-google').hidden = true;
+    $('account-security-dialog-status').textContent = ui.security_google_confirmed;
+}
+
+// Sign in to Google again in a pop-up; the result arrives on the channel below.
+function confirmWithGoogle() {
+    const status = $('account-security-dialog-status');
+    // Opened by the click itself, or the browser blocks it.
+    const popup = window.open('', 'securithon-google', 'popup,width=480,height=640');
+    if (!popup) {
+        status.textContent = ui.security_google_popup_blocked;
+        return;
+    }
+    status.textContent = ui.security_google_waiting;
+    api('/google/reauth', 'POST').then(({ url }) => popup.location.replace(url)).catch(error => {
+        popup.close();
+        status.textContent = errorMessage(error);
+    });
+}
+
 function render(data) {
+    renderGoogle(data);
     const sessionList = $('security-session-list');
     sessionList.replaceChildren(...data.sessions.map(session => {
         const title = deviceName(session.device) + (session.current ? ' · ' + ui.security_current_session : '');
@@ -130,7 +177,10 @@ export async function loadAccountSecurity() {
     }
 }
 
-function configureDialog({ password = true, factor = overview?.method, knownPassword = '', codeLabel = '' } = {}) {
+// An account without a password shows the Google step wherever a password would be asked.
+function configureDialog({ password = true, google = password, factor = overview?.method, knownPassword = '',
+    codeLabel = '' } = {}) {
+    const passwordless = overview?.has_password === false;
     const form = $('account-security-dialog-form');
     form.reset();
     const label = form.querySelector('label[for="account-security-dialog-code"]');
@@ -138,9 +188,10 @@ function configureDialog({ password = true, factor = overview?.method, knownPass
     label.textContent = codeLabel || label.dataset.default;
     $('account-security-dialog-status').textContent = '';
     $('account-security-dialog-instructions').hidden = true;
-    $('account-security-dialog-password-field').hidden = !password;
+    $('account-security-dialog-password-field').hidden = !password || passwordless;
+    $('account-security-dialog-google').hidden = !google || !passwordless;
     const passwordInput = $('account-security-dialog-password');
-    passwordInput.required = password;
+    passwordInput.required = password && !passwordless;
     passwordInput.value = knownPassword;
     $('account-security-dialog-code-field').hidden = !factor;
     $('account-security-dialog-code').required = !!factor;
@@ -168,17 +219,23 @@ function openDialog(title, run, options = {}) {
         instructions.hidden = false;
     }
     $('account-security-dialog').showModal();
+    if (!$('account-security-dialog-google').hidden) {
+        api('/google/reauth').then(({ confirmed }) => { if (confirmed) showGoogleConfirmed(); }).catch(() => {});
+    }
 }
 
+// Resolves to the second-factor code ('' if none is needed), or null if the person closes the dialog.
 export async function requestSecurityFactor(password) {
-    const current = await api();
-    if (!current.method) return '';
+    const current = overview = await api();
+    const google = !current.has_password && !(await api('/google/reauth')).confirmed;
+    if (!current.method && !google) return '';
     return new Promise(resolve => {
         pendingFactor = resolve;
-        openDialog(ui.security_confirm_identity, ({ code }) => {
+        openDialog(ui.security_confirm_identity, async ({ code }) => {
+            if (google && !(await api('/google/reauth')).confirmed) throw new Error('GOOGLE_REAUTH_REQUIRED');
             pendingFactor = null;
             resolve(code);
-        }, { password: false, factor: current.method, knownPassword: password });
+        }, { password: false, google, factor: current.method, knownPassword: password });
     });
 }
 
@@ -200,6 +257,29 @@ export function initAccountSecurity() {
     const dialog = $('account-security-dialog');
     if (!dialog) return;
     window.addEventListener('security:reload', loadAccountSecurity);
+    $('account-security-dialog-google-button').addEventListener('click', confirmWithGoogle);
+    new BroadcastChannel('securithon-google').addEventListener('message', ({ data }) => {
+        if (!dialog.open) return;
+        if (data === 'ok') showGoogleConfirmed();
+        else $('account-security-dialog-status').textContent = ui.errors[data] || ui.errors.GOOGLE_SIGN_IN_FAILED;
+    });
+    $('security-google-connect').addEventListener('click', () => openDialog(ui.security_google_connect, async data => {
+        const { url } = await api('/google/link', 'POST', data);
+        window.location.assign(url);
+        return true; // stay open until the browser leaves
+    }));
+    $('security-google-disconnect').addEventListener('click', () => openDialog(ui.security_google_disconnect,
+        async data => {
+            await api('/google/unlink', 'POST', data);
+            showGoogleMessage(ui.security_google_unlinked_done, 'saved');
+        }, { danger: true }));
+    // Back from connecting an account: the address says how it went.
+    const result = new URLSearchParams(location.search).get('google');
+    if (result) {
+        history.replaceState(null, '', location.pathname);
+        showGoogleMessage(result === 'ok' ? ui.security_google_linked_done
+            : ui.errors[result] || ui.errors.GOOGLE_SIGN_IN_FAILED, result === 'ok' ? 'saved' : 'error');
+    }
     $('account-security-dialog-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
         operation = null;
@@ -214,7 +294,7 @@ export function initAccountSecurity() {
             await api('/email-code', 'POST', { password: $('account-security-dialog-password').value });
             $('account-security-dialog-status').textContent = ui.security_code_sent;
         } catch (error) {
-            $('account-security-dialog-status').textContent = errorMessage(error);
+            showDialogError(error);
         } finally {
             target.disabled = false;
         }
@@ -234,7 +314,7 @@ export function initAccountSecurity() {
                 await loadAccountSecurity();
             }
         } catch (error) {
-            $('account-security-dialog-status').textContent = errorMessage(error);
+            showDialogError(error);
         } finally {
             submit.disabled = false;
         }
