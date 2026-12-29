@@ -368,9 +368,10 @@ def read_notices(
         db.commit()
     if not notifications.preferences(current_user)["in_app_alerts"]:
         return []
+    # Only the newest one: what is older may already be out of date.
     items = db.scalars(select(AccountNotification).where(
         AccountNotification.user_id == current_user.id, AccountNotification.unread.is_(True),
-    ).order_by(AccountNotification.id).limit(5))
+    ).order_by(AccountNotification.id.desc()).limit(1))
     return [notifications.notification_text(item, language) for item in items]
 
 
@@ -380,8 +381,9 @@ def mark_notice_read(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ):
+    """Dismiss the notice on screen together with the older ones waiting behind it."""
     db.execute(update(AccountNotification).where(
-        AccountNotification.user_id == current_user.id, AccountNotification.id == notification_id,
+        AccountNotification.user_id == current_user.id, AccountNotification.id <= notification_id,
     ).values(unread=False))
     db.commit()
     return Response(status_code=204)

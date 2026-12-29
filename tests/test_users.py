@@ -6,7 +6,8 @@ from app.core.config import settings
 from app.crud import user as user_crud
 from app.db.session import utc_now
 from app.schemas.user import UserCreate
-from app.services.notifications import deliver_email
+from app.services.notifications import deliver_email, enqueue
+from app.web.i18n import CATALOGS
 
 def test_get_profile_authenticated(client, normal_user):
     response = client.get("/api/v1/users/me", headers=normal_user["headers"])
@@ -401,3 +402,33 @@ def test_email_change_asks_for_the_second_factor(client, normal_user, mailbox):
     assert _ask_for_email(client, normal_user, "new@example.com", code=_code(mailbox[-1])).status_code == 200
     assert mailbox[-1][0] == "new@example.com"
     assert _confirm_email(client, normal_user, "new@example.com", _code(mailbox[-1])).status_code == 200
+
+
+def test_the_newest_notice_is_shown_and_closing_it_clears_the_older_ones(client, db, normal_user, admin_user):
+    def happen(action):
+        user_crud.record_security_event(db, normal_user["user"], action)
+        db.commit()
+
+    def waiting(who):
+        return client.get("/api/v1/users/me/notices", headers=who["headers"]).json()
+
+    def close(notice):
+        address = f"/api/v1/users/me/notices/{notice['id']}/read"
+        assert client.post(address, headers=normal_user["headers"]).status_code == 204
+
+    events = CATALOGS["en"]["client"]["security_activity_events"]
+    happen("google_linked")
+    enqueue(db, admin_user["user"], "maintenance")
+    happen("google_unlinked")
+
+    [shown] = waiting(normal_user)
+    assert events["google_unlinked"] in shown["message"]
+    # One that arrives while this is still on screen is not closed unseen.
+    happen("password_changed")
+    close(shown)
+    [later] = waiting(normal_user)
+    assert events["password_changed"] in later["message"]
+    close(later)
+
+    assert waiting(normal_user) == []
+    assert len(waiting(admin_user)) == 1
