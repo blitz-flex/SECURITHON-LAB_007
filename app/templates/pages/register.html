@@ -8,95 +8,124 @@
         integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="{{ url_static('favicon.ico') }}?v=securithon">
-    
+
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v=2">
-    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=5">
     {% include "components/common/locale.html" %}
 </head>
 <body>
     <div class="noise-bg"></div>
-    
-    <div class="auth-card">
-        <div id="registerBox">
-            <div class="auth-header">
-                <a href="/" class="logo-text">SECURITHON <span>LAB</span></a>
-                <h2>{{ tr['initialize'] }} <span class="text-infra">{{ tr['profile'] }}</span></h2>
-                <p class="auth-subtitle">{{ tr['join_the_elite_architectural_simulation'] }}</p>
+
+    <main class="auth-card">
+        {% include "components/auth/top.html" %}
+
+        <!-- The card shows one of these four at a time. -->
+        <section id="registerBox" aria-labelledby="registerTitle">
+            <h1 class="auth-title" id="registerTitle">{{ tr['initialize'] }} {{ tr['profile'] }}</h1>
+            <p class="auth-subtitle">{{ tr['join_the_elite_architectural_simulation'] }}</p>
+
+            <form id="registerForm" novalidate>
+                <div class="field">
+                    <label for="fullname">{{ tr['full_name'] }}</label>
+                    <input type="text" id="fullname" placeholder="{{ tr['john_doe'] }}" autocomplete="name"
+                           aria-describedby="fullname-error">
+                    <p class="field-error" id="fullname-error" aria-live="polite"></p>
+                </div>
+                <div class="field">
+                    <label for="username">{{ tr['operator_id'] }}</label>
+                    <input type="text" id="username" placeholder="johndoe" autocomplete="username" autocapitalize="none"
+                           spellcheck="false" aria-describedby="username-error" required>
+                    <p class="field-error" id="username-error" aria-live="polite"></p>
+                </div>
+                <div class="field">
+                    <label for="email">{{ tr['comms_link_email'] }}</label>
+                    <input type="email" id="email" placeholder="john@domain.com" autocomplete="email"
+                           aria-describedby="email-error" required>
+                    <p class="field-error" id="email-error" aria-live="polite"></p>
+                </div>
+                <div class="field">
+                    <label for="password">{{ tr['security_key'] }}</label>
+                    <div class="password-field">
+                        <input type="password" id="password" placeholder="••••••••" autocomplete="new-password"
+                               aria-describedby="passwordRules password-error" required>
+                        <button type="button" class="password-toggle-btn" aria-controls="password"
+                                aria-label="{{ tr['client']['show_password'] }}">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    {% with rules_id='passwordRules' %}{% include "components/auth/password_rules.html" %}{% endwith %}
+                    <p class="field-error" id="password-error" aria-live="polite"></p>
+                </div>
+
+                <div class="form-alert" id="errorMessage" role="alert"></div>
+                <button type="submit" class="btn-auth">{{ tr['initialize_deployment'] }}</button>
+            </form>
+
+            {% if google_enabled %}
+            <div class="auth-alt">
+                <p class="auth-divider">{{ tr['or_divider'] }}</p>
+                {% include "components/auth/google.html" %}
             </div>
+            {% endif %}
 
-            <div id="errorMessage" class="error-message"></div>
+            <p class="auth-footer">{{ tr['already_registered'] }} <a href="/login">{{ tr['access_session'] }}</a></p>
+        </section>
 
-            <form id="registerForm">
-                <div class="form-grid">
-                    <div class="form-group full-width">
-                        <label>{{ tr['full_name'] }}</label>
-                        <input type="text" id="fullname" placeholder="{{ tr['john_doe'] }}">
-                    </div>
-                    <div class="form-group">
-                        <label>{{ tr['operator_id'] }}</label>
-                        <input type="text" id="username" placeholder="johndoe" required>
-                    </div>
-                    <div class="form-group">
-                        <label>{{ tr['comms_link_email'] }}</label>
-                        <input type="email" id="email" placeholder="john@domain.com" required>
-                    </div>
-                    <div class="form-group full-width">
-                        <label>{{ tr['security_key'] }}</label>
-                        <input type="password" id="password" placeholder="••••••••" required>
-                    </div>
-                </div>
-                <button type="submit" class="btn-auth">
-                    {{ tr['initialize_deployment'] }} <i class="fas fa-user-plus"></i>
-                </button>
-                {% if google_enabled %}
-                <a class="btn-auth btn-auth-secondary" href="/api/v1/auth/google/start">
-                    <i class="fab fa-google" aria-hidden="true"></i> {{ tr['google_continue'] }}
-                </a>
-                {% endif %}
-            </form>
+        <section id="confirmStep" aria-labelledby="confirmTitle" hidden>
+            <h1 class="auth-title" id="confirmTitle">{{ tr['check_your_email'] }}</h1>
+            <p class="auth-subtitle" id="confirmNote" role="status"></p>
 
-            <form id="googleForm" hidden>
-                <h3 class="auth-step-title">{{ tr['google_signup_title'] }}</h3>
-                <p class="auth-code-note" id="googleNote" role="status"></p>
-                <div class="form-group">
-                    <label for="googleUsername">{{ tr['operator_id'] }}</label>
-                    <input type="text" id="googleUsername" autocomplete="username" maxlength="30" required>
-                </div>
-                <div class="form-group">
-                    <label for="googleFullname">{{ tr['full_name'] }}</label>
-                    <input type="text" id="googleFullname" autocomplete="name" maxlength="100">
-                </div>
-                <button type="submit" class="btn-auth">
-                    {{ tr['google_signup_submit'] }} <i class="fas fa-user-plus"></i>
-                </button>
-                <a class="btn-auth btn-auth-secondary" href="/register">{{ tr['google_signup_cancel'] }}</a>
-            </form>
-
-            <form id="confirmForm" hidden>
-                <p class="auth-code-note" id="confirmNote" role="status"></p>
-                <div class="form-group">
+            <form id="confirmForm" novalidate>
+                <div class="field">
                     <label for="confirmCode">{{ tr['client']['security_email_code'] }}</label>
-                    <input type="text" id="confirmCode" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
+                    <input type="text" id="confirmCode" class="code-input" placeholder="000000" inputmode="numeric"
+                           autocomplete="one-time-code" maxlength="20"
+                           aria-describedby="confirmNote confirmCode-error" required>
+                    <p class="field-error" id="confirmCode-error" aria-live="polite"></p>
                 </div>
-                <button type="submit" class="btn-auth">
-                    {{ tr['register_confirm'] }} <i class="fas fa-check-circle"></i>
-                </button>
-                <button type="button" class="btn-auth btn-auth-secondary" id="confirmBack">{{ tr['register_back'] }}</button>
+                <div class="form-alert" id="confirmAlert" role="alert"></div>
+                <button type="submit" class="btn-auth">{{ tr['register_confirm'] }}</button>
             </form>
 
-            <div class="auth-footer">
-                {{ tr['already_registered'] }} <a href="/login">{{ tr['access_session'] }}</a>
+            <div class="auth-actions">
+                <p>{{ tr['code_not_received'] }}
+                    <button type="button" class="link-button" id="confirmResend">{{ tr['resend_code'] }}</button></p>
+                <button type="button" class="link-button" id="confirmBack">{{ tr['register_back'] }}</button>
             </div>
-        </div>
+        </section>
 
-        <div id="successBox" class="success-message">
-            <i class="fas fa-check-circle success-icon"></i>
-            <h3 class="success-title">{{ tr['deployment_successful'] }}</h3>
-            <p class="success-desc">{{ tr['your_operator_profile_is_now_active'] }}</p>
-            <a href="/login" class="btn-auth btn-auth-block">{{ tr['proceed_to_login'] }}</a>
-        </div>
-    </div>
+        <section id="googleStep" aria-labelledby="googleTitle" hidden>
+            <h1 class="auth-title" id="googleTitle">{{ tr['google_signup_title'] }}</h1>
+            <p class="auth-subtitle" id="googleNote" role="status"></p>
+
+            <form id="googleForm" novalidate>
+                <div class="field">
+                    <label for="googleUsername">{{ tr['operator_id'] }}</label>
+                    <input type="text" id="googleUsername" placeholder=" " autocomplete="username" autocapitalize="none"
+                           spellcheck="false" maxlength="30" aria-describedby="googleUsername-error" required>
+                    <p class="field-error" id="googleUsername-error" aria-live="polite"></p>
+                </div>
+                <div class="field">
+                    <label for="googleFullname">{{ tr['full_name'] }}</label>
+                    <input type="text" id="googleFullname" placeholder=" " autocomplete="name" maxlength="100"
+                           aria-describedby="googleFullname-error">
+                    <p class="field-error" id="googleFullname-error" aria-live="polite"></p>
+                </div>
+                <div class="form-alert" id="googleAlert" role="alert"></div>
+                <button type="submit" class="btn-auth">{{ tr['google_signup_submit'] }}</button>
+            </form>
+
+            <p class="auth-actions"><a class="link-button" href="/register">{{ tr['google_signup_cancel'] }}</a></p>
+        </section>
+
+        <section id="successBox" class="auth-success" aria-labelledby="successTitle" hidden>
+            <i class="fas fa-check-circle" aria-hidden="true"></i>
+            <h1 class="auth-title" id="successTitle">{{ tr['deployment_successful'] }}</h1>
+            <p class="auth-subtitle">{{ tr['your_operator_profile_is_now_active'] }}</p>
+            <a href="/login" class="btn-auth">{{ tr['proceed_to_login'] }}</a>
+        </section>
+    </main>
 
     <!-- Page Logic -->
     <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/register.js') }}?v={{ range(1, 10000) | random }}"></script>

@@ -6,13 +6,13 @@
     <title>{{ tr['google_done_title'] }} · Securithon Lab</title>
     <link rel="icon" type="image/x-icon" href="{{ url_static('favicon.ico') }}?v=securithon">
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v=2">
-    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=5">
     {% include "components/common/locale.html" %}
 </head>
 <body>
     <main class="auth-card">
         <p id="google-done-message" role="status"></p>
-        <p class="auth-code-note">{{ tr['google_done_close'] }}</p>
+        <p class="auth-subtitle">{{ tr['google_done_close'] }}</p>
     </main>
     <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/googleDone.js') }}?v=1"></script>
 </body>

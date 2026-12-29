@@ -8,105 +8,123 @@
         integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="{{ url_static('favicon.ico') }}?v=securithon">
-    
+
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v=2">
-    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=5">
     {% include "components/common/locale.html" %}
 </head>
 <body>
     <div class="noise-bg"></div>
-    
-    <div class="auth-card">
-        <div class="auth-header">
-            <a href="/" class="logo-text">SECURITHON <span>LAB</span></a>
-            <h2>{{ tr['welcome'] }}{% if lang == 'en' %} {% endif %}<span style="color: var(--primary-app);">{{ tr['back'] }}</span></h2>
-            <p style="color: var(--text-muted); font-size: 0.9rem;">{{ tr['initialize_your_security_session'] }}</p>
-        </div>
 
-        <div id="errorMessage" class="error-message"></div>
+    <main class="auth-card">
+        {% include "components/auth/top.html" %}
 
-        <form id="loginForm">
-            <div class="form-group" id="credentials-username-group">
-                <label>{{ tr['operator_handle'] }}</label>
-                <input type="text" id="username" placeholder="{{ tr['enter_username'] }}" required>
-            </div>
-            <div class="form-group" id="credentials-password-group">
-                <label>{{ tr['security_key'] }}</label>
-                <div class="password-input-wrapper">
-                    <input type="password" id="password" placeholder="••••••••" required>
-                    <button type="button" class="password-toggle-btn" id="togglePassword" aria-label="{{ tr['toggle_password_visibility'] }}">
-                        <i class="fas fa-eye"></i>
-                    </button>
+        <section id="loginView" aria-labelledby="loginTitle">
+            <h1 class="auth-title" id="loginTitle">{{ tr['welcome'] }}{% if lang == 'en' %} {% endif %}{{ tr['back'] }}</h1>
+            <p class="auth-subtitle" id="loginSubtitle">{{ tr['initialize_your_security_session'] }}</p>
+
+            <form id="loginForm" novalidate>
+                <div class="field" id="credentials-username-group">
+                    <label for="username">{{ tr['operator_handle'] }}</label>
+                    <input type="text" id="username" placeholder="{{ tr['enter_username'] }}" autocomplete="username"
+                           autocapitalize="none" spellcheck="false" aria-describedby="username-error" required>
+                    <p class="field-error" id="username-error" aria-live="polite"></p>
                 </div>
-                <div class="forgot-password-row" style="text-align: right; margin-top: 6px;">
-                    <button type="button" id="forgotPasswordBtn" class="forgot-link" style="background: none; border: none; color: var(--primary-app); font-size: 0.8rem; cursor: pointer; text-decoration: none; transition: opacity 0.2s;">{{ tr['forgot_password'] }}</button>
-                </div>
-            </div>
-
-            <div class="form-group" id="mfa-group" style="display: none;">
-                <label>{{ tr['two_factor_auth_code'] }}</label>
-                <input type="text" id="mfa_code" placeholder="{{ tr['6_digit_code'] }}" maxlength="60" autocomplete="one-time-code">
-            </div>
-            <button type="submit" class="btn-auth" id="submitBtn">
-                {{ tr['initialize_login'] }} <i class="fas fa-bolt"></i>
-            </button>
-        </form>
-        {% if google_enabled %}
-        <a class="btn-auth btn-auth-secondary" id="google-login" href="/api/v1/auth/google/start">
-            <i class="fab fa-google" aria-hidden="true"></i> {{ tr['google_continue'] }}
-        </a>
-        {% endif %}
-        <button type="button" class="btn-auth passkey-login" id="passkey-login" hidden>
-            <i class="fas fa-key" aria-hidden="true"></i> {{ tr['security_passkey_login'] }}
-        </button>
-
-        <!-- Forgot Password Modal -->
-        <div id="resetModal" class="reset-modal" hidden>
-            <div class="reset-modal-content">
-                <div class="reset-modal-header">
-                    <h3><i class="fas fa-key"></i> {{ tr['reset_security_key'] }}</h3>
-                    <button type="button" id="closeResetModal" class="close-modal-btn">&times;</button>
-                </div>
-                <div class="reset-modal-body">
-                    <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem;">
-                        {{ tr['enter_your_account_username_or_email_a'] }}
-                    </p>
-                    <div id="resetStep1">
-                        <div class="form-group">
-                            <label>{{ tr['username_email'] }}</label>
-                            <input type="text" id="resetAccountInput" placeholder="{{ tr['username_or_email_domain_com'] }}">
-                        </div>
-                        <button type="button" id="sendResetOtpBtn" class="btn-auth">{{ tr['send_reset_otp'] }} <i class="fas fa-paper-plane"></i></button>
+                <div class="field" id="credentials-password-group">
+                    <label for="password">{{ tr['security_key'] }}</label>
+                    <div class="password-field">
+                        <input type="password" id="password" placeholder="••••••••" autocomplete="current-password"
+                               aria-describedby="password-error" required>
+                        <button type="button" class="password-toggle-btn" id="togglePassword" aria-controls="password"
+                                aria-label="{{ tr['client']['show_password'] }}">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
                     </div>
-                    <div id="resetStep2" hidden>
-                        <div class="form-group">
-                            <label>{{ tr['6_digit_otp_code'] }}</label>
-                            <input type="text" id="resetOtpInput" placeholder="000000" maxlength="6">
-                        </div>
-                        <div class="form-group">
-                            <label for="reset-factor">{{ tr['security_optional_reset_factor'] }}</label>
-                            <input type="text" id="reset-factor" autocomplete="off" maxlength="60">
-                        </div>
-                        <div class="form-group">
-                            <label>{{ tr['new_password'] }}</label>
-                            <div class="password-input-wrapper">
-                                <input type="password" id="newPasswordInput" placeholder="{{ tr['new_secure_password'] }}">
-                                <button type="button" class="password-toggle-btn" id="toggleNewPassword"><i class="fas fa-eye"></i></button>
-                            </div>
-                        </div>
-                        <button type="button" id="confirmResetBtn" class="btn-auth">{{ tr['confirm_reset'] }} <i class="fas fa-check-circle"></i></button>
-                    </div>
-                    <div id="resetMsg" style="margin-top: 1rem; font-size: 0.8rem; display: none;"></div>
+                    <p class="field-error" id="password-error" aria-live="polite"></p>
+                    <!-- Drawn beside the label; it comes after the field so that Tab goes from name to password. -->
+                    <button type="button" class="link-button field-link" id="forgotPasswordBtn">{{ tr['forgot_password'] }}</button>
                 </div>
+                <div class="field" id="mfa-group" hidden>
+                    <label for="mfa_code">{{ tr['two_factor_auth_code'] }}</label>
+                    <input type="text" id="mfa_code" class="code-input" placeholder="{{ tr['6_digit_code'] }}" maxlength="60"
+                           autocomplete="one-time-code" aria-describedby="loginSubtitle mfa-error">
+                    <p class="field-error" id="mfa-error" aria-live="polite"></p>
+                </div>
+
+                <div class="form-alert" id="errorMessage" role="alert"></div>
+                <button type="submit" class="btn-auth" id="submitBtn">{{ tr['initialize_login'] }}</button>
+            </form>
+
+            <div class="auth-actions" id="mfaActions" hidden>
+                <p id="mfaResendRow">{{ tr['code_not_received'] }}
+                    <button type="button" class="link-button" id="mfaResend">{{ tr['resend_code'] }}</button></p>
+                <button type="button" class="link-button" id="mfaBack">{{ tr['back_to_login'] }}</button>
             </div>
-        </div>
 
-        <div class="auth-footer">
-            {{ tr['no_clearance_level_yet'] }} <a href="/register">{{ tr['register_here'] }}</a>
-        </div>
-    </div>
+            <div class="auth-alt" id="authAlternatives"{% if not google_enabled %} hidden{% endif %}>
+                <p class="auth-divider">{{ tr['or_divider'] }}</p>
+                {% if google_enabled %}{% with google_id='google-login' %}{% include "components/auth/google.html" %}{% endwith %}{% endif %}
+                <button type="button" class="btn-auth btn-auth-secondary" id="passkey-login" hidden>
+                    <i class="fas fa-key" aria-hidden="true"></i> {{ tr['security_passkey_login'] }}
+                </button>
+            </div>
 
+            <p class="auth-footer" id="loginFooter">{{ tr['no_clearance_level_yet'] }} <a href="/register">{{ tr['register_here'] }}</a></p>
+        </section>
+
+        <section id="resetView" aria-labelledby="resetTitle" hidden>
+            <h1 class="auth-title" id="resetTitle">{{ tr['reset_security_key'] }}</h1>
+
+            <form id="resetStep1" novalidate>
+                <p class="auth-subtitle">{{ tr['enter_your_account_username_or_email_a'] }}</p>
+                <div class="field">
+                    <label for="resetAccountInput">{{ tr['username_email'] }}</label>
+                    <input type="text" id="resetAccountInput" placeholder="{{ tr['username_or_email_domain_com'] }}"
+                           autocomplete="username" autocapitalize="none" spellcheck="false"
+                           aria-describedby="resetAccount-error" required>
+                    <p class="field-error" id="resetAccount-error" aria-live="polite"></p>
+                </div>
+                <div class="form-alert" id="resetAlert" role="alert"></div>
+                <button type="submit" class="btn-auth" id="sendResetOtpBtn">{{ tr['send_reset_otp'] }}</button>
+            </form>
+
+            <form id="resetStep2" novalidate hidden>
+                <p class="auth-subtitle" id="resetSentNote">{{ tr['client']['reset_sent'] }}</p>
+                <div class="field">
+                    <label for="resetOtpInput">{{ tr['6_digit_otp_code'] }}</label>
+                    <input type="text" id="resetOtpInput" class="code-input" placeholder="000000" maxlength="6"
+                           inputmode="numeric" autocomplete="one-time-code" aria-describedby="resetSentNote resetOtp-error" required>
+                    <p class="field-error" id="resetOtp-error" aria-live="polite"></p>
+                </div>
+                <div class="field">
+                    <label for="reset-factor">{{ tr['security_optional_reset_factor'] }}</label>
+                    <input type="text" id="reset-factor" placeholder=" " autocomplete="off" maxlength="60"
+                           aria-describedby="resetFactor-error">
+                    <p class="field-error" id="resetFactor-error" aria-live="polite"></p>
+                </div>
+                <div class="field">
+                    <label for="newPasswordInput">{{ tr['new_password'] }}</label>
+                    <div class="password-field">
+                        <input type="password" id="newPasswordInput" placeholder="{{ tr['new_secure_password'] }}"
+                               autocomplete="new-password" aria-describedby="newPasswordRules newPassword-error" required>
+                        <button type="button" class="password-toggle-btn" id="toggleNewPassword" aria-controls="newPasswordInput"
+                                aria-label="{{ tr['client']['show_password'] }}">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    {% with rules_id='newPasswordRules' %}{% include "components/auth/password_rules.html" %}{% endwith %}
+                    <p class="field-error" id="newPassword-error" aria-live="polite"></p>
+                </div>
+                <div class="form-alert" id="resetMsg" role="alert"></div>
+                <button type="submit" class="btn-auth" id="confirmResetBtn">{{ tr['confirm_reset'] }}</button>
+                <p class="auth-actions">{{ tr['code_not_received'] }}
+                    <button type="button" class="link-button" id="resetResend">{{ tr['resend_code'] }}</button></p>
+            </form>
+
+            <p class="auth-actions"><button type="button" class="link-button" id="resetBack">{{ tr['back_to_login'] }}</button></p>
+        </section>
+    </main>
 
     <!-- Page Logic -->
     <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/login.js') }}?v={{ range(1, 10000) | random }}"></script>

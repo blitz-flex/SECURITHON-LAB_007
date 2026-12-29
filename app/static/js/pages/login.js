@@ -1,94 +1,66 @@
 import { getPasskey } from '../utils/passkeys.js';
 import { completeSignIn } from '../utils/signIn.js';
 import { isValidPassword } from '../utils/passwordPolicy.js';
+import {
+    busy, byId, clearErrorsOnInput, fieldError, formAlert, passwordRules, passwordToggles, resendTimer,
+    revealPassword, validate,
+} from '../utils/authForm.js?v=1';
 
 /* ═══════════════════════════════════════════════════════════
-   SECURITHON LAB — LOGIN MODULE v2.0 (Email OTP + TOTP)
+   SECURITHON LAB — LOGIN MODULE v3.0
+   Password, second factor, passkey, Google and the forgotten password.
    ═══════════════════════════════════════════════════════════ */
 
-document.addEventListener('DOMContentLoaded', () => {
-    const loginForm = document.getElementById('loginForm');
-    const errorDiv = document.getElementById('errorMessage');
-    const usernameInput = document.getElementById('username');
-    const passwordInput = document.getElementById('password');
-    const mfaGroup = document.getElementById('mfa-group');
-    const mfaInput = document.getElementById('mfa_code');
-    const submitBtn = document.getElementById('submitBtn');
-    const usernameGroup = document.getElementById('credentials-username-group');
-    const passwordGroup = document.getElementById('credentials-password-group');
+// The server answers with a code or a sentence; the catalog has the words for both.
+const errorText = (detail, fallback) => ui.errors[detail] || (typeof detail === 'string' && detail) || fallback;
 
+function post(path, body) {
+    return fetch('/api/v1/auth' + path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const loginForm = byId('loginForm');
     if (!loginForm) return;
+
+    const errorDiv = byId('errorMessage');
+    const usernameInput = byId('username');
+    const passwordInput = byId('password');
+    const mfaGroup = byId('mfa-group');
+    const mfaInput = byId('mfa_code');
+    const mfaActions = byId('mfaActions');
+    const submitBtn = byId('submitBtn');
+    const title = byId('loginTitle');
+    const subtitle = byId('loginSubtitle');
+    const google = byId('google-login');
+    const passkey = byId('passkey-login');
+    const alternatives = byId('authAlternatives');
+    const firstStepOnly = [byId('credentials-username-group'), byId('credentials-password-group'), byId('loginFooter')];
+    const firstStep = { title: title.textContent, subtitle: subtitle.textContent, button: submitBtn.textContent.trim() };
+    const mfaTimer = resendTimer(byId('mfaResend'));
 
     let isMfaStep = false;
     let googleMfa = false; // Google has signed the person in; only the second factor is left
 
-    function showError(text) {
-        errorDiv.textContent = text;
-        errorDiv.style.display = 'block';
+    clearErrorsOnInput(document);
+    passwordToggles();
+
+    const showError = text => formAlert(errorDiv, text);
+
+    // The "or" line goes away when there is nothing under it.
+    function syncAlternatives() {
+        alternatives.hidden = !alternatives.querySelector('a:not([hidden]), button:not([hidden])');
     }
 
-    loginForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (submitBtn.disabled) return;
-        errorDiv.style.display = 'none';
-
-        submitBtn.disabled = true;
+    function requestSignIn(code) {
         const formData = new FormData();
         formData.append('username', usernameInput.value);
         formData.append('password', passwordInput.value);
-
-        const headers = {};
-        if (isMfaStep && mfaInput) {
-            headers['X-MFA-Code'] = mfaInput.value.trim();
-        }
-
-        try {
-            const response = googleMfa
-                ? await fetch('/api/v1/auth/google/mfa', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ code: mfaInput.value.trim() })
-                })
-                : await fetch('/api/v1/auth/login/access-token', {
-                    method: 'POST',
-                    headers: headers,
-                    body: formData
-                });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                await completeLogin(data);
-
-            } else {
-                const detail = typeof data.detail === 'string' ? data.detail : '';
-
-                if (googleMfa && detail === 'GOOGLE_SIGN_IN_EXPIRED') {
-                    window.location.replace('/login?google=' + detail);
-
-                // Email OTP required
-                } else if (detail.startsWith('MFA_REQUIRED')) {
-                    startMfaStep(detail);
-
-                // Email OTP Code Invalid
-                } else if (detail.startsWith('INVALID_MFA_CODE')) {
-                    errorDiv.textContent = ui.errors.INVALID_MFA_CODE || ui.invalid_otp_code_please_check_your;
-                    errorDiv.style.display = 'block';
-                    if (mfaInput) { mfaInput.value = ''; mfaInput.focus(); }
-
-                }
- else {
-                    errorDiv.textContent = ui.errors[detail] || detail || ui.access_denied_check_credentials;
-                    errorDiv.style.display = 'block';
-                }
-            }
-        } catch (err) {
-            errorDiv.textContent = ui.telemetry_link_failure_try_again;
-            errorDiv.style.display = 'block';
-        } finally {
-            submitBtn.disabled = false;
-        }
-    });
+        return fetch('/api/v1/auth/login/access-token', {
+            method: 'POST', headers: code ? { 'X-MFA-Code': code } : {}, body: formData,
+        });
+    }
 
     async function completeLogin(data) {
         if (!await completeSignIn(data.expires_in)) showError(ui.errors.SESSION_COOKIE_REFUSED);
@@ -96,32 +68,115 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function startMfaStep(detail) {
         isMfaStep = true;
-        showMfaStep();
-
-        const mfaLabel = mfaGroup ? mfaGroup.querySelector('label') : null;
-        if (mfaLabel) mfaLabel.textContent = ui.email_otp_2fa_code;
-        if (mfaInput) {
-            mfaInput.placeholder = ui.n_6_digit_otp_code_sent_to;
-            mfaInput.value = '';
-            mfaInput.focus();
-        }
-        if (submitBtn) submitBtn.innerHTML = ui.otp + ' <i class="fas fa-shield-cat"></i>';
-
-        const hint = detail === 'MFA_REQUIRED_TOTP' ? ui.security_mfa_app_hint
+        for (const element of firstStepOnly) element.hidden = true;
+        if (google) google.hidden = true;
+        mfaGroup.hidden = false;
+        mfaActions.hidden = false;
+        title.textContent = ui.two_factor_verification;
+        subtitle.textContent = detail === 'MFA_REQUIRED_TOTP' ? ui.security_mfa_app_hint
             : detail === 'MFA_REQUIRED_EMAIL_UNAVAILABLE' ? ui.security_mfa_recovery_hint : ui.security_mfa_email_hint;
-        showInfoHint(hint);
+        submitBtn.textContent = ui.otp;
+        // Only a mailed code can be sent again: an app sends nothing, and Google's sign-in would have to be repeated.
+        const mailed = !googleMfa && detail !== 'MFA_REQUIRED_TOTP';
+        byId('mfaResendRow').hidden = !mailed;
+        if (mailed) mfaTimer.start();
+        else mfaTimer.stop();
+        syncAlternatives();
+        mfaInput.value = '';
+        fieldError(mfaInput);
+        mfaInput.focus();
     }
+
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (submitBtn.disabled) return;
+        showError('');
+        const filled = isMfaStep
+            ? validate([[mfaInput, mfaInput.value.trim() ? '' : ui.enter_the_code]])
+            : validate([
+                [usernameInput, usernameInput.value.trim() ? '' : ui.enter_your_username],
+                [passwordInput, passwordInput.value ? '' : ui.enter_your_password],
+            ]);
+        if (!filled) return;
+
+        busy(submitBtn, true);
+        try {
+            const response = googleMfa
+                ? await post('/google/mfa', { code: mfaInput.value.trim() })
+                : await requestSignIn(isMfaStep ? mfaInput.value.trim() : '');
+            const data = await response.json();
+            if (response.ok) {
+                await completeLogin(data);
+                return;
+            }
+            busy(submitBtn, false);
+            const detail = typeof data.detail === 'string' ? data.detail : '';
+            if (googleMfa && detail === 'GOOGLE_SIGN_IN_EXPIRED') {
+                window.location.replace('/login?google=' + detail);
+            } else if (detail.startsWith('MFA_REQUIRED')) {
+                startMfaStep(detail);
+            } else if (detail.startsWith('INVALID_MFA_CODE')) {
+                mfaInput.value = '';
+                fieldError(mfaInput, ui.errors.INVALID_MFA_CODE || ui.invalid_otp_code_please_check_your);
+                mfaInput.focus();
+            } else {
+                showError(errorText(detail, ui.access_denied_check_credentials));
+            }
+        } catch (err) {
+            showError(ui.telemetry_link_failure_try_again);
+        } finally {
+            busy(submitBtn, false);
+        }
+    });
+
+    byId('mfaResend').addEventListener('click', async () => {
+        showError('');
+        mfaTimer.start();
+        mfaInput.focus();
+        try {
+            const response = await requestSignIn('');
+            const data = await response.json();
+            if (response.ok) await completeLogin(data); // the second factor has been switched off meanwhile
+            else if (data.detail === 'MFA_REQUIRED') formAlert(errorDiv, ui.code_sent_again, true);
+            else if (String(data.detail).startsWith('MFA_REQUIRED')) startMfaStep(data.detail);
+            else showError(errorText(data.detail, ui.access_denied_check_credentials));
+        } catch {
+            showError(ui.telemetry_link_failure_try_again);
+        }
+    });
+
+    byId('mfaBack').addEventListener('click', () => {
+        if (googleMfa) {
+            window.location.assign('/login'); // Google's sign-in starts over
+            return;
+        }
+        isMfaStep = false;
+        mfaTimer.stop();
+        mfaGroup.hidden = true;
+        mfaActions.hidden = true;
+        for (const element of firstStepOnly) element.hidden = false;
+        if (google) google.hidden = false;
+        title.textContent = firstStep.title;
+        subtitle.textContent = firstStep.subtitle;
+        submitBtn.textContent = firstStep.button;
+        showError('');
+        syncAlternatives();
+        passwordInput.focus();
+    });
 
     // Back from Google: the address says what happened, and the cookie carries the rest.
     async function finishGoogleSignIn(result) {
         history.replaceState(null, '', '/login');
         if (result === 'ok') {
+            busy(submitBtn, true);
             try {
                 const response = await fetch('/api/v1/auth/refresh', { method: 'POST' });
                 if (response.ok) await completeLogin(await response.json());
                 else showError(ui.errors.SESSION_COOKIE_REFUSED);
             } catch {
                 showError(ui.telemetry_link_failure_try_again);
+            } finally {
+                busy(submitBtn, false);
             }
         } else if (result.startsWith('MFA_REQUIRED')) {
             googleMfa = true;
@@ -131,18 +186,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    const passkey = document.getElementById('passkey-login');
+    // Leaving for Google takes a moment; a second press must not start over.
+    google?.addEventListener('click', () => google.setAttribute('aria-disabled', 'true'));
+    window.addEventListener('pageshow', () => google?.removeAttribute('aria-disabled'));
+
     if (window.PublicKeyCredential && window.isSecureContext) {
         passkey.hidden = false;
         passkey.addEventListener('click', async () => {
-            passkey.disabled = true;
-            errorDiv.style.display = 'none';
+            busy(passkey, true);
+            showError('');
             try {
                 const request = async (step, body) => {
-                    const response = await fetch('/api/v1/auth/passkey/' + step, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(body),
-                    });
+                    const response = await post('/passkey/' + step, body);
                     if (!response.ok) throw new Error('PASSKEY_INVALID');
                     return response.json();
                 };
@@ -150,173 +205,132 @@ document.addEventListener('DOMContentLoaded', () => {
                 const credential = await getPasskey(start.options);
                 await completeLogin(await request('confirm', { challenge_id: start.challenge_id, credential }));
             } catch {
-                errorDiv.textContent = ui.security_passkey_error;
-                errorDiv.style.display = 'block';
+                showError(ui.security_passkey_error);
             } finally {
-                passkey.disabled = false;
+                busy(passkey, false);
             }
         });
     }
+    syncAlternatives();
 
-    function showMfaStep() {
-        if (usernameGroup) usernameGroup.style.display = 'none';
-        if (passwordGroup) passwordGroup.style.display = 'none';
-        if (mfaGroup) mfaGroup.style.display = 'block';
-        if (mfaInput) mfaInput.required = true;
-        if (usernameInput) usernameInput.required = false;
-        if (passwordInput) passwordInput.required = false;
-        const google = document.getElementById('google-login');
-        if (google) google.hidden = true;
+    // ── Forgotten password: two steps on the same card ──
+    const loginView = byId('loginView');
+    const resetView = byId('resetView');
+    const resetStep1 = byId('resetStep1');
+    const resetStep2 = byId('resetStep2');
+    const accountInput = byId('resetAccountInput');
+    const otpInput = byId('resetOtpInput');
+    const factorInput = byId('reset-factor');
+    const newPasswordInput = byId('newPasswordInput');
+    const sendButton = byId('sendResetOtpBtn');
+    const confirmButton = byId('confirmResetBtn');
+    const sendAlert = byId('resetAlert');
+    const resetMsg = byId('resetMsg');
+    const resetTimer = resendTimer(byId('resetResend'));
+    const updateRules = passwordRules(newPasswordInput, byId('newPasswordRules'));
+
+    function showReset(open) {
+        loginView.hidden = open;
+        resetView.hidden = !open;
+        resetTimer.stop();
+        if (!open) return;
+        for (const form of [resetStep1, resetStep2]) {
+            form.reset();
+            for (const input of form.querySelectorAll('input')) fieldError(input);
+        }
+        revealPassword(newPasswordInput, false);
+        updateRules();
+        formAlert(sendAlert);
+        formAlert(resetMsg);
+        resetStep1.hidden = false;
+        resetStep2.hidden = true;
+        accountInput.focus();
     }
 
-    function showInfoHint(text) {
-        removeHint();
-        const hintEl = document.createElement('p');
-        hintEl.id = 'mfa-hint';
-        hintEl.style.cssText = 'font-size:0.85rem;color:#388bfd;margin-top:8px;text-align:center;';
-        hintEl.textContent = text;
-        if (mfaGroup) mfaGroup.appendChild(hintEl);
+    byId('forgotPasswordBtn').addEventListener('click', () => showReset(true));
+    byId('resetBack').addEventListener('click', () => {
+        showReset(false);
+        byId('forgotPasswordBtn').focus();
+    });
+
+    /** True when the server took the request; otherwise the reason is written into `box`. */
+    async function requestResetCode(box) {
+        formAlert(box);
+        try {
+            const response = await post('/password-reset/request', { account: accountInput.value.trim() });
+            if (response.ok) return true;
+            formAlert(box, errorText((await response.json()).detail, ui.could_not_send_reset_otp));
+        } catch {
+            formAlert(box, ui.network_error_try_again);
+        }
+        return false;
     }
 
-    function removeHint() {
-        const old = document.getElementById('mfa-hint');
-        if (old) old.remove();
-    }
+    resetStep1.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (sendButton.disabled) return;
+        if (!validate([[accountInput, accountInput.value.trim() ? '' : ui.please_enter_your_username_or_email]])) return;
+        busy(sendButton, true, ui.sending);
+        const sent = await requestResetCode(sendAlert);
+        busy(sendButton, false);
+        if (!sent) return;
+        resetStep1.hidden = true;
+        resetStep2.hidden = false;
+        resetTimer.start();
+        otpInput.focus();
+    });
+
+    byId('resetResend').addEventListener('click', async () => {
+        resetTimer.start();
+        otpInput.focus();
+        if (await requestResetCode(resetMsg)) formAlert(resetMsg, ui.code_requested_again, true);
+    });
+
+    resetStep2.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (confirmButton.disabled) return;
+        formAlert(resetMsg);
+        const code = otpInput.value.trim();
+        const newPassword = newPasswordInput.value;
+        if (!validate([
+            [otpInput, code.length === 6 ? '' : ui.enter_a_valid_6_digit_otp],
+            [factorInput, ''],
+            [newPasswordInput, isValidPassword(newPassword) ? '' : ui.password_must_be_at_least_8],
+        ])) return;
+
+        busy(confirmButton, true, ui.resetting);
+        try {
+            const response = await post('/password-reset/confirm', {
+                account: accountInput.value.trim(), code, new_password: newPassword,
+                factor_code: factorInput.value.trim(),
+            });
+            const data = await response.json();
+            if (response.ok) {
+                showReset(false);
+                passwordInput.value = newPassword;
+                fieldError(passwordInput);
+                formAlert(errorDiv, ui.password_reset_done, true);
+                (usernameInput.value ? submitBtn : usernameInput).focus();
+                return;
+            }
+            const field = {
+                INVALID_OTP_CODE: otpInput, AUTHENTICATOR_CODE_REQUIRED: factorInput,
+                PASSWORD_REQUIREMENTS: newPasswordInput,
+            }[data.detail];
+            const text = errorText(data.detail, ui.failed_to_reset_password);
+            if (field) {
+                fieldError(field, text);
+                field.focus();
+            } else {
+                formAlert(resetMsg, text);
+            }
+        } catch {
+            formAlert(resetMsg, ui.network_error_try_again);
+        } finally {
+            busy(confirmButton, false);
+        }
+    });
 
     const googleResult = new URLSearchParams(location.search).get('google');
     if (googleResult) finishGoogleSignIn(googleResult);
-
-    // ── Password Eye Toggle ──
-    const togglePassword = document.getElementById('togglePassword');
-    if (togglePassword && passwordInput) {
-        togglePassword.addEventListener('click', () => {
-            const isPassword = passwordInput.type === 'password';
-            passwordInput.type = isPassword ? 'text' : 'password';
-            togglePassword.querySelector('i').className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
-        });
-    }
-
-    const toggleNewPassword = document.getElementById('toggleNewPassword');
-    const newPasswordInput = document.getElementById('newPasswordInput');
-    if (toggleNewPassword && newPasswordInput) {
-        toggleNewPassword.addEventListener('click', () => {
-            const isPassword = newPasswordInput.type === 'password';
-            newPasswordInput.type = isPassword ? 'text' : 'password';
-            toggleNewPassword.querySelector('i').className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
-        });
-    }
-
-    // ── Forgot Password Modal Handler ──
-    const resetModal = document.getElementById('resetModal');
-    const forgotPasswordBtn = document.getElementById('forgotPasswordBtn');
-    const closeResetModal = document.getElementById('closeResetModal');
-    const sendResetOtpBtn = document.getElementById('sendResetOtpBtn');
-    const confirmResetBtn = document.getElementById('confirmResetBtn');
-    const resetAccountInput = document.getElementById('resetAccountInput');
-    const resetOtpInput = document.getElementById('resetOtpInput');
-    const resetStep1 = document.getElementById('resetStep1');
-    const resetStep2 = document.getElementById('resetStep2');
-    const resetMsg = document.getElementById('resetMsg');
-
-    function showResetMsg(text, type = 'error') {
-        if (!resetMsg) return;
-        resetMsg.style.display = 'block';
-        resetMsg.style.color = type === 'success' ? '#3fb950' : '#f85149';
-        resetMsg.textContent = text;
-    }
-
-    if (forgotPasswordBtn && resetModal) {
-        forgotPasswordBtn.addEventListener('click', () => {
-            resetModal.hidden = false;
-            if (resetStep1) resetStep1.hidden = false;
-            if (resetStep2) resetStep2.hidden = true;
-            if (resetMsg) resetMsg.style.display = 'none';
-            if (resetAccountInput) resetAccountInput.value = '';
-            if (resetOtpInput) resetOtpInput.value = '';
-            if (newPasswordInput) newPasswordInput.value = '';
-        });
-    }
-
-    if (closeResetModal && resetModal) {
-        closeResetModal.addEventListener('click', () => {
-            resetModal.hidden = true;
-        });
-    }
-
-    resetModal?.addEventListener('click', (e) => {
-        if (e.target === resetModal) resetModal.hidden = true;
-    });
-
-    sendResetOtpBtn?.addEventListener('click', async () => {
-        const account = resetAccountInput?.value?.trim();
-        if (!account) {
-            showResetMsg(ui.please_enter_your_username_or_email);
-            return;
-        }
-        sendResetOtpBtn.disabled = true;
-        sendResetOtpBtn.innerText = ui.sending;
-
-        try {
-            const res = await fetch('/api/v1/auth/password-reset/request', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ account }),
-            });
-            const data = await res.json();
-            if (res.ok) {
-                showResetMsg(ui.reset_sent, 'success');
-                if (resetStep1) resetStep1.hidden = true;
-                if (resetStep2) resetStep2.hidden = false;
-            } else {
-                showResetMsg(ui.errors[data.detail] || data.detail || ui.could_not_send_reset_otp);
-            }
-        } catch {
-            showResetMsg(ui.network_error_try_again);
-        } finally {
-            sendResetOtpBtn.disabled = false;
-            sendResetOtpBtn.innerHTML = ui.send_reset_otp + ' <i class="fas fa-paper-plane"></i>';
-        }
-    });
-
-    confirmResetBtn?.addEventListener('click', async () => {
-        const account = resetAccountInput?.value?.trim();
-        const code = resetOtpInput?.value?.trim();
-        const newPassword = newPasswordInput?.value;
-
-        if (!code || code.length !== 6) {
-            showResetMsg(ui.enter_a_valid_6_digit_otp);
-            return;
-        }
-        if (!isValidPassword(newPassword || '')) {
-            showResetMsg(ui.password_must_be_at_least_8);
-            return;
-        }
-
-        confirmResetBtn.disabled = true;
-        confirmResetBtn.innerText = ui.resetting;
-
-        try {
-            const res = await fetch('/api/v1/auth/password-reset/confirm', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ account, code, new_password: newPassword, factor_code: document.getElementById('reset-factor').value.trim() }),
-            });
-            const data = await res.json();
-            if (res.ok) {
-                showResetMsg(ui.password_reset_successfully_closing, 'success');
-                setTimeout(() => {
-                    resetModal.hidden = true;
-                    if (passwordInput) passwordInput.value = newPassword;
-                }, 1500);
-            } else {
-                showResetMsg(ui.errors[data.detail] || data.detail || ui.failed_to_reset_password);
-            }
-        } catch {
-            showResetMsg(ui.network_error_try_again);
-        } finally {
-            confirmResetBtn.disabled = false;
-            confirmResetBtn.innerHTML = ui.confirm_reset + ' <i class="fas fa-check-circle"></i>';
-        }
-    });
 });
-
