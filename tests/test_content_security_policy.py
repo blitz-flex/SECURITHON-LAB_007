@@ -54,3 +54,8 @@ def test_every_action_in_the_markup_has_a_handler():
     for source in [*APP.glob("templates/**/*.html"), *APP.glob("static/js/pages/**/*.js")]:
         used |= set(re.findall(r'data-action="(\w+)"', source.read_text(encoding="utf-8")))
     assert used and used == registered
+
+
+def test_editor_loads_what_the_dockerfile_mode_is_built_on(client):
+    page = client.get("/arena").text
+    assert -1 < page.find("addon/mode/simple.min.js") < page.find("mode/dockerfile/dockerfile.min.js")
