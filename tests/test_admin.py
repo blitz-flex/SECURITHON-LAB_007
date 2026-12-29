@@ -181,3 +181,17 @@ def test_session_kick_revokes_token_without_banning(client, normal_user, admin_u
     response = client.post(f"/api/v1/admin/sessions/{user.id}/kick", headers=admin_user["headers"])
     assert response.status_code == 200 and user.is_active
     assert client.get("/api/v1/users/me", headers=normal_user["headers"]).status_code == 401
+
+
+@pytest.mark.parametrize("command", ["ban", "kick"])
+def test_shell_ban_and_kick_end_old_sessions(client, normal_user, admin_user, monkeypatch, command):
+    labs_removed = []
+    monkeypatch.setattr("app.core.sandbox.sandbox_manager.remove_user_labs", labs_removed.append)
+    # The audit writer opens its own connection, which only waits on the test's open transaction.
+    monkeypatch.setattr("app.api.v1.endpoints.admin.shared.add_audit_log", lambda *args: None)
+    for line in (f"{command} {normal_user['username']}", f"unban {normal_user['username']}"):
+        response = client.post("/api/v1/system/shell", headers=admin_user["headers"], json={"command": line})
+        assert "HAS BEEN" in response.json()["output"]
+    assert normal_user["user"].is_active
+    assert client.get("/api/v1/users/me", headers=normal_user["headers"]).status_code == 401
+    assert labs_removed == [normal_user["user"].id]

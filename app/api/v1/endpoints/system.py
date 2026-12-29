@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.api.v1.endpoints.admin.shared import get_current_admin_user
 from app.api.v1.endpoints.lab import CHALLENGE_REGISTRY
+from app.core.sandbox import sandbox_manager
 from app.models.user import User
+from app.services import account_sessions
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -92,6 +94,14 @@ async def get_announcement() -> dict:
     return {"message": msg if msg and msg.strip() else ""}
 
 
+def _deactivate(db: Session, user: User) -> None:
+    """Shut an account out; its old sessions must stay dead when it is activated again."""
+    user.is_active = False
+    account_sessions.revoke_all(db, user)
+    db.commit()
+    sandbox_manager.remove_user_labs(user.id)
+
+
 class ShellCommand(BaseModel):
     command: str
 
@@ -147,8 +157,7 @@ def execute_shell_command(
             return {"output": f"ERROR: User '{arg1}' not found."}
         if user.is_superuser:
             return {"output": f"ERROR: Cannot ban an admin account."}
-        user.is_active = False
-        db.commit()
+        _deactivate(db, user)
         add_audit_log(current_user.id, "USER_BAN", f"Admin banned operative: {arg1}")
         return {"output": f"OPERATIVE '{arg1}' HAS BEEN BANNED.\nAccount deactivated. They cannot log in."}
 
@@ -173,8 +182,7 @@ def execute_shell_command(
             return {"output": f"ERROR: User '{arg1}' not found."}
         if user.is_superuser:
             return {"output": f"ERROR: Cannot kick an admin account."}
-        user.is_active = False
-        db.commit()
+        _deactivate(db, user)
         add_audit_log(current_user.id, "SESSION_KICK", f"Admin kicked operative: {arg1}")
         return {"output": f"OPERATIVE '{arg1}' HAS BEEN KICKED.\nSession terminated. Account deactivated."}
 
@@ -216,7 +224,6 @@ def execute_shell_command(
     # ── labstats ──────────────────────────────────────────────────────
     elif cmd == "labstats":
         try:
-            from app.core.sandbox import sandbox_manager
             active_labs = [(sid, lab) for sid, lab in sandbox_manager._labs.items() if lab.status == "online"]
             lines = [f"- Session: {sid[:8]}... | Challenge: {lab.challenge_id} | Status: {lab.status}" for sid, lab in active_labs]
             return {"output": (
