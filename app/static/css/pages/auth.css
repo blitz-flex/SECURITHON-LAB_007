@@ -129,16 +129,17 @@ html:lang(ka) .auth-card :is(.auth-title, .btn-auth) { word-spacing: -0.22em; }
 /* The panel's pause button stops these too. */
 .is-still .auth-title::after, .is-still .auth-top .logo-text::after { animation: none; }
 
-.auth-subtitle { flex: none; margin: 8px 0 14px; color: var(--auth-muted); font-size: 0.87rem; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+.auth-subtitle { flex: none; margin: 8px 0 28px; color: var(--auth-muted); font-size: 0.87rem; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
 
 /* ── Fields: pills whose label rests inside and moves up once there is something to read ── */
-.field { position: relative; margin-top: 10px; }
+.field { position: relative; margin-top: 16px; }
+.auth-body .field:first-child { margin-top: 0; }
 
 .field label {
     position: absolute;
-    top: 16px;
-    left: 22px;
-    max-width: calc(100% - 68px);
+    top: 19px;
+    left: 24px;
+    max-width: calc(100% - 72px);
     overflow: hidden;
     color: var(--auth-muted);
     font-size: 0.82rem;
@@ -150,15 +151,15 @@ html:lang(ka) .auth-card :is(.auth-title, .btn-auth) { word-spacing: -0.22em; }
 }
 
 .field input:focus + label,
-.field input:not(:placeholder-shown) + label { top: 5px; color: var(--auth-bright); font-size: 0.66rem; }
+.field input:not(:placeholder-shown) + label { top: 8px; color: var(--auth-bright); font-size: 0.7rem; }
 
 .field input {
     width: 100%;
-    height: 52px;
-    padding: 18px 22px 2px;
+    height: 58px;
+    padding: 22px 24px 4px;
     background: rgba(255, 255, 255, 0.035);
     border: 1px solid var(--auth-edge);
-    border-radius: 26px;
+    border-radius: 29px;
     color: var(--auth-text);
     caret-color: var(--auth-bright);
     font-family: var(--auth-mono);
@@ -174,23 +175,23 @@ html:lang(ka) .auth-card :is(.auth-title, .btn-auth) { word-spacing: -0.22em; }
 .field input:-webkit-autofill { box-shadow: 0 0 0 40px #0a140e inset; -webkit-text-fill-color: var(--auth-text); }
 
 /* A label too long to sit inside a field stands above it. */
-.field-captioned label { position: static; display: block; max-width: none; margin: 0 10px 4px; font-size: 0.75rem; line-height: 1.4; white-space: normal; }
+.field-captioned label { position: static; display: block; max-width: none; margin: 0 18px 6px; font-size: 0.75rem; line-height: 1.4; white-space: normal; }
 .field-captioned input { padding-top: 0; padding-bottom: 0; }
 .field-captioned input::placeholder { color: #6f8f7b; }
 
 .field input.code-input { font-size: 1.2rem; letter-spacing: 0.3em; text-align: center; }
 .field input.code-input::placeholder { letter-spacing: normal; }
 
-.field-error { margin: 5px 14px 0; color: #ff7b72; font-size: 0.78rem; line-height: 1.4; }
+.field-error { margin: 6px 18px 0; color: #ff7b72; font-size: 0.78rem; line-height: 1.4; }
 .field-error:empty { margin: 0; }
 
 .password-field { position: relative; }
-.password-field input { padding-right: 54px; }
+.password-field input { padding-right: 58px; }
 
 .password-toggle-btn {
     position: absolute;
-    top: 6px;
-    right: 8px;
+    top: 9px;
+    right: 10px;
     display: grid;
     place-items: center;
     width: 40px;
@@ -208,7 +209,7 @@ html:lang(ka) .auth-card :is(.auth-title, .btn-auth) { word-spacing: -0.22em; }
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
-    margin: 8px 6px 0;
+    margin: 10px 8px 0;
     list-style: none;
     color: var(--auth-muted);
     font-size: 0.72rem;
@@ -227,7 +228,7 @@ html:lang(ka) .auth-card :is(.auth-title, .btn-auth) { word-spacing: -0.22em; }
     justify-content: center;
     gap: 10px;
     width: 100%;
-    min-height: 46px;
+    min-height: 50px;
     padding: 10px 18px;
     background: var(--auth-bright);
     border: 1px solid transparent;
@@ -286,13 +287,13 @@ html:lang(ka) .auth-card :is(.auth-title, .btn-auth) { word-spacing: -0.22em; }
 .form-alert.is-success { background: rgba(63, 185, 80, 0.1); border-color: rgba(63, 185, 80, 0.4); color: #56d364; }
 /* It stays in the page while empty, so that a screen reader hears what is written into it. */
 .form-alert:empty { margin: 0; padding: 0; border: 0; }
-form > .btn-auth { margin-top: 12px; }
+form > .btn-auth { margin-top: 20px; }
 
-.auth-forgot { margin-top: 8px; text-align: center; }
-.auth-actions { margin-top: 12px; color: var(--auth-muted); font-size: 0.82rem; text-align: center; }
+.auth-forgot { margin-top: 12px; text-align: center; }
+.auth-actions { margin-top: 16px; color: var(--auth-muted); font-size: 0.82rem; text-align: center; }
 div.auth-actions { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 
-.auth-alt { display: grid; gap: 8px; margin-top: 12px; }
+.auth-alt { display: grid; gap: 12px; margin-top: 16px; }
 
 .auth-divider {
     display: flex;
@@ -305,7 +306,7 @@ div.auth-actions { display: flex; flex-direction: column; align-items: center; g
 .auth-divider::before,
 .auth-divider::after { content: ''; flex: 1; border-top: 1px solid var(--auth-line); }
 
-.auth-footer { margin-top: 14px; color: var(--auth-muted); font-size: 0.82rem; text-align: center; }
+.auth-footer { margin-top: 18px; color: var(--auth-muted); font-size: 0.82rem; text-align: center; }
 .auth-footer a { color: var(--auth-text); font-weight: 600; text-underline-offset: 3px; }
 .auth-footer a:hover { color: var(--auth-bright); }
 
@@ -315,32 +316,37 @@ div.auth-actions { display: flex; flex-direction: column; align-items: center; g
 
 /* ── Low screens: closer together, and only then does the form scroll ── */
 @media (max-height: 800px) {
+    body.auth-page { --auth-title-offset: max(10px, calc((100dvh - 720px) / 2 + 12px)); }
     .auth-top { padding-top: 14px; }
     .auth-title { font-size: 1.55rem; }
-    .auth-subtitle { margin: 4px 0 10px; }
-    .field { margin-top: 8px; }
-    .field input { height: 46px; padding-top: 17px; border-radius: 23px; }
-    .field label { top: 13px; }
-    .field input:focus + label, .field input:not(:placeholder-shown) + label { top: 3px; }
+    .auth-subtitle { margin: 4px 0 18px; }
+    .auth-body { padding-bottom: 10px; }
+    .field { margin-top: 12px; }
+    .field input { height: 52px; padding-top: 19px; padding-bottom: 3px; border-radius: 26px; }
+    .field label { top: 16px; }
+    .field input:focus + label, .field input:not(:placeholder-shown) + label { top: 6px; }
     .field-captioned label { position: static; }
-    .password-toggle-btn { top: 3px; }
+    .field-error { margin-top: 4px; }
+    .password-toggle-btn { top: 6px; }
     .password-rules { margin-top: 6px; }
-    form > .btn-auth { margin-top: 10px; }
-    .btn-auth { min-height: 42px; padding-block: 8px; }
-    .auth-forgot, .auth-actions, .auth-alt { margin-top: 8px; }
-    .auth-footer { margin-top: 10px; }
+    form > .btn-auth { margin-top: 12px; }
+    .btn-auth { min-height: 44px; padding-block: 8px; }
+    .auth-forgot, .auth-actions { margin-top: 10px; }
+    .auth-alt { gap: 8px; margin-top: 10px; }
+    .auth-footer { margin-top: 12px; }
 }
 
 @media (max-height: 620px) {
     .auth-top { padding-top: 8px; }
     .auth-title { font-size: 1.25rem; }
-    .auth-subtitle { margin: 2px 0 6px; font-size: 0.78rem; line-height: 1.4; }
-    .field { margin-top: 6px; }
-    .field input { height: 42px; padding-top: 15px; border-radius: 21px; }
-    .field label { top: 11px; }
-    .field input:focus + label, .field input:not(:placeholder-shown) + label { top: 1px; }
-    .password-toggle-btn { top: 1px; }
-    .btn-auth { min-height: 38px; padding-block: 6px; }
+    .auth-subtitle { margin: 2px 0 10px; font-size: 0.78rem; line-height: 1.4; }
+    .field { margin-top: 10px; }
+    .field input { height: 46px; padding-top: 17px; border-radius: 23px; }
+    .field label { top: 13px; }
+    .field input:focus + label, .field input:not(:placeholder-shown) + label { top: 3px; }
+    .password-toggle-btn { top: 3px; }
+    form > .btn-auth { margin-top: 12px; }
+    .btn-auth { min-height: 40px; padding-block: 6px; }
 }
 
 /* ── Narrow screens: the form alone, and nothing that moves by itself ── */
