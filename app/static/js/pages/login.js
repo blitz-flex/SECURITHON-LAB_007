@@ -1,5 +1,6 @@
 import { getPasskey } from '../utils/passkeys.js';
-import { completeSignIn } from '../utils/signIn.js';
+import { completeSignIn } from '../utils/signIn.js?v=2';
+import { celebrate } from '../utils/liveRange.js?v=1';
 import { isValidPassword } from '../utils/passwordPolicy.js';
 import {
     busy, byId, clearErrorsOnInput, fieldError, formAlert, passwordRules, passwordToggles, resendTimer,
@@ -36,7 +37,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const google = byId('google-login');
     const passkey = byId('passkey-login');
     const alternatives = byId('authAlternatives');
-    const firstStepOnly = [byId('credentials-username-group'), byId('credentials-password-group'), byId('loginFooter')];
+    const firstStepOnly = [
+        byId('credentials-username-group'), byId('credentials-password-group'), byId('forgotRow'), byId('loginFooter'),
+    ];
     const firstStep = { title: title.textContent, subtitle: subtitle.textContent, button: submitBtn.textContent.trim() };
     const mfaTimer = resendTimer(byId('mfaResend'));
 
@@ -63,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function completeLogin(data) {
-        if (!await completeSignIn(data.expires_in)) showError(ui.errors.SESSION_COOKIE_REFUSED);
+        if (!await completeSignIn(data.expires_in, celebrate)) showError(ui.errors.SESSION_COOKIE_REFUSED);
     }
 
     function startMfaStep(detail) {

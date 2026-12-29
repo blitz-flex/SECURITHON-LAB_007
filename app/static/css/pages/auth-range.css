@@ -1,0 +1,300 @@
+/* ═══════════════════════════════════════════════════════════
+   SECURITHON LAB — THE LIVE RANGE (liveRange.js)
+   Beside the sign-in and registration forms. The scene is drawn at 667×736 and scaled to the
+   room it gets, so that it looks the same on every screen.
+   ═══════════════════════════════════════════════════════════ */
+
+@property --range-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+.range {
+    --range-teal: #37e2d5;
+    --range-red: #ff6b61;
+    --range-amber: #ffc14d;
+    --range-rx: 0deg;
+    --range-ry: 0deg;
+
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+    margin: 16px 16px 16px 0;
+    overflow: hidden;
+    background: #040b07;
+    border: 1px solid rgba(125, 255, 171, 0.14);
+    border-radius: 20px;
+}
+
+.range-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.range-aura {
+    position: absolute;
+    inset: -25%;
+    z-index: -2;
+    background:
+        radial-gradient(30% 24% at 76% 26%, rgba(63, 255, 160, 0.2), transparent 70%),
+        radial-gradient(28% 28% at 24% 60%, rgba(0, 209, 193, 0.15), transparent 70%),
+        radial-gradient(34% 18% at 55% 82%, rgba(63, 185, 80, 0.16), transparent 70%);
+    animation: range-wander 16s ease-in-out infinite alternate;
+}
+
+.range-floor {
+    position: absolute;
+    right: -40%;
+    bottom: -30px;
+    left: -40%;
+    z-index: -1;
+    height: 45%;
+    background:
+        linear-gradient(rgba(125, 255, 171, 0.17) 1px, transparent 1px) 0 0 / 100% 36px,
+        linear-gradient(90deg, rgba(125, 255, 171, 0.13) 1px, transparent 1px) 0 0 / 36px 100%;
+    -webkit-mask-image: linear-gradient(transparent 4%, #000 70%);
+    mask-image: linear-gradient(transparent 4%, #000 70%);
+    transform: perspective(520px) rotateX(64deg);
+    transform-origin: 50% 100%;
+    animation: range-roll 3s linear infinite;
+}
+
+.range-scene {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 667px;
+    height: 736px;
+    transform: translate(-50%, -50%) scale(var(--range-scale, 1));
+}
+
+/* ── The top bar ── */
+.range-bar { position: absolute; top: 17px; right: 18px; left: 20px; z-index: 3; display: flex; align-items: center; gap: 10px; font-size: 11px; }
+.range-live { display: flex; flex: none; align-items: center; gap: 8px; color: var(--auth-bright); font-weight: 700; letter-spacing: 0.14em; }
+.range-live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--auth-bright); box-shadow: 0 0 10px var(--auth-bright); animation: range-pulse 1.6s ease-in-out infinite; }
+.range-who { min-width: 0; overflow: hidden; color: var(--auth-muted); white-space: nowrap; text-overflow: ellipsis; }
+.range-who b { color: var(--auth-text); font-weight: 400; }
+.range-tabs { display: flex; flex: none; gap: 2px; margin-left: auto; padding: 3px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--auth-line); border-radius: 999px; }
+.range-tabs button { padding: 5px 10px; background: none; border: 0; border-radius: 999px; color: var(--auth-muted); font: 11px var(--auth-mono); white-space: nowrap; cursor: pointer; }
+.range-tabs button:hover { color: var(--auth-text); }
+.range-tabs button[aria-pressed="true"] { background: linear-gradient(90deg, var(--auth-bright), var(--range-teal)); color: #03140a; font-weight: 700; }
+.range-pause { flex: none; width: 28px; height: 28px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--auth-line); border-radius: 50%; color: var(--auth-muted); font-size: 9px; cursor: pointer; }
+.range-pause:hover { color: var(--auth-bright); }
+.range button:focus-visible { outline: 2px solid var(--auth-bright); outline-offset: 2px; }
+
+/* ── The code window, the terminal and what floats around them ── */
+.range-stage { position: absolute; top: 60px; right: 0; left: 0; height: 476px; perspective: 1400px; transition: filter 0.3s; }
+
+.range-window {
+    position: absolute;
+    background: linear-gradient(165deg, rgba(22, 42, 30, 0.9), rgba(6, 13, 9, 0.95) 55%);
+    border: 1px solid rgba(125, 255, 171, 0.16);
+    border-radius: 14px;
+    box-shadow: 0 34px 70px -18px rgba(0, 0, 0, 0.8), 0 0 46px rgba(63, 185, 80, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: transform 0.25s ease-out;
+}
+
+/* A light that travels round the window's edge. */
+.range-window::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--range-angle), transparent 0 68%, rgba(125, 255, 171, 0.85) 82%, rgba(55, 226, 213, 0.6) 90%, transparent 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: range-orbit 7s linear infinite;
+}
+
+.range-editor { top: 14px; left: 26px; width: 532px; height: 276px; transform: rotateY(calc(-8deg + var(--range-ry))) rotateX(calc(4deg + var(--range-rx))); }
+.range-terminal { top: 262px; right: 18px; width: 456px; height: 206px; transform: translateZ(46px) rotateY(calc(6deg + var(--range-ry))) rotateX(calc(2deg + var(--range-rx))); }
+.range-terminal::before { animation-delay: -3.5s; }
+
+.range-titlebar { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 13px; border-bottom: 1px solid var(--auth-line); color: var(--auth-muted); font-size: 11.5px; }
+.range-dots { display: flex; gap: 6px; }
+.range-dots i { width: 9px; height: 9px; border-radius: 50%; background: #ff5f57; }
+.range-dots i:nth-child(2) { background: #febc2e; }
+.range-dots i:nth-child(3) { background: #28c840; }
+.range-badge { margin-left: auto; padding: 2px 9px; border: 1px solid var(--auth-line); border-radius: 999px; font-size: 10px; font-weight: 700; }
+.range-badge.is-bad { background: #c9352c; border-color: var(--range-red); color: #fff; box-shadow: 0 0 16px rgba(255, 107, 97, 0.6); }
+.range-badge.is-warn { background: var(--range-amber); border-color: var(--range-amber); color: #201500; }
+.range-badge.is-good { background: var(--auth-bright); border-color: var(--auth-bright); color: #03140a; box-shadow: 0 0 16px rgba(125, 255, 171, 0.55); }
+
+.range-source { padding: 8px 0; font-size: 12px; line-height: 19px; white-space: pre; }
+.range-row { display: flex; min-height: 19px; border-left: 2px solid transparent; }
+.range-row i { flex: none; width: 34px; padding-right: 10px; color: #4d6a57; font-style: normal; text-align: right; }
+.range-row code { color: #cfe6d5; font: inherit; }
+.range-row.is-hit { background: rgba(255, 107, 97, 0.14); border-left-color: var(--range-red); animation: range-alarm 1s ease-in-out 2; }
+.range-row.is-removed { background: rgba(255, 107, 97, 0.13); border-left-color: var(--range-red); opacity: 0.72; }
+.range-row.is-removed i { color: var(--range-red); }
+.range-row.is-removed code { text-decoration: line-through; text-decoration-color: rgba(255, 107, 97, 0.8); }
+.range-row.is-added { background: rgba(125, 255, 171, 0.12); border-left-color: var(--auth-bright); }
+.range-row.is-added i { color: var(--auth-bright); }
+.range-k { color: #ff86b8; }
+.range-s { color: #ffd479; }
+.range-f { color: var(--range-teal); }
+.range-n { color: #c6a6ff; }
+
+.range-lines { height: 170px; padding: 6px 14px 10px; overflow: hidden; font-size: 11.5px; line-height: 19px; white-space: pre; }
+.range-lines div { min-height: 19px; }
+.range-lines .is-command { color: var(--auth-text); }
+.range-lines .is-command::before { content: '❯ '; color: var(--auth-bright); }
+.range-lines .is-command:last-child::after { content: '▋'; color: var(--auth-bright); animation: cursor-blink 1s steps(1) infinite; }
+.range-lines .is-output { color: #7f9c87; }
+.range-lines .is-bad { color: var(--range-red); }
+.range-lines .is-good { color: var(--auth-bright); }
+
+.range-tile { position: absolute; background: rgba(8, 20, 13, 0.92); border: 1px solid rgba(125, 255, 171, 0.2); border-radius: 12px; box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.8); font-size: 11px; }
+
+.range-mentor {
+    top: 96px;
+    right: 32px;
+    width: 182px;
+    padding: 11px 13px;
+    border-color: rgba(55, 226, 213, 0.45);
+    box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.8), 0 0 24px rgba(55, 226, 213, 0.18);
+    opacity: 0;
+    transform: translate3d(14px, 0, 80px);
+    transition: opacity 0.35s, transform 0.35s;
+}
+
+.range-mentor.is-on { opacity: 1; transform: translate3d(0, 0, 80px); }
+.range-mentor b { display: flex; align-items: center; gap: 7px; color: var(--range-teal); }
+.range-mentor svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.range-mentor p { margin-top: 6px; color: #c2d8c9; line-height: 1.55; }
+
+.range-status { top: 318px; left: 20px; display: flex; align-items: center; gap: 8px; padding: 9px 13px; color: var(--auth-muted); animation: range-float 6s ease-in-out infinite; }
+.range-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--auth-bright); box-shadow: 0 0 8px var(--auth-bright); }
+.range-score { top: 368px; left: 20px; width: 128px; padding: 10px 13px; animation: range-float 6s ease-in-out -3s infinite; }
+.range-score small { display: block; color: var(--auth-muted); font-size: 10px; letter-spacing: 0.14em; }
+.range-score b { color: var(--auth-bright); font-size: 21px; font-variant-numeric: tabular-nums; }
+
+.range-reward { position: absolute; top: 86px; left: 55%; z-index: 4; padding: 9px 20px; background: linear-gradient(90deg, var(--auth-bright), var(--range-teal)); border-radius: 999px; box-shadow: 0 0 34px rgba(125, 255, 171, 0.75); color: #03140a; font-size: 19px; font-weight: 800; opacity: 0; pointer-events: none; }
+.range-reward.is-popping { animation: range-reward 2.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* ── Cards that answer the form ── */
+.range-veil {
+    --range-tone: var(--auth-bright);
+
+    position: absolute;
+    top: 60px;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    height: 476px;
+    text-align: center;
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(0.95);
+    transition: opacity 0.28s, transform 0.28s, visibility 0.28s;
+}
+
+.range.is-veiled .range-veil { visibility: visible; opacity: 1; transform: none; }
+.range.is-veiled .range-stage { filter: blur(7px) brightness(0.34) saturate(0.7); }
+.range.is-veiled .range-chain { opacity: 0.3; }
+.range-veil[data-kind="peek"] { --range-tone: var(--range-amber); }
+.range-veil[data-kind="no"] { --range-tone: var(--range-red); }
+
+.range-medal {
+    display: grid;
+    place-items: center;
+    width: 124px;
+    height: 124px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--range-tone) 20%, transparent), rgba(4, 10, 7, 0.6) 72%);
+    border: 1px solid color-mix(in srgb, var(--range-tone) 45%, transparent);
+    border-radius: 34px;
+    box-shadow: 0 0 60px color-mix(in srgb, var(--range-tone) 26%, transparent), inset 0 0 34px color-mix(in srgb, var(--range-tone) 14%, transparent);
+    color: var(--range-tone);
+}
+
+.range-medal svg { width: 66px; height: 66px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--range-tone) 70%, transparent)); }
+.range-medal.is-spinning svg { animation: range-turn 0.9s linear infinite; }
+.range-card-title { font-size: 27px; font-weight: 700; }
+.range-veil[data-kind="ok"] .range-card-title,
+.range-veil[data-kind="no"] .range-card-title { color: var(--range-tone); letter-spacing: 0.1em; }
+.range-veil[data-kind="no"] .range-card-title { text-shadow: 2px 0 #ff2a6d, -2px 0 #00d1ff; animation: range-glitch 0.45s steps(2) 3; }
+.range-card-text { max-width: 430px; color: #b9cdbe; font-size: 13.5px; line-height: 1.6; }
+
+.range-meter { display: flex; gap: 9px; }
+.range-meter i { width: 90px; height: 10px; border-radius: 6px; background: rgba(125, 255, 171, 0.13); }
+.range-meter i.is-on { background: linear-gradient(90deg, var(--auth-bright), var(--range-teal)); box-shadow: 0 0 14px rgba(125, 255, 171, 0.7); }
+.range-hash { display: flex; align-items: center; gap: 12px; padding: 11px 18px; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--auth-line); border-radius: 11px; font-size: 13px; }
+.range-hash em { color: var(--range-teal); font-size: 11px; font-style: normal; }
+.range-hash span:last-child { color: var(--auth-bright); }
+.range-slots { display: flex; gap: 10px; }
+.range-slots span { display: grid; place-items: center; width: 54px; height: 64px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(125, 255, 171, 0.24); border-radius: 13px; font-size: 27px; font-weight: 700; }
+.range-slots span.is-filled { border-color: var(--auth-bright); box-shadow: 0 0 18px rgba(125, 255, 171, 0.35); color: var(--auth-bright); }
+.range-slots span.is-next::after { content: ''; width: 20px; height: 2px; background: var(--auth-bright); animation: cursor-blink 1s steps(1) infinite; }
+
+/* ── Under the scene ── */
+.range-chain { --range-done: 0; position: absolute; top: 546px; right: 44px; left: 44px; display: flex; justify-content: space-between; list-style: none; transition: opacity 0.3s; }
+.range-chain::before, .range-chain::after { content: ''; position: absolute; top: 7px; left: 42px; height: 2px; }
+.range-chain::before { right: 42px; background: rgba(125, 255, 171, 0.14); }
+.range-chain::after { width: calc((100% - 84px) * var(--range-done)); background: linear-gradient(90deg, var(--range-teal), var(--auth-bright)); box-shadow: 0 0 10px rgba(125, 255, 171, 0.8); transition: width 0.7s; }
+.range-chain li { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 84px; color: var(--auth-muted); font-size: 11px; }
+.range-chain li::before { content: ''; width: 16px; height: 16px; background: #07120b; border: 2px solid rgba(125, 255, 171, 0.28); border-radius: 50%; }
+.range-chain li.is-active::before { border-color: var(--auth-bright); box-shadow: 0 0 0 5px rgba(125, 255, 171, 0.15), 0 0 16px var(--auth-bright); }
+.range-chain li.is-done::before { background: var(--auth-bright); border-color: var(--auth-bright); }
+.range-chain li.is-active, .range-chain li.is-done { color: var(--auth-text); }
+
+.range-slogan { position: absolute; top: 602px; right: 0; left: 0; text-align: center; }
+.range-slogan p:first-child { font-size: 27px; font-weight: 700; }
+.range-slogan em { background: linear-gradient(90deg, var(--auth-bright), var(--range-teal)); -webkit-background-clip: text; background-clip: text; color: transparent; font-style: normal; }
+.range-slogan p + p { margin-top: 8px; color: var(--auth-muted); font-size: 12.5px; }
+.range-features { position: absolute; right: 0; bottom: 17px; left: 0; display: flex; justify-content: space-around; padding: 0 26px; list-style: none; color: var(--auth-muted); font-size: 11.5px; }
+.range-features li { display: flex; align-items: center; gap: 8px; }
+.range-features svg { width: 15px; height: 15px; fill: none; stroke: var(--auth-bright); stroke-width: 1.8; }
+
+/* ── The way to the dashboard ── */
+.range-wipe {
+    --range-x: 50%;
+    --range-y: 50%;
+
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: grid;
+    place-content: center;
+    gap: 10px;
+    background: radial-gradient(circle at 50% 50%, #0b2a17, #030806 70%);
+    clip-path: circle(0 at var(--range-x) var(--range-y));
+    pointer-events: none;
+    text-align: center;
+    transition: clip-path 0.6s cubic-bezier(0.6, 0, 0.9, 0.6);
+}
+
+.range-wipe.is-on { clip-path: circle(150% at var(--range-x) var(--range-y)); }
+.range-wipe b { color: var(--auth-bright); font-size: 2rem; text-shadow: 0 0 18px rgba(125, 255, 171, 0.8); }
+.range-wipe span { color: #8fd0a2; font-size: 0.9rem; }
+
+/* The pause button holds every moving part where it is. */
+.range.is-paused *,
+.range.is-paused *::before,
+.range.is-paused *::after { animation-play-state: paused !important; }
+
+@keyframes range-wander { to { transform: translate(4%, -3%) scale(1.08); } }
+@keyframes range-roll { to { background-position: 0 36px, 0 0; } }
+@keyframes range-pulse { 50% { opacity: 0.35; } }
+@keyframes range-orbit { to { --range-angle: 360deg; } }
+@keyframes range-float { 50% { transform: translateY(-6px); } }
+@keyframes range-turn { to { transform: rotate(360deg); } }
+@keyframes range-alarm { 50% { background: rgba(255, 107, 97, 0.34); } }
+@keyframes range-glitch { 25% { transform: translate(-5px, 1px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-2px, 0); } }
+@keyframes range-reward {
+    0% { opacity: 0; transform: translateY(20px) scale(0.7); }
+    14% { opacity: 1; transform: translateY(0) scale(1.06); }
+    24% { transform: translateY(0) scale(1); }
+    78% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-44px); }
+}
+
+/* The form stands alone where there is no room beside it; liveRange.js uses the same width. */
+@media (max-width: 1023px) {
+    .range { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .range *, .range *::before, .range *::after { animation: none !important; transition: none !important; }
+}

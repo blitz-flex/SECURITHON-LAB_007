@@ -1,7 +1,8 @@
 // What a page does once the server has set the session cookie.
 
 // Returns false if the browser did not keep the cookie, as with a Secure one over plain HTTP.
-export async function completeSignIn(expiresIn) {
+// Once the sign-in has succeeded, `beforeLeaving` is waited for, so that the page can say so.
+export async function completeSignIn(expiresIn, beforeLeaving) {
     localStorage.clear();
     // Only markers: the credential itself stays in an HttpOnly cookie.
     localStorage.setItem('session', String(Date.now()));
@@ -25,6 +26,9 @@ export async function completeSignIn(expiresIn) {
             } catch (e) {}
         }
     }
+    try {
+        await beforeLeaving?.();
+    } catch { /* the way to the dashboard must not depend on it */ }
     window.location.href = '/dashboard';
     return true;
 }

@@ -11,11 +11,11 @@
 
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v=2">
-    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=5">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=7">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth-range.css') }}?v=1">
     {% include "components/common/locale.html" %}
 </head>
-<body>
-    <div class="noise-bg"></div>
+<body class="auth-page">
 
     <main class="auth-card">
         {% include "components/auth/top.html" %}
@@ -25,30 +25,31 @@
             <h1 class="auth-title" id="registerTitle">{{ tr['initialize'] }} {{ tr['profile'] }}</h1>
             <p class="auth-subtitle">{{ tr['join_the_elite_architectural_simulation'] }}</p>
 
+            <div class="auth-body">
             <form id="registerForm" novalidate>
                 <div class="field">
-                    <label for="fullname">{{ tr['full_name'] }}</label>
                     <input type="text" id="fullname" placeholder="{{ tr['john_doe'] }}" autocomplete="name"
                            aria-describedby="fullname-error">
+                    <label for="fullname">{{ tr['full_name'] }}</label>
                     <p class="field-error" id="fullname-error" aria-live="polite"></p>
                 </div>
                 <div class="field">
-                    <label for="username">{{ tr['operator_id'] }}</label>
                     <input type="text" id="username" placeholder="johndoe" autocomplete="username" autocapitalize="none"
                            spellcheck="false" aria-describedby="username-error" required>
+                    <label for="username">{{ tr['operator_id'] }}</label>
                     <p class="field-error" id="username-error" aria-live="polite"></p>
                 </div>
                 <div class="field">
-                    <label for="email">{{ tr['comms_link_email'] }}</label>
                     <input type="email" id="email" placeholder="john@domain.com" autocomplete="email"
                            aria-describedby="email-error" required>
+                    <label for="email">{{ tr['comms_link_email'] }}</label>
                     <p class="field-error" id="email-error" aria-live="polite"></p>
                 </div>
                 <div class="field">
-                    <label for="password">{{ tr['security_key'] }}</label>
                     <div class="password-field">
                         <input type="password" id="password" placeholder="••••••••" autocomplete="new-password"
                                aria-describedby="passwordRules password-error" required>
+                        <label for="password">{{ tr['security_key'] }}</label>
                         <button type="button" class="password-toggle-btn" aria-controls="password"
                                 aria-label="{{ tr['client']['show_password'] }}">
                             <i class="fas fa-eye" aria-hidden="true"></i>
@@ -70,18 +71,20 @@
             {% endif %}
 
             <p class="auth-footer">{{ tr['already_registered'] }} <a href="/login">{{ tr['access_session'] }}</a></p>
+            </div>
         </section>
 
         <section id="confirmStep" aria-labelledby="confirmTitle" hidden>
             <h1 class="auth-title" id="confirmTitle">{{ tr['check_your_email'] }}</h1>
             <p class="auth-subtitle" id="confirmNote" role="status"></p>
 
+            <div class="auth-body">
             <form id="confirmForm" novalidate>
                 <div class="field">
-                    <label for="confirmCode">{{ tr['client']['security_email_code'] }}</label>
                     <input type="text" id="confirmCode" class="code-input" placeholder="000000" inputmode="numeric"
                            autocomplete="one-time-code" maxlength="20"
                            aria-describedby="confirmNote confirmCode-error" required>
+                    <label for="confirmCode">{{ tr['client']['security_email_code'] }}</label>
                     <p class="field-error" id="confirmCode-error" aria-live="polite"></p>
                 </div>
                 <div class="form-alert" id="confirmAlert" role="alert"></div>
@@ -93,23 +96,25 @@
                     <button type="button" class="link-button" id="confirmResend">{{ tr['resend_code'] }}</button></p>
                 <button type="button" class="link-button" id="confirmBack">{{ tr['register_back'] }}</button>
             </div>
+            </div>
         </section>
 
         <section id="googleStep" aria-labelledby="googleTitle" hidden>
             <h1 class="auth-title" id="googleTitle">{{ tr['google_signup_title'] }}</h1>
             <p class="auth-subtitle" id="googleNote" role="status"></p>
 
+            <div class="auth-body">
             <form id="googleForm" novalidate>
                 <div class="field">
-                    <label for="googleUsername">{{ tr['operator_id'] }}</label>
                     <input type="text" id="googleUsername" placeholder=" " autocomplete="username" autocapitalize="none"
                            spellcheck="false" maxlength="30" aria-describedby="googleUsername-error" required>
+                    <label for="googleUsername">{{ tr['operator_id'] }}</label>
                     <p class="field-error" id="googleUsername-error" aria-live="polite"></p>
                 </div>
                 <div class="field">
-                    <label for="googleFullname">{{ tr['full_name'] }}</label>
                     <input type="text" id="googleFullname" placeholder=" " autocomplete="name" maxlength="100"
                            aria-describedby="googleFullname-error">
+                    <label for="googleFullname">{{ tr['full_name'] }}</label>
                     <p class="field-error" id="googleFullname-error" aria-live="polite"></p>
                 </div>
                 <div class="form-alert" id="googleAlert" role="alert"></div>
@@ -117,6 +122,7 @@
             </form>
 
             <p class="auth-actions"><a class="link-button" href="/register">{{ tr['google_signup_cancel'] }}</a></p>
+            </div>
         </section>
 
         <section id="successBox" class="auth-success" aria-labelledby="successTitle" hidden>
@@ -126,6 +132,8 @@
             <a href="/login" class="btn-auth">{{ tr['proceed_to_login'] }}</a>
         </section>
     </main>
+
+    {% include "components/auth/range.html" %}
 
     <!-- Page Logic -->
     <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/register.js') }}?v={{ range(1, 10000) | random }}"></script>

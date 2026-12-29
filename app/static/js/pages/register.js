@@ -3,7 +3,8 @@
    ═══════════════════════════════════════════════════════════ */
 
 import { isValidPassword } from '../utils/passwordPolicy.js';
-import { completeSignIn } from '../utils/signIn.js';
+import { completeSignIn } from '../utils/signIn.js?v=2';
+import { celebrate } from '../utils/liveRange.js?v=1';
 import {
     busy, byId, clearErrorsOnInput, fieldError, formAlert, passwordRules, passwordToggles, resendTimer, validate,
 } from '../utils/authForm.js?v=1';
@@ -126,7 +127,9 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await response.json();
             if (!response.ok) showFailure(data, googleAlert, { username: googleUsername });
-            else if (!await completeSignIn(data.expires_in)) formAlert(googleAlert, ui.errors.SESSION_COOKIE_REFUSED);
+            else if (!await completeSignIn(data.expires_in, celebrate)) {
+                formAlert(googleAlert, ui.errors.SESSION_COOKIE_REFUSED);
+            }
         } catch (err) {
             formAlert(googleAlert, ui.telemetry_link_failure);
         } finally {

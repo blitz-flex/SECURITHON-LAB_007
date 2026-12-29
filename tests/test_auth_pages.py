@@ -62,6 +62,20 @@ def test_every_field_and_control_has_a_name(client, monkeypatch, path, language)
                 assert target in ids, (attributes, target)
 
 
+@pytest.mark.parametrize("path", ["/login", "/register"])
+def test_live_range_stands_beside_the_form(client, path):
+    page = elements(client, path)
+    panel = next(element for element in page if element["attrs"].get("id") == "range")
+    assert panel["tag"] == "aside" and panel["attrs"]["aria-label"]
+    # The moving picture, and the cards that only repeat the form, are kept from screen readers.
+    for name in ("range-stage", "range-veil", "range-chain"):
+        part = next(element for element in page if name in element["attrs"].get("class", "").split())
+        assert part["attrs"]["aria-hidden"] == "true"
+    # The pause button waits for the script, so that it is never there with nothing to do.
+    pause = next(element for element in page if element["attrs"].get("id") == "rangePause")
+    assert pause["attrs"]["aria-label"] and "hidden" in pause["attrs"]
+
+
 @pytest.mark.parametrize("configured", [True, False])
 def test_google_leaves_no_gap_when_it_is_off(client, monkeypatch, configured):
     monkeypatch.setattr(google_oidc, "configured", lambda: configured)
@@ -116,15 +130,77 @@ console.log(JSON.stringify(seen));
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-def test_waiting_buttons_send_again_and_password_rules():
-    module = Path(__file__).resolve().parents[1] / "app/static/js/utils/authForm.js"
-    script = _SCRIPT.replace("MODULE", json.dumps(module.as_uri()))
+def run_module(name, script):
+    """Runs the script in node with MODULE standing for app/static/js/utils/<name>, and reads what it printed."""
+    module = Path(__file__).resolve().parents[1] / "app/static/js/utils" / name
+    script = script.replace("MODULE", json.dumps(module.as_uri()))
     output = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, check=True,
                             timeout=30)
-    assert json.loads(output.stdout) == [
+    return json.loads(output.stdout)
+
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+
+
+@needs_node
+def test_waiting_buttons_send_again_and_password_rules():
+    assert run_module("authForm.js", _SCRIPT) == [
         [True, "Send again (0:02)"], [True, "Send again (0:01)"], [False, "Send again"], [False, "Send again"],
         ["ticks left", 0],
         [True, [" Sign in"], {"aria-busy": "true"}], ["focused again"], [False, ["Sign in"], {}],
         [[True, " (met)"], [True, " (met)"], [False, ""]],
     ]
+
+
+_CARDS = """
+const { cardFor, highlight } = await import(MODULE);
+const quiet = { view: 'login', busy: null, refused: '', granted: false, passwordShown: false, focused: null,
+    password: '', code: '', hint: '', hover: false };
+const cases = [
+    {}, { hover: 'google' }, { hover: 'google', focused: 'current' }, { focused: 'new' },
+    { focused: 'new', passwordShown: true }, { view: 'recover' }, { view: 'reset' }, { view: 'mfa' },
+    { view: 'mfa', refused: 'Wrong code' }, { view: 'register', refused: 'Taken' }, { refused: 'Wrong', busy: 'form' },
+    { busy: 'passkey' }, { granted: true, busy: 'form' }, { view: 'done' },
+];
+console.log(JSON.stringify({
+    cards: cases.map(change => { const card = cardFor({ ...quiet, ...change }); return card && [card.kind, card.title]; }),
+    rules: cardFor({ ...quiet, focused: 'new', password: 'abcdefgh' }).rules,
+    pieces: highlight('    return db.execute("a", 1)'),
+}));
+"""
+
+
+@needs_node
+def test_live_range_answers_the_form():
+    """The first thing that applies covers the demonstration."""
+    result = run_module("liveRange.js", _CARDS)
+    assert result["cards"] == [
+        None, ["google", "range_google"], ["password", "range_password"], ["strength", "range_strength"],
+        ["peek", "range_peek"], ["forgot", "range_forgot"], ["code", "range_code"],
+        ["code", "two_factor_verification"], ["no", "range_denied"], ["no", "range_failed"], ["wait", "range_wait"],
+        ["device", "range_device"], ["ok", "range_granted"], ["ok", "range_granted"],
+    ]
+    assert result["rules"] == [True, True, False]
+    assert result["pieces"] == [["", "    "], ["k", "return"], ["", " db."], ["f", "execute"], ["", "("],
+                                ["s", '"a"'], ["", ", "], ["n", "1"], ["", ")"]]
+
+
+_LEAVING = """
+const events = [];
+let status = 200;
+globalThis.localStorage = { clear() {}, setItem() {} };
+globalThis.window = { location: { set href(value) { events.push(value); } } };
+globalThis.fetch = async () => ({ status, ok: status === 200, json: async () => ({ username: 'nina' }) });
+const { completeSignIn } = await import(MODULE);
+const sayIt = () => new Promise(resolve => setTimeout(() => { events.push('said'); resolve(); }, 5));
+events.push(await completeSignIn(60, sayIt));
+events.push(await completeSignIn(60, () => Promise.reject(new Error('broken panel'))));
+status = 401;
+events.push(await completeSignIn(60, sayIt));
+console.log(JSON.stringify(events));
+"""
+
+
+@needs_node
+def test_leaving_for_the_dashboard_waits_but_never_fails_on_the_panel():
+    assert run_module("signIn.js", _LEAVING) == ["said", "/dashboard", True, "/dashboard", True, False]

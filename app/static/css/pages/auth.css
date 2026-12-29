@@ -1,16 +1,25 @@
 /* ═══════════════════════════════════════════════════════════
-   SECURITHON LAB — AUTHENTICATION v3.0
-   One centred card for sign-in, registration and the steps between.
+   SECURITHON LAB — AUTHENTICATION v5.0
+   Sign-in, registration and the steps between: the form on the left, the live range on the right
+   (auth-range.css). The page never scrolls; on a low screen only what is under the heading does.
    ═══════════════════════════════════════════════════════════ */
 
 body {
+    --auth-mono: 'JetBrains Mono', 'Noto Sans Georgian', monospace;
+    --auth-bright: #7dffab;
+    --auth-text: #e6f4e9;
+    --auth-muted: #85998a;
+    --auth-line: rgba(125, 255, 171, 0.12);
+    --auth-edge: #3d6b4c; /* 3:1 against the page, so a field can be seen */
+    --auth-bg: #040804;
+
+    color-scheme: dark; /* scrollbars and autofill to match */
     display: flex;
     min-height: 100dvh;
     padding: 24px var(--page-gutter);
-    background-color: var(--bg-midnight);
-    color: var(--text-primary);
-    font-family: var(--font-main);
-    overflow-y: auto;
+    background: var(--auth-bg);
+    color: var(--auth-text);
+    font-family: var(--auth-mono);
 }
 
 /* Buttons and links styled as boxes must still disappear when they are marked hidden. */
@@ -25,120 +34,222 @@ body {
     white-space: nowrap;
 }
 
-/* margin: auto centres the card and, unlike align-items, never cuts off a tall one. */
+/* The small window "Confirm with Google" opens (google_done.html). */
 .auth-card {
-    position: relative;
-    z-index: 2; /* above the noise layer */
     width: min(440px, 100%);
     margin: auto;
     padding: 28px;
-    background: #0d1117;
-    border: 1px solid #30363d;
+    border: 1px solid var(--auth-line);
     border-radius: 16px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-}
-
-.auth-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.auth-top .logo-text { font-size: 1.05rem; text-decoration: none; }
-.auth-top .language-switch button { min-width: 36px; min-height: 32px; }
-
-.auth-title { margin-bottom: 6px; font-size: 1.6rem; font-weight: 700; line-height: 1.3; text-align: center; }
-.auth-subtitle { margin-bottom: 20px; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
-
-/* ── Fields ── */
-.field { position: relative; margin-bottom: 14px; }
-.field label { display: block; margin-bottom: 6px; font-size: 0.85rem; font-weight: 500; color: #c9d1d9; }
-
-.field input {
-    width: 100%;
-    min-height: 48px;
-    padding: 0 14px;
-    background: #030508;
-    border: 1px solid #6e7681; /* 3:1 against the card, so the box can be seen */
-    border-radius: 10px;
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 16px; /* anything smaller makes iOS zoom in */
-}
-
-.field input::placeholder { color: #7d8590; }
-.field input:focus { border-color: var(--primary-app); outline: 2px solid var(--primary-app); outline-offset: 2px; }
-.field input[aria-invalid="true"] { border-color: #ff7b72; }
-.field input:-webkit-autofill { box-shadow: 0 0 0 40px #030508 inset; -webkit-text-fill-color: var(--text-primary); }
-
-.field input.code-input {
-    font-family: var(--font-mono);
-    font-size: 1.25rem;
-    letter-spacing: 0.2em;
     text-align: center;
 }
 
+/* ── Sign-in and registration: two columns in one screen ── */
+body.auth-page {
+    /* Set by the screen alone, so that the heading stays put when the form under it grows. */
+    --auth-title-offset: max(10px, calc((100dvh - 720px) / 2 + 28px));
+
+    display: grid;
+    grid-template-columns: minmax(420px, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.auth-page .auth-card {
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: 100dvh;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+}
+
+.auth-top { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding-top: 22px; }
+.auth-top .logo-text { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; text-decoration: none; }
+.auth-top .logo-text svg { width: 22px; height: 22px; fill: none; stroke: var(--auth-bright); stroke-width: 2; }
+.auth-top .logo-text span { color: var(--auth-bright); }
+.auth-top .logo-text::after { margin-left: -8px; animation: cursor-blink 1s steps(1) infinite; }
+.auth-top .language-switch { background: transparent; border-color: var(--auth-line); }
+.auth-top .language-switch button { min-width: 36px; min-height: 30px; }
+
+.auth-card > section {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: min(376px, 100%);
+    min-height: 0;
+    margin: 0 auto;
+    padding-top: var(--auth-title-offset);
+}
+
+/* What scrolls when the screen is too low for the form; the heading stays above it. */
+.auth-body {
+    flex: 1;
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 2px 8px 18px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(125, 255, 171, 0.25) transparent;
+}
+
+/* Headings and buttons are monospace, whose space is very wide between Georgian words. */
+html:lang(ka) .auth-card :is(.auth-title, .btn-auth) { word-spacing: -0.22em; }
+
+.auth-title {
+    flex: none;
+    color: var(--auth-text);
+    font-family: var(--auth-mono);
+    font-size: 1.85rem;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+}
+
+/* A blinking underscore after the heading. It takes no room, so it never wraps to a line of its own. */
+.auth-title::after {
+    content: '';
+    display: inline-block;
+    width: 0.45em;
+    height: 3px;
+    margin: 0 calc(-0.45em - 6px) 0 6px;
+    background: var(--auth-bright);
+    animation: cursor-blink 1.1s steps(1) infinite;
+}
+
+@keyframes cursor-blink { 50% { opacity: 0; } }
+/* The panel's pause button stops these too. */
+.is-still .auth-title::after, .is-still .auth-top .logo-text::after { animation: none; }
+
+.auth-subtitle { flex: none; margin: 8px 0 14px; color: var(--auth-muted); font-size: 0.87rem; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+
+/* ── Fields: pills whose label rests inside and moves up once there is something to read ── */
+.field { position: relative; margin-top: 10px; }
+
+.field label {
+    position: absolute;
+    top: 16px;
+    left: 22px;
+    max-width: calc(100% - 68px);
+    overflow: hidden;
+    color: var(--auth-muted);
+    font-size: 0.82rem;
+    line-height: 20px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transition: top 0.16s, font-size 0.16s, color 0.16s;
+}
+
+.field input:focus + label,
+.field input:not(:placeholder-shown) + label { top: 5px; color: var(--auth-bright); font-size: 0.66rem; }
+
+.field input {
+    width: 100%;
+    height: 52px;
+    padding: 18px 22px 2px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid var(--auth-edge);
+    border-radius: 26px;
+    color: var(--auth-text);
+    caret-color: var(--auth-bright);
+    font-family: var(--auth-mono);
+    font-size: 16px; /* anything smaller makes iOS zoom in */
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+/* The label stands where the placeholder would; the hint shows once the field has the focus. */
+.field input::placeholder { color: transparent; }
+.field input:focus::placeholder { color: #6f8f7b; }
+.field input:focus { border-color: var(--auth-bright); outline: 0; box-shadow: 0 0 0 3px rgba(125, 255, 171, 0.22); }
+.field input[aria-invalid="true"] { border-color: #ff7b72; }
+.field input:-webkit-autofill { box-shadow: 0 0 0 40px #0a140e inset; -webkit-text-fill-color: var(--auth-text); }
+
+/* A label too long to sit inside a field stands above it. */
+.field-captioned label { position: static; display: block; max-width: none; margin: 0 10px 4px; font-size: 0.75rem; line-height: 1.4; white-space: normal; }
+.field-captioned input { padding-top: 0; padding-bottom: 0; }
+.field-captioned input::placeholder { color: #6f8f7b; }
+
+.field input.code-input { font-size: 1.2rem; letter-spacing: 0.3em; text-align: center; }
 .field input.code-input::placeholder { letter-spacing: normal; }
 
-.field-link { position: absolute; top: -4px; right: 0; line-height: 1.2; } /* level with the label's text */
-.field-error { margin-top: 6px; font-size: 0.8rem; line-height: 1.4; color: #ff7b72; }
+.field-error { margin: 5px 14px 0; color: #ff7b72; font-size: 0.78rem; line-height: 1.4; }
 .field-error:empty { margin: 0; }
 
 .password-field { position: relative; }
-.password-field input { padding-right: 52px; }
+.password-field input { padding-right: 54px; }
 
 .password-toggle-btn {
     position: absolute;
-    top: 4px;
-    right: 4px;
+    top: 6px;
+    right: 8px;
     display: grid;
     place-items: center;
     width: 40px;
     height: 40px;
     background: none;
     border: 0;
-    border-radius: 8px;
-    color: #8b949e;
+    border-radius: 20px;
+    color: var(--auth-muted);
     cursor: pointer;
 }
 
-.password-toggle-btn:hover { color: var(--text-primary); }
+.password-toggle-btn:hover { color: var(--auth-bright); }
 
 .password-rules {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 14px;
-    margin-top: 8px;
+    gap: 5px;
+    margin: 8px 6px 0;
     list-style: none;
-    font-size: 0.8rem;
-    color: var(--text-muted);
+    color: var(--auth-muted);
+    font-size: 0.72rem;
 }
 
-.password-rules li::before { content: '○'; margin-right: 6px; }
-.password-rules li.met { color: #56d364; }
-.password-rules li.met::before { content: '✓'; }
+.password-rules li { padding: 2px 9px; border: 1px solid var(--auth-line); border-radius: 999px; }
+.password-rules li::before { content: '○ '; }
+.password-rules li.met { background: var(--auth-bright); border-color: var(--auth-bright); color: #04130a; }
+.password-rules li.met::before { content: '✓ '; }
 
 /* ── Buttons and links ── */
 .btn-auth {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     gap: 10px;
     width: 100%;
-    min-height: 48px;
-    padding: 12px 16px;
-    background: var(--primary-app);
+    min-height: 46px;
+    padding: 10px 18px;
+    background: var(--auth-bright);
     border: 1px solid transparent;
-    border-radius: 10px;
-    color: #04130a;
-    font: inherit;
-    font-size: 0.95rem;
+    border-radius: 999px;
+    color: #03140a;
+    font-family: var(--auth-mono);
+    font-size: 0.88rem;
     font-weight: 700;
     text-align: center;
     text-decoration: none;
     cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 
-.btn-auth:hover { filter: brightness(1.08); }
-.btn-auth:disabled { background: #238636; color: #fff; cursor: progress; filter: none; }
-.btn-auth-secondary { background: #161b22; border-color: #6e7681; color: var(--text-primary); font-weight: 600; }
-.btn-auth-secondary:disabled { background: #161b22; color: var(--text-muted); }
-.btn-google { background: #131314; border-color: #8e918f; color: #e3e3e3; font-weight: 600; }
+.btn-auth:not(.btn-auth-secondary, .btn-google, [aria-busy="true"])::after { content: '→' / ''; }
+.btn-auth:not(.btn-auth-secondary, .btn-google):hover { background: #a2ffc4; box-shadow: 0 0 26px rgba(125, 255, 171, 0.45); }
+.btn-auth:disabled { background: #2ea043; color: #04130a; box-shadow: none; cursor: progress; }
+.btn-auth-secondary { background: rgba(255, 255, 255, 0.055); color: var(--auth-text); font-weight: 500; }
+.btn-auth-secondary:hover:not(:disabled) { border-color: rgba(125, 255, 171, 0.4); box-shadow: 0 0 18px rgba(125, 255, 171, 0.12); }
+.btn-auth-secondary:disabled { background: transparent; color: var(--auth-muted); }
+.btn-google { background: #131314; border-color: #8e918f; color: #e3e3e3; font-weight: 500; }
+.btn-google:hover { background: #1f1f20; }
 .btn-google svg { flex: none; width: 18px; height: 18px; }
 .btn-google[aria-disabled="true"] { opacity: 0.7; cursor: progress; pointer-events: none; }
 
@@ -147,68 +258,103 @@ body {
     background: none;
     border: 0;
     border-radius: 6px;
-    color: var(--primary-app);
+    color: var(--auth-text);
     font: inherit;
-    font-size: 0.85rem;
-    text-decoration: none;
+    font-size: 0.82rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
 }
 
-.link-button:hover:not(:disabled) { text-decoration: underline; }
-.link-button:disabled { color: var(--text-muted); cursor: default; }
-.auth-card :is(a, button):focus-visible { outline: 2px solid var(--primary-app); outline-offset: 2px; }
+.link-button:hover:not(:disabled) { color: var(--auth-bright); }
+.link-button:disabled { color: var(--auth-muted); cursor: default; text-decoration: none; }
+.auth-card :is(a, button):focus-visible { outline: 2px solid var(--auth-bright); outline-offset: 2px; }
 
 /* ── Around the form ── */
 .form-alert {
-    margin-bottom: 12px;
-    padding: 12px 14px;
+    margin-top: 10px;
+    padding: 10px 16px;
     background: rgba(248, 81, 73, 0.1);
     border: 1px solid rgba(248, 81, 73, 0.4);
-    border-radius: 10px;
+    border-radius: 16px;
     color: #ff7b72;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     line-height: 1.5;
+    text-align: center;
 }
 
 .form-alert.is-success { background: rgba(63, 185, 80, 0.1); border-color: rgba(63, 185, 80, 0.4); color: #56d364; }
 /* It stays in the page while empty, so that a screen reader hears what is written into it. */
 .form-alert:empty { margin: 0; padding: 0; border: 0; }
+form > .btn-auth { margin-top: 12px; }
 
-.auth-actions { margin-top: 16px; font-size: 0.85rem; text-align: center; color: var(--text-muted); }
+.auth-forgot { margin-top: 8px; text-align: center; }
+.auth-actions { margin-top: 12px; color: var(--auth-muted); font-size: 0.82rem; text-align: center; }
 div.auth-actions { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 
-.auth-alt { display: grid; gap: 10px; margin-top: 16px; }
+.auth-alt { display: grid; gap: 8px; margin-top: 12px; }
 
 .auth-divider {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 4px;
-    font-size: 0.8rem;
-    color: var(--text-muted);
+    color: var(--auth-muted);
+    font-size: 0.76rem;
 }
 
 .auth-divider::before,
-.auth-divider::after { content: ''; flex: 1; border-top: 1px solid #30363d; }
+.auth-divider::after { content: ''; flex: 1; border-top: 1px solid var(--auth-line); }
 
-.auth-footer { margin-top: 20px; font-size: 0.9rem; text-align: center; color: var(--text-muted); }
-.auth-footer a { color: var(--primary-app); font-weight: 600; text-decoration: none; }
-.auth-footer a:hover { text-decoration: underline; }
+.auth-footer { margin-top: 14px; color: var(--auth-muted); font-size: 0.82rem; text-align: center; }
+.auth-footer a { color: var(--auth-text); font-weight: 600; text-underline-offset: 3px; }
+.auth-footer a:hover { color: var(--auth-bright); }
 
-.auth-success { text-align: center; }
-.auth-success > i { margin-bottom: 16px; font-size: 2.5rem; color: var(--primary-app); }
+.auth-success { align-items: stretch; text-align: center; }
+.auth-success > i { margin-bottom: 14px; color: var(--auth-bright); font-size: 2.5rem; }
+.auth-success .btn-auth { margin-top: 10px; }
 
-/* ── Phones: the card is the screen ── */
+/* ── Low screens: closer together, and only then does the form scroll ── */
+@media (max-height: 800px) {
+    .auth-top { padding-top: 14px; }
+    .auth-title { font-size: 1.55rem; }
+    .auth-subtitle { margin: 4px 0 10px; }
+    .field { margin-top: 8px; }
+    .field input { height: 46px; padding-top: 17px; border-radius: 23px; }
+    .field label { top: 13px; }
+    .field input:focus + label, .field input:not(:placeholder-shown) + label { top: 3px; }
+    .field-captioned label { position: static; }
+    .password-toggle-btn { top: 3px; }
+    .password-rules { margin-top: 6px; }
+    form > .btn-auth { margin-top: 10px; }
+    .btn-auth { min-height: 42px; padding-block: 8px; }
+    .auth-forgot, .auth-actions, .auth-alt { margin-top: 8px; }
+    .auth-footer { margin-top: 10px; }
+}
+
+@media (max-height: 620px) {
+    .auth-top { padding-top: 8px; }
+    .auth-title { font-size: 1.25rem; }
+    .auth-subtitle { margin: 2px 0 6px; font-size: 0.78rem; line-height: 1.4; }
+    .field { margin-top: 6px; }
+    .field input { height: 42px; padding-top: 15px; border-radius: 21px; }
+    .field label { top: 11px; }
+    .field input:focus + label, .field input:not(:placeholder-shown) + label { top: 1px; }
+    .password-toggle-btn { top: 1px; }
+    .btn-auth { min-height: 38px; padding-block: 6px; }
+}
+
+/* ── Narrow screens: the form alone, and nothing that moves by itself ── */
+@media (max-width: 1023px) {
+    body.auth-page { grid-template-columns: minmax(0, 1fr); }
+    .auth-title::after, .auth-top .logo-text::after { animation: none; }
+    .auth-top { width: min(520px, 100%); margin: 0 auto; }
+}
+
 @media (max-width: 480px) {
-    body { padding: 0; }
+    .auth-page .auth-card { padding: 0 16px; }
+    .auth-title { font-size: 1.45rem; }
+}
 
-    .auth-card {
-        width: 100%;
-        min-height: 100dvh;
-        margin: 0;
-        padding: 20px 16px 32px;
-        border: 0;
-        border-radius: 0;
-        box-shadow: none;
-    }
+@media (prefers-reduced-motion: reduce) {
+    .auth-title::after, .auth-top .logo-text::after { animation: none; }
 }
