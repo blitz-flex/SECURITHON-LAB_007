@@ -234,3 +234,21 @@ def test_password_reset_requires_correct_code_and_revokes_sessions(client, norma
     assert client.post(url + "confirm", json=payload).status_code == 200
     assert client.post(url + "confirm", json=payload).status_code == 400
     assert client.get("/api/v1/users/me", headers=normal_user["headers"]).status_code == 401
+
+
+def test_email_mfa_setup_codes_are_limited(client, normal_user, outbox, monkeypatch):
+    monkeypatch.setattr("app.services.account_security._rate_window", lambda: 1)
+    headers = normal_user["headers"]
+    profile = "/api/v1/users/me"
+    for _ in range(3):
+        assert client.post(profile + "/mfa-setup", headers=headers).status_code == 200
+    refused = client.post(profile + "/mfa-setup", headers=headers)
+    assert (refused.status_code, refused.json()["detail"]) == (429, "SECURITY_RATE_LIMIT")
+    assert len(outbox) == 3
+
+    wrong = "000000" if outbox[-1] != "000000" else "111111"
+    for _ in range(8):
+        assert client.post(profile + "/mfa-verify", headers=headers, json={"code": wrong}).status_code == 400
+    # The right code is refused as well, so guessing cannot continue behind the limit.
+    assert client.post(profile + "/mfa-verify", headers=headers, json={"code": outbox[-1]}).status_code == 429
+    assert client.get(profile, headers=headers).json()["is_mfa_enabled"] is False

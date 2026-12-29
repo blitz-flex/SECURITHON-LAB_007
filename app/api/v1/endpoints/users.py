@@ -15,7 +15,7 @@ from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app import crud, schemas
-from app.services.account_security import has_admin_access, require_confirmation
+from app.services.account_security import has_admin_access, limit_attempts, require_confirmation
 from app.services import notifications
 from app.api import deps
 from app.core.email import issue_code, consume_code
@@ -268,6 +268,7 @@ def mfa_setup(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
+    limit_attempts(db, f"mfa-setup:{current_user.id}", maximum=3)
     if not issue_code(db, current_user, "setup"):
         raise HTTPException(503, "Email verification is unavailable")
     return {
@@ -286,6 +287,7 @@ def mfa_verify(
     current_user: User = Depends(deps.get_current_user),
     verify_in: MfaCodeVerify,
 ) -> Any:
+    limit_attempts(db, f"mfa-verify:{current_user.id}")
     if not consume_code(db, current_user, "setup", verify_in.code):
         raise HTTPException(400, "Invalid or expired verification code")
     crud.user.enable_mfa(db, db_user=current_user)
