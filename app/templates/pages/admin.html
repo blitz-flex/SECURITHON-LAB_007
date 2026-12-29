@@ -1,141 +1,63 @@
 {% extends "layouts/base.html" %}
+{% from "components/admin/parts.html" import heading, search, filter, listing %}
 
 {% block title %}{{ tr['operations_control_center_securithon_lab'] }}{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="{{ url_static('css/pages/admin.css') }}?v={{ range(1, 10000) | random }}">
-<style>
-    .main-viewport {
-        overflow-y: auto !important;
-        padding-bottom: 40px !important;
-        min-height: calc(100vh - 64px) !important;
-        display: flex;
-        flex-direction: column;
-        box-sizing: border-box;
-    }
-    .tab-content {
-        overflow-y: auto;
-        max-height: calc(100vh - 120px);
-        padding-bottom: 20px;
-    }
-    
-    /* Extra UI for new features */
-    .infra-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; margin-top: 20px; }
-    .intel-item { border-left: 3px solid var(--primary-prompt); padding-left: 15px; margin-bottom: 15px; }
-
-    #topbar-rank, #topbar-pts, .level-ring { display: none !important; }
-
-    /* No seam under global navbar */
-    .topbar {
-        border-bottom: none !important;
-        box-shadow: none !important;
-    }
-    .main-viewport::before {
-        display: none !important;
-    }
-    .main-viewport {
-        background: #030303;
-    }
-</style>
 {% endblock %}
 
 {% block content %}
 <script nonce="{{ csp_nonce }}">
-    // SECURITY: Strict admin access control with server verification
+    window.ui.console = {{ tr.console | tojson }};
+
+    // SECURITY: the server has checked this page already; this asks once more before it is used.
     (async function() {
-        const session = localStorage.getItem('session');
-        const username = localStorage.getItem('username');
-        
-        // Check if user is logged in
-        if (!session) {
-            alert('Authentication required. Redirecting to login...');
-            window.location.href = '/login';
-            return;
-        }
-        
-        // Verify token and admin status with server
+        const leave = (message, address) => {
+            alert(message);
+            window.location.href = address;
+        };
+        if (!localStorage.getItem('session')) return leave(ui.console.guard_sign_in, '/login');
         try {
             const response = await fetch('/api/v1/users/me');
-            
             if (!response.ok) {
-                alert('Session expired. Please login again.');
                 localStorage.clear();
-                window.location.href = '/login';
-                return;
+                return leave(ui.console.guard_expired, '/login');
             }
-            
             const user = await response.json();
-            
-            // Check if user is admin
-            if (!user.is_superuser) {
-                alert('ACCESS DENIED: Admin privileges required.');
-                window.location.href = '/dashboard';
-                return;
-            }
-            
+            if (!user.is_superuser) return leave(ui.console.guard_denied, '/dashboard');
+
             localStorage.setItem('username', user.username);
             localStorage.setItem('full_name', user.full_name || user.username);
             localStorage.setItem('is_admin', 'true');
             document.documentElement.classList.add('is-admin-mode');
             document.body?.classList.add('is-admin-mode');
-
-            // User is authenticated and authorized - allow access
-            console.log('Admin access granted:', user.username);
-            
         } catch (error) {
             console.error('Auth verification failed:', error);
-            alert('Authentication error. Please login again.');
             localStorage.clear();
-            window.location.href = '/login';
+            leave(ui.console.guard_failed, '/login');
         }
     })();
 </script>
-<script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"
-        integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
-<div class="admin-layout">
-    <!-- 1. Sidebar -->
-    <aside class="admin-sidebar">
-        <nav class="sidebar-nav">
-            <a href="/admin/overview" class="nav-item {% if (active_admin_tab or 'overview') == 'overview' %}active{% endif %}" data-tab="overview">
-                <i class="fas fa-th-large"></i>
-                <span>{{ tr['overview'] }}</span>
-            </a>
-            <a href="/admin/fleet" class="nav-item {% if active_admin_tab == 'fleet' %}active{% endif %}" data-tab="fleet">
-                <i class="fas fa-users"></i>
-                <span>{{ tr['operatives'] }}</span>
-            </a>
-            <a href="/admin/intelligence" class="nav-item {% if active_admin_tab == 'intelligence' %}active{% endif %}" data-tab="intelligence">
-                <i class="fas fa-brain"></i>
-                <span>{{ tr['intelligence'] }}</span>
-            </a>
-            <a href="/admin/aimentor" class="nav-item {% if active_admin_tab == 'aimentor' %}active{% endif %}" data-tab="aimentor">
-                <i class="fas fa-robot"></i>
-                <span>{{ tr['ai_mentor'] }}</span>
-            </a>
-            <a href="/admin/infra" class="nav-item {% if active_admin_tab == 'infra' %}active{% endif %}" data-tab="infra">
-                <i class="fas fa-network-wired"></i>
-                <span>{{ tr['infrastructure'] }}</span>
-            </a>
-            <a href="/admin/curriculum" class="nav-item {% if active_admin_tab == 'curriculum' %}active{% endif %}" data-tab="curriculum">
-                <i class="fas fa-book"></i>
-                <span>{{ tr['curriculum'] }}</span>
-            </a>
-            <a href="/admin/logs" class="nav-item {% if active_admin_tab == 'logs' %}active{% endif %}" data-tab="logs">
-                <i class="fas fa-terminal"></i>
-                <span>{{ tr['command_shell'] }}</span>
-            </a>
-            <a href="/admin/settings" class="nav-item {% if active_admin_tab == 'settings' %}active{% endif %}" data-tab="settings">
-                <i class="fas fa-cog"></i>
-                <span>{{ tr['config'] }}</span>
-            </a>
-        </nav>
 
-        <!-- Removed footer status as per request -->
-    </aside>
+<div class="console" id="console">
+    <nav class="menu" aria-label="{{ tr.console.menu }}">
+        <div class="pane">
+            <h2>{{ tr.console.menu }}</h2>
+            <ol>
+                {% for name, title in [
+                    ('overview', tr.console.overview), ('fleet', tr.console.users), ('intelligence', tr.console.analysis),
+                    ('aimentor', tr.console.mentor), ('infra', tr.console.system), ('curriculum', tr.console.labs),
+                    ('logs', tr.console.journal), ('settings', tr.console.settings)] %}
+                <li><a href="/admin/{{ name }}" data-section="{{ name }}" {% if active_admin_tab == name %}aria-current="page"{% endif %}><kbd>{{ loop.index }}</kbd><span>{{ title }}</span><b id="menu-{{ name }}"></b></a></li>
+                {% endfor %}
+            </ol>
+            <p class="menu-user"><b class="whoami"></b><span id="ownFactor"></span></p>
+        </div>
+    </nav>
 
-    <!-- 2. Main Workstation -->
-    <main class="admin-main">
-        <!-- Tab Contents -->
+    <div class="views">
         {% include "components/admin/overview.html" %}
         {% include "components/admin/fleet.html" %}
         {% include "components/admin/intelligence.html" %}
@@ -144,254 +66,35 @@
         {% include "components/admin/curriculum.html" %}
         {% include "components/admin/logs.html" %}
         {% include "components/admin/settings.html" %}
-    </main>
-</div>
-
-<!-- Operative Dossier Modal -->
-<div class="modal-overlay" id="operativeModal">
-    <div class="modal-content" style="max-width:480px; background:rgba(10,11,16,0.97); border:1px solid rgba(255,255,255,0.08); backdrop-filter:blur(24px); border-radius:18px; overflow:hidden; padding:0;">
-
-        <!-- Header -->
-        <div style="padding:18px 22px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.25);">
-            <div style="display:flex; align-items:center; gap:8px; font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1.2px; font-family:var(--font-ui);">
-                <i class="fas fa-user-shield" style="color:var(--primary); font-size:0.8rem;"></i>
-                {{ tr['operative_profile'] }}
-            </div>
-            <button class="close-modal" data-action="closeModal" data-modal="operativeModal">&times;</button>
-        </div>
-
-        <div style="padding:20px 22px; display:flex; flex-direction:column; gap:18px;">
-
-            <!-- Identity block -->
-            <div style="display:flex; align-items:center; gap:14px;">
-                <div id="modal-avatar" style="width:52px; height:52px; border-radius:14px; background:linear-gradient(135deg,rgba(0,229,155,0.18),rgba(59,130,246,0.18)); border:1.5px solid rgba(0,229,155,0.3); display:flex; align-items:center; justify-content:center; font-size:1.4rem; font-weight:800; color:var(--primary); font-family:var(--font-data); flex-shrink:0;"><span>?</span></div>
-                <div style="min-width:0;">
-                    <div id="modal-username" style="font-size:1.05rem; font-weight:800; color:#fff; font-family:var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
-                    <div style="display:flex; align-items:center; gap:8px; margin-top:4px;">
-                        <span id="modal-status-dot" style="width:7px; height:7px; border-radius:50%; background:var(--primary); display:inline-block; box-shadow:0 0 6px var(--primary);"></span>
-                        <span id="modal-status" style="font-size:0.7rem; color:var(--primary); font-family:var(--font-data); font-weight:700; letter-spacing:0.5px;"></span>
-                        <span style="opacity:0.2; font-size:0.6rem;">·</span>
-                        <span id="modal-rank" style="font-size:0.7rem; color:var(--text-muted); font-family:var(--font-data); font-weight:600; text-transform:uppercase;"></span>
-                    </div>
-                </div>
-                <div style="margin-left:auto; text-align:right; flex-shrink:0;">
-                    <div style="font-size:0.6rem; color:var(--text-muted); font-family:var(--font-data); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:2px;">XP</div>
-                    <div id="modal-xp" style="font-size:1.3rem; font-weight:800; color:#f59e0b; font-family:var(--font-data); line-height:1;">0</div>
-                </div>
-            </div>
-
-            <!-- Divider -->
-            <div style="height:1px; background:rgba(255,255,255,0.05);"></div>
-
-            <!-- Actions label -->
-            <div style="font-size:0.62rem; color:var(--text-muted); font-family:var(--font-data); text-transform:uppercase; letter-spacing:1px; font-weight:700;">{{ tr['actions'] }}</div>
-
-            <!-- History / Environment Intelligence -->
-            <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(59,130,246,0.05); border:1px solid rgba(59,130,246,0.15); border-radius:12px; padding:12px 14px;">
-                <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;">{{ tr['operative_history'] }}</div>
-                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);">{{ tr['ip_address_location_device_last_active'] }}</div>
-                </div>
-                <button id="modal-btn-history" style="background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.3); color:#60a5fa; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-history" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['history'] }}
-                </button>
-            </div>
-
-            <!-- Ban / Unban -->
-            <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(245,158,11,0.05); border:1px solid rgba(245,158,11,0.1); border-radius:12px; padding:12px 14px;">
-                <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;" id="modal-ban-label">{{ tr['ban_user'] }}</div>
-                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);" id="modal-ban-desc">{{ tr['block_access_to_the_platform'] }}</div>
-                </div>
-                <button id="modal-btn-ban" style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.25); color:#f59e0b; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-ban" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['ban'] }}
-                </button>
-            </div>
-
-            <!-- Reset XP -->
-            <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(59,130,246,0.05); border:1px solid rgba(59,130,246,0.1); border-radius:12px; padding:12px 14px;">
-                <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#f3f4f6; font-family:var(--font-ui); margin-bottom:2px;">{{ tr['reset_xp'] }}</div>
-                    <div style="font-size:0.67rem; color:var(--text-muted); font-family:var(--font-data);">{{ tr['set_experience_points_back_to_zero'] }}</div>
-                </div>
-                <button id="modal-btn-reset" style="background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.25); color:#60a5fa; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-redo-alt" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['reset_alt'] }}
-                </button>
-            </div>
-
-            <!-- Danger zone -->
-            <div style="background:rgba(239,68,68,0.04); border:1px solid rgba(239,68,68,0.15); border-radius:12px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between;">
-                <div>
-                    <div style="font-size:0.78rem; font-weight:700; color:#fca5a5; font-family:var(--font-ui); margin-bottom:2px;">{{ tr['delete_account'] }}</div>
-                    <div style="font-size:0.67rem; color:rgba(252,165,165,0.6); font-family:var(--font-data);">{{ tr['permanently_removes_all_data_cannot_be_undone'] }}</div>
-                </div>
-                <button id="modal-btn-delete" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#ef4444; border-radius:8px; padding:7px 14px; font-size:0.72rem; font-weight:700; font-family:var(--font-ui); cursor:pointer; transition:all 0.15s; white-space:nowrap;">
-                    <i class="fas fa-trash-alt" style="font-size:0.65rem; margin-right:4px;"></i>{{ tr['delete'] }}
-                </button>
-            </div>
-
-        </div>
     </div>
+
+    <section class="output pane" id="output" aria-label="{{ tr.console.output }}" hidden>
+        <h2>{{ tr.console.output }}</h2>
+        <div class="aside">
+            <button type="button" data-action="clearOutput">{{ tr.console.clear_output }}</button>
+            <button type="button" data-action="closeOutput"><kbd>Esc</kbd> {{ tr.console.close }}</button>
+        </div>
+        <div class="scroll" id="outputScroll" tabindex="0">
+            <div id="outputLines" role="log"></div>
+            <div id="outputAsk"></div>
+        </div>
+    </section>
+
+    <form class="command" id="command" autocomplete="off">
+        <label for="commandLine" aria-label="{{ tr.console.command }}">❯</label>
+        <input type="text" id="commandLine" placeholder="{{ tr.console.command_example }}" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="600">
+        <span aria-hidden="true">{{ tr.console.command_hint }}</span>
+    </form>
+
+    <footer class="status">
+        <b>securithon</b>
+        <span id="statusHint">{{ tr.console.hint }}</span>
+        <span id="statusFresh" role="status"></span>
+        <span id="statusLoad"></span>
+        <time id="statusClock"></time>
+    </footer>
 </div>
 
-
-<!-- System Task & Progress Modal -->
-<div class="modal-overlay" id="systemProcessModal">
-    <div class="modal-content" style="max-width: 480px; background: rgba(10, 11, 14, 0.96); border: 1px solid rgba(0,229,155,0.25); backdrop-filter: blur(24px); box-shadow: 0 25px 60px rgba(0,0,0,0.85);">
-        <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.06); padding: 18px 24px;">
-            <h2 style="display:flex; align-items:center; gap:10px; font-size:0.92rem; text-transform:uppercase; letter-spacing:1.5px; color:#fff; font-family:var(--font-ui);">
-                <i class="fas fa-microchip" id="processModalIcon" style="color:var(--primary);"></i>
-                <span id="processModalTitle">{{ tr['system_task_executing'] }}</span>
-            </h2>
-            <button class="close-modal" data-action="closeModal" data-modal="systemProcessModal">&times;</button>
-        </div>
-        <div class="modal-body" style="padding: 24px; display:flex; flex-direction:column; gap:20px;">
-            
-            <!-- Description -->
-            <div id="processModalSub" style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-data); line-height: 1.5;">
-                {{ tr['executing_process'] }}
-            </div>
-
-            <!-- Progress Bar -->
-            <div style="background: rgba(0,0,0,0.5); padding: 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-                <div style="height: 10px; background: rgba(255,255,255,0.05); border-radius: 6px; overflow: hidden; position: relative;">
-                    <div id="processProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary, #00e59b), var(--secondary, #3b82f6)); border-radius: 6px; transition: width 0.3s ease; box-shadow: 0 0 12px var(--primary-glow);"></div>
-                </div>
-            </div>
-
-            <!-- Terminal Stream Console -->
-            <div id="processConsole" style="background: rgba(3, 4, 6, 0.9); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; height: 140px; overflow-y: auto; font-family: var(--font-data); font-size: 0.72rem; color: #a6e22e; line-height: 1.6; display: flex; flex-direction: column; gap: 4px; scrollbar-width: thin;">
-                <div><span style="color:var(--text-muted);">[SYS_READY]</span> {{ tr['awaiting_process_output'] }}</div>
-            </div>
-
-            <!-- Status Indicator / Close -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
-                <div style="font-size: 0.73rem; font-family: var(--font-data); display: flex; align-items: center; gap: 8px;">
-                    <span id="processStatusDot" class="status-indicator online" style="width: 8px; height: 8px;"></span>
-                    <span id="processStatusText" style="color: var(--primary); font-weight: 700;">{{ tr['executing'] }}</span>
-                </div>
-                <button class="btn btn-secondary btn-sm" id="processModalCloseBtn" data-action="closeModal" data-modal="systemProcessModal" style="display: none; padding: 6px 16px;">{{ tr['close'] }}</button>
-            </div>
-
-        </div>
-    </div>
-</div>
-
-<!-- Specialized Secure DB Snapshot Cyber Vault Modal -->
-<div class="modal-overlay" id="snapshotModal">
-    <div class="modal-content" style="max-width: 520px; background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.12), rgba(10, 11, 16, 0.98)), rgba(10, 11, 16, 0.98); border: 1px solid rgba(16, 185, 129, 0.35); backdrop-filter: blur(24px); box-shadow: 0 0 50px rgba(16, 185, 129, 0.15), 0 25px 60px rgba(0,0,0,0.9); border-radius: 16px;">
-        <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08); padding: 20px 26px; background: rgba(0,0,0,0.2);">
-            <h2 style="display:flex; align-items:center; gap:12px; font-size:1rem; text-transform:uppercase; letter-spacing:1.8px; color:#fff; font-family:var(--font-ui); font-weight:800;">
-                <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);">
-                    <i class="fas fa-vault" style="color: #10b981; font-size: 1.1rem;"></i>
-                </div>
-                <span>{{ tr['encrypted_db_vault_archiver'] }}</span>
-            </h2>
-            <button class="close-modal" data-action="closeModal" data-modal="snapshotModal">&times;</button>
-        </div>
-        <div class="modal-body" style="padding: 26px; display:flex; flex-direction:column; gap:22px;">
-            
-            <!-- Vault Status Hero Grid -->
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: rgba(0,0,0,0.4); padding: 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
-                <div>
-                    <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-data); font-weight: 700; text-transform: uppercase;">{{ tr['encryption_algorithm'] }}</div>
-                    <div style="font-size: 0.9rem; font-weight: 800; color: #10b981; font-family: var(--font-data); margin-top: 3px;">AES-256-GCM / SHA-512</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-data); font-weight: 700; text-transform: uppercase;">{{ tr['target_destination'] }}</div>
-                    <div id="snapTargetDest" style="font-size: 0.9rem; font-weight: 800; color: #3b82f6; font-family: var(--font-data); margin-top: 3px;">{{ tr['vault_s3_cloud_sync'] }}</div>
-                </div>
-            </div>
-
-            <!-- Radial / Cyber Progress Bar -->
-            <div>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 0.72rem; font-family: var(--font-data); color: var(--text-muted); font-weight: 700; text-transform: UPPERCASE;">{{ tr['snapshot_encryption_archive_progress'] }}</span>
-                    <span id="snapPercentText" style="font-size: 0.9rem; font-family: var(--font-data); color: #10b981; font-weight: 800;">0%</span>
-                </div>
-                <div style="background: rgba(0,0,0,0.6); padding: 4px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.2);">
-                    <div style="height: 12px; background: rgba(255,255,255,0.04); border-radius: 8px; overflow: hidden; position: relative;">
-                        <div id="snapProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #10b981, #06b6d4, #3b82f6); border-radius: 8px; transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 18px rgba(16, 185, 129, 0.6);"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Cyber Vault Live Stream Log -->
-            <div id="snapVaultConsole" style="background: rgba(4, 7, 12, 0.95); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 12px; padding: 16px; height: 150px; overflow-y: auto; font-family: var(--font-data); font-size: 0.73rem; color: #34d399; line-height: 1.7; display: flex; flex-direction: column; gap: 5px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);">
-                <div><span style="color:var(--text-muted);">[VAULT_READY]</span> {{ tr['standby_for_encryption_matrix'] }}</div>
-            </div>
-
-            <!-- Footer / Result Box -->
-            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 16px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <div id="snapVaultSpinner" style="width: 18px; height: 18px; border: 2px solid rgba(16, 185, 129, 0.2); border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
-                    <span id="snapVaultStatus" style="font-size: 0.78rem; font-family: var(--font-data); font-weight: 700; color: #10b981; letter-spacing: 0.5px;">{{ tr['locking_wal_creating_snapshot'] }}</span>
-                </div>
-                <button class="btn btn-primary btn-sm" id="snapModalCloseBtn" data-action="closeModal" data-modal="snapshotModal" style="display: none; padding: 8px 20px; font-weight: 700; background: linear-gradient(135deg, #10b981, #059669); border: none; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);">{{ tr['confirm_vault'] }}</button>
-            </div>
-
-        </div>
-    </div>
-</div>
-
-<!-- AI Conversation Detail Modal -->
-<div class="modal-overlay" id="aiConversationModal">
-    <div class="modal-content" style="max-width:580px; background:rgba(10,11,16,0.97); border:1px solid rgba(255,255,255,0.08); backdrop-filter:blur(24px); border-radius:18px; overflow:hidden; padding:0; display:flex; flex-direction:column; max-height:85vh;">
-
-        <!-- Header -->
-        <div style="padding:18px 22px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:space-between; background:rgba(0,0,0,0.25); flex-shrink:0;">
-            <div style="display:flex; align-items:center; gap:8px; font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:1.2px; font-family:var(--font-ui);">
-                <i class="fas fa-comments" style="color:#a855f7; font-size:0.8rem;"></i>
-                {{ tr['conversation_thread'] }}
-            </div>
-            <button class="close-modal" data-action="closeModal" data-modal="aiConversationModal">&times;</button>
-        </div>
-
-        <!-- Student Info Bar -->
-        <div style="padding:16px 22px; border-bottom:1px solid rgba(255,255,255,0.04); background:rgba(0,0,0,0.12); flex-shrink:0;">
-            <div style="display:flex; align-items:center; gap:14px;">
-                <!-- Avatar -->
-                <div id="aiConvAvatar" style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,rgba(168,85,247,0.2),rgba(59,130,246,0.2)); border:1.5px solid rgba(168,85,247,0.3); display:flex; align-items:center; justify-content:center; font-size:1rem; font-weight:800; color:#c084fc; font-family:var(--font-data); flex-shrink:0;">?</div>
-
-                <!-- Info -->
-                <div style="flex:1; min-width:0;">
-                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-                        <span id="aiConvStudent" style="font-size:0.95rem; font-weight:800; color:#fff; font-family:var(--font-ui);"></span>
-                        <span id="aiConvCategory" style="font-size:0.58rem; font-weight:700; font-family:var(--font-data); color:#a855f7; background:rgba(168,85,247,0.1); border:1px solid rgba(168,85,247,0.2); padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:0.4px;"></span>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                        <span style="display:flex; align-items:center; gap:4px; font-size:0.66rem; color:var(--text-muted); font-family:var(--font-data);">
-                            <i class="fas fa-flask" style="font-size:0.55rem; opacity:0.5;"></i>
-                            <span id="aiConvChallenge"></span>
-                        </span>
-                        <span style="opacity:0.15; font-size:0.5rem;">●</span>
-                        <span style="display:flex; align-items:center; gap:4px; font-size:0.66rem; color:var(--text-muted); font-family:var(--font-data);">
-                            <i class="fas fa-comments" style="font-size:0.55rem; opacity:0.5;"></i>
-                            <span id="aiConvMsgCount"></span>
-                        </span>
-                        <span style="opacity:0.15; font-size:0.5rem;">●</span>
-                        <span style="display:flex; align-items:center; gap:4px; font-size:0.66rem; color:var(--text-muted); font-family:var(--font-data);">
-                            <i class="fas fa-bolt" style="font-size:0.55rem; opacity:0.5;"></i>
-                            <span id="aiConvUsedCount"></span>
-                        </span>
-                        <span style="opacity:0.15; font-size:0.5rem;">●</span>
-                        <span style="display:flex; align-items:center; gap:4px; font-size:0.66rem; color:var(--text-muted); font-family:var(--font-data);">
-                            <i class="far fa-clock" style="font-size:0.55rem; opacity:0.5;"></i>
-                            <span id="aiConvTime"></span>
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Chat Thread -->
-        <div id="aiConvThread" style="flex:1; overflow-y:auto; padding:20px 22px; display:flex; flex-direction:column; gap:16px; min-height:200px; scrollbar-width:thin;">
-        </div>
-
-    </div>
-</div>
-
-<div id="toastContainer" style="position: fixed; bottom: 20px; right: 20px; z-index: 100001;"></div>
-
+<div id="toastContainer" class="toasts" role="status"></div>
 <script nonce="{{ csp_nonce }}" type="module" src="{{ url_static('js/pages/admin/index.js') }}?v={{ range(1, 10000) | random }}"></script>
 {% endblock %}

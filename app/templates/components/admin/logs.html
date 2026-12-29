@@ -1,23 +1,12 @@
-<!-- Tab: Command Shell (Logs) -->
-<div id="tab-logs" class="tab-content {% if active_admin_tab == 'logs' %}active{% endif %}">
-    <div style="height: calc(100vh - 200px);">
-        <!-- Terminal -->
-        <div class="glass-panel" style="display: flex; flex-direction: column; overflow: hidden; height: 100%;">
-            <div class="panel-header" style="background: #000;">
-                <h2><i class="fas fa-terminal"></i> {{ tr['occ_remote_terminal'] }}</h2>
-                <span style="font-family: var(--font-data); font-size: 0.65rem; color: var(--primary);">{{ tr['session_encrypted'] }}</span>
-            </div>
-            <div class="panel-content" style="background: #000; padding: 0; display: flex; flex-direction: column; flex: 1; overflow: hidden;">
-                <div id="shellOutput" class="shell-output" style="flex: 1; overflow-y: auto; padding: 20px; font-family: var(--font-data); font-size: 0.85rem; color: #fff; line-height: 1.6;">
-                    <div style="color: var(--primary); font-weight: 700;">{{ tr['securithon_lab_v3_1_operational_control'] }}</div>
-                    <div style="color: var(--text-muted);">{{ tr['authenticated_as_system_admin'] }}</div>
-                    <br>
-                </div>
-                <div class="shell-input-container" style="border: none; border-top: 1px solid rgba(255,255,255,0.05); background: #050505; padding: 12px 20px; display: flex; align-items: center; gap: 10px;">
-                    <span class="prompt" style="color: var(--primary); font-weight: 700; font-family: var(--font-data);">admin@occ:~$</span>
-                    <input type="text" id="shellInput" style="background: transparent; border: none; color: #fff; outline: none; flex: 1; font-family: var(--font-data); font-size: 0.85rem;" placeholder="{{ tr['enter_command'] }}" autocomplete="off">
-                </div>
-            </div>
-        </div>
+<section class="view" id="view-logs" {% if active_admin_tab != 'logs' %}hidden{% endif %}>
+    {% call heading('logs', tr.console.journal) %}
+    <button type="button" class="key" data-action="refresh" data-press="r"><kbd>r</kbd>{{ tr.console.refresh }}</button>
+    {% endcall %}
+    <div class="view-body one-list">
+        {% call search('audit', tr.console.search_and_filter, tr.console.search_journal) %}
+        {{ filter('audit', 'kind', tr.console.action, tr.console.any) }}
+        {{ filter('audit', 'by', tr.console.administrator, tr.console.any) }}
+        {% endcall %}
+        {{ listing('audit', tr.console.journal_title, tr.console.journal_hint) }}
     </div>
-</div>
+</section>
