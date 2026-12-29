@@ -4,7 +4,7 @@
 
 import { isValidPassword } from '../utils/passwordPolicy.js';
 import { completeSignIn } from '../utils/signIn.js?v=2';
-import { celebrate } from '../utils/liveRange.js?v=2';
+import { celebrate } from '../utils/liveRange.js?v=6';
 import {
     busy, byId, clearErrorsOnInput, fieldError, formAlert, passwordRules, passwordToggles, resendTimer, validate,
 } from '../utils/authForm.js?v=1';

@@ -1,12 +1,15 @@
 <!-- The live range beside the form (liveRange.js). Made-up data; it answers what is done in the form. -->
-<aside class="range" id="range" aria-label="{{ tr['range_label'] }}">
+<aside class="range" id="range" aria-label="{{ tr['range_label'] }}"
+       data-operator="{{ tr['operator'] }}" data-time="{{ tr['time'] }}">
     <svg class="range-sprite" aria-hidden="true" focusable="false">
         <symbol id="ri-lock" viewBox="0 0 64 64"><rect x="12" y="28" width="40" height="28" rx="7"/><path d="M20 28v-8a12 12 0 0 1 24 0v8M32 39v7"/></symbol>
         <symbol id="ri-unlock" viewBox="0 0 64 64"><rect x="12" y="28" width="40" height="28" rx="7"/><path d="M20 28v-9a12 12 0 0 1 23-5M32 39v7"/></symbol>
         <symbol id="ri-globe" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"/><ellipse cx="32" cy="32" rx="11" ry="24"/><path d="M8 32h48M12 19h40M12 45h40"/></symbol>
         <symbol id="ri-finger" viewBox="0 0 64 64"><path d="M14 32c0-12 8-21 18-21s18 9 18 21M20 48c-2-6-3-11-3-17 0-8 7-13 15-13s15 5 15 13c0 5 0 8-1 12M27 54c-3-7-4-14-4-23 0-5 4-7 9-7s9 2 9 7c0 9 0 14-2 20M32 32c0 10 1 16 3 23"/></symbol>
         <symbol id="ri-mail" viewBox="0 0 64 64"><rect x="9" y="15" width="46" height="34" rx="6"/><path d="m11 19 21 17 21-17"/></symbol>
-        <symbol id="ri-shield" viewBox="0 0 64 64"><path d="M32 7l21 8v15c0 14-9 23-21 27C20 53 11 44 11 30V15z"/><path d="m22 31 7 7 14-15"/></symbol>
+        <symbol id="ri-brand" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m8.5 10 3 2.5-3 2.5M13 15h3"/></symbol>
+        <linearGradient id="ri-holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.15"/><stop offset="0.45" stop-color="#7dffab"/><stop offset="0.75" stop-color="#37e2d5"/><stop offset="1" stop-color="#b7a6ff" stop-opacity="0.6"/></linearGradient>
+        <symbol id="ri-emblem" viewBox="0 0 24 24"><g fill="none" stroke="url(#ri-holo)" stroke-width="0.2"><path d="M12 2l9 3.4v6.4c0 5.6-3.9 9-9 10.2-5.1-1.2-9-4.6-9-10.2V5.4z"/><path d="M12 4.4 18.8 7v4.9c0 4.3-2.9 6.8-6.8 7.8-3.9-1-6.8-3.5-6.8-7.8V7z"/><path d="m12 6.8 4.6 1.7v3.4c0 3-2 4.7-4.6 5.4-2.6-.7-4.6-2.4-4.6-5.4V8.5z"/><path d="m9 12 2.2 2.2L15.4 10"/></g></symbol>
         <symbol id="ri-cross" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"/><path d="m23 23 18 18M41 23 23 41"/></symbol>
         <symbol id="ri-spin" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" opacity=".22"/><path d="M32 8a24 24 0 0 1 24 24"/><circle cx="32" cy="32" r="4"/></symbol>
         <symbol id="ri-gauge" viewBox="0 0 64 64"><path d="M10 45a22 22 0 1 1 44 0"/><path d="m32 45 11-15"/><circle cx="32" cy="45" r="3"/></symbol>

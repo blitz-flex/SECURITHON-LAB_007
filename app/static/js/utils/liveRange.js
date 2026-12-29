@@ -77,7 +77,7 @@ export function cardFor(page) {
     // Said first: the button that asked is still waiting while the page says it.
     if (page.granted || page.view === 'done') {
         const text = page.view === 'done' || page.view === 'google' ? 'range_account_text' : 'range_granted_text';
-        return { kind: 'ok', icon: 'shield', title: 'range_granted', text };
+        return { kind: 'ok', title: 'range_granted', text };
     }
     if (page.busy === 'passkey') return { kind: 'device', icon: 'finger', title: 'range_device', text: 'range_device_text' };
     if (page.busy) return { kind: 'wait', icon: 'spin', title: 'range_wait', text: 'range_wait_text' };
@@ -114,12 +114,40 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Lines from the catalog are named; the rest are shown as they are.
 const say = line => line.replace(/^range_\w+/, key => ui[key]);
 
-function icon(name) {
+function icon(name, className = '') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    if (className) svg.setAttribute('class', className);
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
     use.setAttribute('href', `#ri-${name}`);
     svg.append(use);
     return svg;
+}
+
+/** The access pass: the brand, "access granted" and whom it was granted to. It is only ever on the panel. */
+function pass(title, fields) {
+    const card = element('div', 'range-pass');
+    const head = element('div', 'range-pass-head');
+    const brand = element('span', 'range-pass-brand');
+    const name = element('span', '', 'SECURITHON ');
+    name.append(element('b', '', 'LAB'));
+    brand.append(icon('brand'), name);
+    head.append(brand, element('span', 'range-pass-status', ui.active));
+    const list = element('dl', 'range-pass-fields');
+    list.append(...fields.map(([label, value]) => {
+        const field = element('div');
+        field.append(element('dt', '', label), element('dd', '', value));
+        return field;
+    }));
+    card.append(icon('emblem', 'range-pass-emblem'), head, element('i', 'range-pass-chip'),
+        element('p', 'range-granted', title), list);
+    return card;
+}
+
+/** A thin line that fills while the dashboard is on its way. */
+function rule() {
+    const node = element('div', 'range-rule');
+    node.append(element('i'));
+    return node;
 }
 
 /** What a card shows under its words, if anything. */
@@ -318,6 +346,7 @@ function panel(root) {
     let refused = '';
     let wasBusy = false;
     let lastView = '';
+    let lastName = '';
     let hovered = null;
     let head = '';
     let extra = '';
@@ -356,9 +385,24 @@ function panel(root) {
 
     function operator() {
         const name = ['username', 'googleUsername'].map(byId).find(input => shown(input) && input.value.trim());
-        const text = name ? name.value.trim().slice(0, 14) : 'guest';
+        if (name) lastName = name.value.trim(); // still wanted once the form has gone
+        const text = name ? lastName.slice(0, 14) : 'guest';
         byId('rangeOperator').textContent = text;
         byId('rangeShell').textContent = `${text}@range: ~`;
+    }
+
+    /** What the pass says about its holder. A field with nothing true to say is left out. */
+    function holder() {
+        // The sign-in has just stored these; until then the store may speak of somebody else.
+        const saved = key => {
+            try { return granted ? localStorage.getItem(key) : null; } catch { return null; }
+        };
+        const xp = saved('user_xp');
+        return [
+            [root.dataset.operator, saved('username') || lastName],
+            ['XP', xp && Number(xp).toLocaleString('en-US').replace(/,/g, ' ')],
+            [root.dataset.time, new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })],
+        ].filter(([, value]) => value);
     }
 
     function show(card) {
@@ -366,12 +410,16 @@ function panel(root) {
         if (!card) return;
         const title = ui[card.title] + (card.rules ? `: ${card.rules.filter(Boolean).length}/3` : '');
         const text = card.message ?? ui[card.text];
-        const nextHead = JSON.stringify([card.kind, card.icon, title, text]);
+        const nextHead = JSON.stringify([card.kind, card.icon, title, text, granted]);
         const nextExtra = JSON.stringify([card.rules, card.length, card.code]);
         if (nextHead === head && nextExtra === extra) return;
         const below = details(card);
         if (nextHead === head) {
             veil.lastChild.replaceChildren(...(below ? [below] : []));
+        } else if (card.kind === 'ok') {
+            veil.dataset.kind = card.kind;
+            // The line fills only when the dashboard is on its way.
+            veil.replaceChildren(pass(title, holder()), element('p', 'range-card-text', text), ...(granted ? [rule()] : []));
         } else {
             const medal = element('div', card.kind === 'wait' ? 'range-medal is-spinning' : 'range-medal');
             medal.append(icon(card.icon));
@@ -476,27 +524,16 @@ function panel(root) {
     window.addEventListener('pageshow', event => {
         if (!event.persisted) return;
         granted = false;
-        document.querySelector('.range-wipe')?.remove();
         update();
     });
 
     return {
-        /** "Access granted", then the screen closes over the page. Resolves when it is time to leave. */
+        /** Issues the pass on the panel. Resolves when it has been seen and it is time to leave. */
         celebrate() {
             if (!wide.matches || motionless) return Promise.resolve();
             granted = true;
             update();
-            const box = veil.getBoundingClientRect();
-            const wipe = element('div', 'range-wipe');
-            wipe.setAttribute('aria-hidden', 'true');
-            wipe.append(element('b', '', ui.range_granted), element('span', '', '$ ./dashboard.sh'));
-            wipe.style.setProperty('--range-x', `${box.left + box.width / 2}px`);
-            wipe.style.setProperty('--range-y', `${box.top + box.height / 2}px`);
-            document.body.append(wipe);
-            return new Promise(resolve => setTimeout(() => {
-                wipe.classList.add('is-on');
-                setTimeout(resolve, 600);
-            }, 600));
+            return wait(1500);
         },
     };
 }
