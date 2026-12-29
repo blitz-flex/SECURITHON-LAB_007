@@ -11,7 +11,7 @@
     
     <!-- Core & Page Styles -->
     <link rel="stylesheet" href="{{ url_static('css/base.css') }}?v=2">
-    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_static('css/pages/auth.css') }}?v=3">
     {% include "components/common/locale.html" %}
 </head>
 <body>
@@ -49,6 +49,18 @@
                 <button type="submit" class="btn-auth">
                     {{ tr['initialize_deployment'] }} <i class="fas fa-user-plus"></i>
                 </button>
+            </form>
+
+            <form id="confirmForm" hidden>
+                <p class="auth-code-note" id="confirmNote" role="status"></p>
+                <div class="form-group">
+                    <label for="confirmCode">{{ tr['client']['security_email_code'] }}</label>
+                    <input type="text" id="confirmCode" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
+                </div>
+                <button type="submit" class="btn-auth">
+                    {{ tr['register_confirm'] }} <i class="fas fa-check-circle"></i>
+                </button>
+                <button type="button" class="btn-auth btn-auth-secondary" id="confirmBack">{{ tr['register_back'] }}</button>
             </form>
 
             <div class="auth-footer">

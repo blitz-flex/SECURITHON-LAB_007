@@ -4,13 +4,13 @@ Uses CRUDUser repository — no direct db.query() calls here.
 """
 from datetime import timedelta
 from hashlib import sha256
-from secrets import randbelow
 
-from app.core.email import issue_code, consume_code
+from app.core.email import issue_code, consume_code, email_configured
 from app.core.sandbox import sandbox_manager
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -20,28 +20,37 @@ from app.api.v1.endpoints.admin.shared import PLATFORM_CONFIG
 from app.core import security
 from app.core.config import settings
 from app.db.session import get_db, utc_now
-from app.services import account_security, account_sessions
+from app.services import account_security, account_sessions, registration
 
 router = APIRouter()
 
 
-@router.post("/register", response_model=schemas.user.User)
-def register(user_in: schemas.user.UserCreate, db: Session = Depends(get_db)) -> Any:
-    """Register a new user account."""
-    if not PLATFORM_CONFIG["allow_registration"]:
-        raise HTTPException(403, "REGISTRATION_DISABLED")
-    if user_in.username.casefold() == "admin":
-        raise HTTPException(400, "Username unavailable")
-    existing = crud.user.get_by_username_or_email(
-        db, username=user_in.username, email=user_in.email
-    )
-    if existing:
-        raise HTTPException(
-            status_code=400,
-            detail="User with this username or email already exists.",
+def _client_address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+@router.post("/register", response_model=schemas.user.User,
+             responses={202: {"description": "A code was sent to the address; confirm it to create the account."}})
+def register(user_in: schemas.user.UserCreate, request: Request, db: Session = Depends(get_db)) -> Any:
+    """Register a new account, or with mail delivery configured, send the code that confirms it."""
+    registration.require_open()
+    registration.require_available(db, user_in.username, user_in.email)
+    if not email_configured():
+        return registration.create_account(
+            db, username=user_in.username, email=user_in.email, full_name=user_in.full_name,
+            hashed_password=security.get_password_hash(user_in.password),
         )
-    # A newly registered account must not inherit a deleted account's legacy JWTs.
-    return crud.user.create(db, obj_in=user_in, session_version=1 + randbelow(2**29))
+    identifier = registration.send_code(
+        db, user_in, client=_client_address(request),
+        language="ka" if request.cookies.get("language") == "ka" else "en",
+    )
+    return JSONResponse({"status": "code_sent", "registration_id": identifier}, status_code=202)
+
+
+@router.post("/register/confirm", response_model=schemas.user.User)
+def confirm_registration(data: schemas.user.RegistrationCode, db: Session = Depends(get_db)) -> Any:
+    """Create the account once the mailed code is entered."""
+    return registration.confirm(db, data.registration_id, data.code)
 
 
 @router.post("/login/access-token", response_model=schemas.token.Token)
@@ -57,7 +66,7 @@ def login_access_token(
 
     if not account_security.check_password_login(
         db, db_user, username=form_data.username, password=form_data.password,
-        address=request.client.host if request.client else "unknown",
+        address=_client_address(request),
         maximum=int(PLATFORM_CONFIG["max_login_attempts"]),
     ):
         raise HTTPException(status_code=400, detail="Incorrect username or password")

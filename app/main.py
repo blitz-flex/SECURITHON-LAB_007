@@ -19,6 +19,7 @@ from app.api.deps import SESSION_COOKIE
 from app.api.v1.api import api_router
 from app.api.v1.endpoints.admin.shared import PLATFORM_CONFIG, is_admin_session
 from app.core.config import settings
+from app.core.email import email_configured
 from app.crud import user as user_crud
 from app.db.migrations import run_db_migrations
 from app.db.session import Base, SessionLocal, engine
@@ -68,6 +69,8 @@ async def lifespan(app: FastAPI):
     from app.api.v1.endpoints import infrasec
     from app.core.sandbox import sandbox_manager
 
+    if not email_configured():
+        logger.warning("SMTP is not configured: new accounts are created without confirming their e-mail address.")
     run_db_migrations(engine)
     with SessionLocal() as db:
         platform_config.load(db)

@@ -30,6 +30,7 @@ body {
 
 
 .auth-header { text-align: center; margin-bottom: 2.5rem; }
+.auth-code-note { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; overflow-wrap: anywhere; }
 
 .logo-text {
     font-family: 'Share Tech Mono', monospace;
@@ -272,7 +273,8 @@ button[type="submit"], .submit-btn, .btn-auth, .btn-login, .btn-register {
     }
 }
 
-.passkey-login {
+.passkey-login,
+.btn-auth-secondary {
     margin-top: 10px;
     border: 1px solid var(--border-glass);
     background: #161b22;

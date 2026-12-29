@@ -6,7 +6,7 @@ from secrets import token_hex, token_urlsafe
 import pyotp
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -164,6 +164,15 @@ def issue_challenge(db, purpose, value, *, user_id=None, session_id=None):
     db.add(challenge)
     db.commit()
     return challenge.id
+
+
+def read_challenge(db, challenge_id, purpose) -> str | None:
+    """Look without using it up, for a challenge that allows more than one try."""
+    return db.scalar(select(AccountSecurityChallenge.value).where(
+        AccountSecurityChallenge.id == challenge_id,
+        AccountSecurityChallenge.purpose == purpose,
+        AccountSecurityChallenge.expires_at > utc_now(),
+    ))
 
 
 def consume_challenge(db, challenge_id, purpose, *, user_id=None, session_id=None):

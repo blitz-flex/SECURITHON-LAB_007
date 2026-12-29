@@ -51,7 +51,7 @@ class CRUDUser:
         """Check whether a username OR email is already taken (used during registration)."""
         return (
             db.query(User)
-            .filter((User.username == username) | (User.email == email))
+            .filter((User.username == username) | (func.lower(User.email) == email.lower()))
             .first()
         )
 
@@ -59,13 +59,12 @@ class CRUDUser:
 
     def create(self, db: Session, *, obj_in: UserCreate, session_version: int = 0) -> User:
         """Create a new user with a bcrypt-hashed password."""
-        db_user = User(
-            username=obj_in.username,
-            email=obj_in.email,
-            full_name=obj_in.full_name,
-            hashed_password=get_password_hash(obj_in.password),
-            session_version=session_version,
-        )
+        return self.add(db, username=obj_in.username, email=obj_in.email, full_name=obj_in.full_name,
+                        hashed_password=get_password_hash(obj_in.password), session_version=session_version)
+
+    def add(self, db: Session, **fields) -> User:
+        """Store a new account whose password, if it has one, is already hashed."""
+        db_user = User(**fields)
         db.add(db_user)
         db.commit()
         db.refresh(db_user)

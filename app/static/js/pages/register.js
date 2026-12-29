@@ -9,8 +9,60 @@ document.addEventListener('DOMContentLoaded', () => {
     const registerBox = document.getElementById('registerBox');
     const successBox = document.getElementById('successBox');
     const errorDiv = document.getElementById('errorMessage');
+    const confirmForm = document.getElementById('confirmForm');
+    const codeInput = document.getElementById('confirmCode');
+    let registrationId = '';
 
     if (!registerForm) return;
+
+    function showError(text) {
+        errorDiv.textContent = text;
+        errorDiv.style.display = 'block';
+    }
+
+    function showFailure(data) {
+        showError(ui.errors[data.detail] || (typeof data.detail === 'string' ? data.detail : ui.registration_failure));
+    }
+
+    function showStep(confirming) {
+        errorDiv.style.display = 'none';
+        registerForm.hidden = confirming;
+        confirmForm.hidden = !confirming;
+    }
+
+    function showSuccess() {
+        registerBox.style.display = 'none';
+        successBox.style.display = 'block';
+    }
+
+    function post(path, body) {
+        return fetch('/api/v1/auth' + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+    }
+
+    confirmForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorDiv.style.display = 'none';
+        const submit = confirmForm.querySelector('button[type="submit"]');
+        if (submit.disabled) return;
+        submit.disabled = true;
+        try {
+            const response = await post('/register/confirm', {
+                registration_id: registrationId,
+                code: codeInput.value.trim()
+            });
+            if (response.ok) showSuccess();
+            else showFailure(await response.json());
+        } catch (err) {
+            showError(ui.telemetry_link_failure);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+    document.getElementById('confirmBack').addEventListener('click', () => showStep(false));
 
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -54,25 +106,29 @@ document.addEventListener('DOMContentLoaded', () => {
             password: password
         };
 
+        const submit = registerForm.querySelector('button[type="submit"]');
+        if (submit.disabled) return;
+        submit.disabled = true; // a second click would send a second letter
         try {
-            const response = await fetch('/api/v1/auth/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
+            const response = await post('/register', payload);
             const data = await response.json();
 
-            if (response.ok) {
-                registerBox.style.display = 'none';
-                successBox.style.display = 'block';
+            if (response.status === 202) {
+                registrationId = data.registration_id;
+                document.getElementById('confirmNote').textContent =
+                    ui.security_confirm_email_note.replace('{email}', () => email);
+                codeInput.value = '';
+                showStep(true);
+                codeInput.focus();
+            } else if (response.ok) {
+                showSuccess();
             } else {
-                errorDiv.textContent = ui.errors[data.detail] || (typeof data.detail === 'string' ? data.detail : ui.registration_failure);
-                errorDiv.style.display = 'block';
+                showFailure(data);
             }
         } catch (err) {
-            errorDiv.textContent = ui.telemetry_link_failure;
-            errorDiv.style.display = 'block';
+            showError(ui.telemetry_link_failure);
+        } finally {
+            submit.disabled = false;
         }
     });
 });

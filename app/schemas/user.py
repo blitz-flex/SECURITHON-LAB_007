@@ -56,6 +56,11 @@ class UserCreate(UserBase):
         return require_valid_password(v)
 
 
+class RegistrationCode(BaseModel):
+    registration_id: str = Field(min_length=20, max_length=48)
+    code: str = Field(min_length=1, max_length=20)
+
+
 class UserUpdate(UserBase):
     password: Optional[str] = None
 

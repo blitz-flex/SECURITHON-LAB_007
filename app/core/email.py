@@ -25,8 +25,12 @@ def send_email_otp(email_address: str, otp: str) -> bool:
     )
 
 
+def email_configured() -> bool:
+    return bool(settings.SMTP_USER and settings.SMTP_PASSWORD)
+
+
 def send_email(email_address: str, subject: str, body: str) -> bool:
-    if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
+    if not email_configured():
         return False
 
     try:
@@ -50,9 +54,13 @@ def send_email(email_address: str, subject: str, body: str) -> bool:
         return False
 
 
-def _digest(user, purpose, code):
-    value = f"{user.id}:{user.email}:{purpose}:{code}"
+def code_digest(value: str) -> str:
+    """Keyed, so a copy of the database is not enough to work a short code out."""
     return hmac.digest(settings.SECRET_KEY.encode(), value.encode(), "sha256").hex()
+
+
+def _digest(user, purpose, code):
+    return code_digest(f"{user.id}:{user.email}:{purpose}:{code}")
 
 
 def issue_code(db, user, purpose: str, *, to: str | None = None, letter: str | None = None) -> bool:

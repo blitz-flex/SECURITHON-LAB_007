@@ -14,7 +14,7 @@ from app.services import log_feed
 
 # Signing in, and answers that are the same for everyone and cost nothing.
 PUBLIC = {
-    "/auth/login/access-token", "/auth/passkey/options", "/auth/passkey/confirm", "/auth/register",
+    "/auth/login/access-token", "/auth/passkey/options", "/auth/passkey/confirm", "/auth/register", "/auth/register/confirm",
     "/auth/password-reset/request", "/auth/password-reset/confirm",
     "/lab/challenges", "/system/announcement", "/system/cve/{cwe_id}",
 }
