@@ -712,7 +712,7 @@
   "english_uk_utf_8": "English (UK) - UTF-8",
   "developer_debug_mode": "Developer Debug Mode",
   "security_access_control": "Security & Access Control",
-  "admin_session_timeout_minutes": "Admin Session Timeout (Minutes)",
+  "admin_session_timeout_minutes": "Admin Session Timeout (Minutes Idle)",
   "max_login_attempts_before_lockout": "Max Login Attempts (Before Lockout)",
   "enforce_2fa_for_admin": "Enforce 2FA for Admin",
   "requires_biometric_or_otp_verification": "Requires an authenticator app or email code",

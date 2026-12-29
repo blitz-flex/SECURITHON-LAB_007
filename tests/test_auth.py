@@ -1,5 +1,12 @@
+from datetime import timedelta
+
 import pytest
 from fastapi import status
+from sqlalchemy import select
+
+from app.db.session import utc_now
+from app.models.user import AccountSession
+from app.services.platform_config import PLATFORM_CONFIG
 
 def test_register_new_user_success(client):
     payload = {
@@ -103,3 +110,28 @@ def test_successful_sign_in_clears_failed_attempts(client, normal_user):
         for _ in range(4):
             assert _sign_in(client, name, "wrong-password").status_code == 400
         assert _sign_in(client, name, "password123").status_code == 200
+
+
+@pytest.mark.parametrize("account, limit", [("admin_user", 30), ("normal_user", None)])
+def test_only_idle_administrators_are_signed_out(client, db, request, monkeypatch, account, limit):
+    account = request.getfixturevalue(account)
+    token = _sign_in(client, account["username"], account["password"]).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/v1/users/me", headers=headers).json()["idle_timeout_minutes"] == limit
+
+    def leave_idle(minutes):
+        session = db.scalar(select(AccountSession).where(AccountSession.user_id == account["user"].id))
+        session.last_active = utc_now() - timedelta(minutes=minutes)
+        db.commit()
+
+    leave_idle(29)
+    assert client.get("/api/v1/users/me", headers=headers).status_code == 200
+    # A longer setting applies to sessions that are already open.
+    monkeypatch.setitem(PLATFORM_CONFIG, "session_timeout", 60)
+    leave_idle(45)
+    assert client.get("/api/v1/users/me", headers=headers).status_code == 200
+    monkeypatch.setitem(PLATFORM_CONFIG, "session_timeout", 30)
+    leave_idle(45)
+    expected = 401 if limit else 200
+    assert client.get("/api/v1/users/me", headers=headers).status_code == expected
+    assert client.post("/api/v1/auth/refresh", headers=headers).status_code == expected

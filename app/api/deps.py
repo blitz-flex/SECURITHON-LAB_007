@@ -77,14 +77,14 @@ def authenticate_token(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
     session_id = payload.get("sid")
     if session_id is not None:
-        from app.services.account_sessions import get_session
+        from app.services.account_sessions import ACTIVITY_WRITE_INTERVAL, get_session
         account_session = get_session(db, db_user, session_id)
         if account_session is None:
             raise HTTPException(status_code=401, detail="Session expired")
         if request is not None:
             request.state.account_session_id = account_session.id
             now = utc_now()
-            if now - account_session.last_active >= timedelta(minutes=1):
+            if now - account_session.last_active >= ACTIVITY_WRITE_INTERVAL:
                 account_session.last_active = now
                 db.commit()
     return db_user, token_scopes

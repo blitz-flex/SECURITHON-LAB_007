@@ -214,6 +214,8 @@
                 const admin = isAdminUser(u);
 
                 localStorage.setItem('is_admin', admin ? 'true' : 'false');
+                if (u.idle_timeout_minutes) localStorage.setItem('idle_timeout_minutes', String(u.idle_timeout_minutes));
+                else if ('idle_timeout_minutes' in u) localStorage.removeItem('idle_timeout_minutes');
                 if (u.username) localStorage.setItem('username', u.username);
                 if (name) localStorage.setItem('full_name', name);
                 localStorage.setItem('user_xp', String(points));
@@ -337,7 +339,8 @@
                 return Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
             }
 
-            const IDLE_TIMEOUT_SECONDS = 30 * 60;
+            // The server sends the administrators' limit; everyone else gets thirty minutes.
+            const idleTimeoutSeconds = () => (Number(localStorage.getItem('idle_timeout_minutes')) || 30) * 60;
             const IDLE_STORAGE_KEY = 'last_activity_at';
             let lastActivityWriteAt = 0;
             let lastTokenRefreshAttemptAt = 0;
@@ -352,9 +355,9 @@
 
             function getIdleSecondsLeft() {
                 const lastActivity = parseInt(localStorage.getItem(IDLE_STORAGE_KEY) || '0', 10);
-                if (!lastActivity) return IDLE_TIMEOUT_SECONDS;
+                if (!lastActivity) return idleTimeoutSeconds();
                 const idleSeconds = Math.floor((Date.now() - lastActivity) / 1000);
-                return Math.max(0, IDLE_TIMEOUT_SECONDS - idleSeconds);
+                return Math.max(0, idleTimeoutSeconds() - idleSeconds);
             }
 
             function logoutDueToInactivity() {
@@ -377,7 +380,7 @@
                 const idleSecondsLeft = getIdleSecondsLeft();
                 const now = Date.now();
 
-                if (idleSecondsLeft <= 60 || tokenSecondsLeft > 10 * 60) return;
+                if (idleSecondsLeft <= 0 || tokenSecondsLeft > 10 * 60) return;
                 if (now - lastTokenRefreshAttemptAt < 60 * 1000) return;
                 lastTokenRefreshAttemptAt = now;
 

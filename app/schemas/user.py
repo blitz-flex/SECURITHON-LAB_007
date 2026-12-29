@@ -1,9 +1,10 @@
 import re
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, computed_field, field_validator
 
 from app.core.security import require_valid_password
+from app.services.platform_config import PLATFORM_CONFIG
 
 
 class UserBase(BaseModel):
@@ -105,6 +106,12 @@ class CurrentUserProfile(User):
     profile_bio: str | None = None
     github_url: str | None = None
     portfolio_url: str | None = None
+
+    @computed_field
+    @property
+    def idle_timeout_minutes(self) -> int | None:
+        """The pages sign an idle administrator out after as long as the server does."""
+        return PLATFORM_CONFIG["session_timeout"] if self.is_superuser else None
 
 
 class SecurityEvent(BaseModel):

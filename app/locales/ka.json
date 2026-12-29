@@ -712,7 +712,7 @@
   "english_uk_utf_8": "ინგლისური (ბრიტანეთი) - UTF-8",
   "developer_debug_mode": "გამართვის რეჟიმი",
   "security_access_control": "უსაფრთხოება და წვდომა",
-  "admin_session_timeout_minutes": "ადმინისტრატორის სესია (წუთი)",
+  "admin_session_timeout_minutes": "ადმინისტრატორის სესია (უმოქმედობის წუთები)",
   "max_login_attempts_before_lockout": "შესვლის მცდელობების ლიმიტი",
   "enforce_2fa_for_admin": "ადმინისტრატორის 2FA",
   "requires_biometric_or_otp_verification": "საჭიროა ავთენტიფიკატორის ან ელფოსტის კოდი",
