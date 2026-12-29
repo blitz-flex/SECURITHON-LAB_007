@@ -18,7 +18,7 @@ from app.models.user import User, UserSecurityEvent
 from app.schemas.user import UserCreate, UserProfileUpdate
 from app.core.security import get_password_hash, verify_totp, get_current_totp_code
 
-from app.services.notifications import SECURITY_ALERTS, enqueue
+from app.services.notifications import SECURITY_ALERTS, enqueue, warn_former_address
 
 
 SECURITY_EVENT_RETENTION = timedelta(days=90)
@@ -80,6 +80,7 @@ class CRUDUser:
         if obj_in.email is not None:
             if obj_in.email != db_user.email:
                 self.record_security_event(db, db_user, "email_changed")
+                warn_former_address(db, db_user, db_user.email)
             db_user.email = obj_in.email
         if obj_in.password is not None:
             db_user.hashed_password = get_password_hash(obj_in.password)

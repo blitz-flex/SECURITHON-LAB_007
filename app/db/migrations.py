@@ -74,6 +74,13 @@ def run_db_migrations(engine: Engine) -> None:
                 conn.execute(text("ALTER TABLE support_tickets ADD COLUMN archived_at TIMESTAMP"))
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_support_tickets_archived_at ON support_tickets (archived_at)"))
 
+    if "account_notifications" in table_names:
+        columns = {column["name"] for column in inspector.get_columns("account_notifications")}
+        if "recipient" not in columns:
+            logger.info("Applying lightweight DB migration for account_notifications.recipient")
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE account_notifications ADD COLUMN recipient VARCHAR(320)"))
+
     if "challenge_attempts" not in table_names:
         return
 

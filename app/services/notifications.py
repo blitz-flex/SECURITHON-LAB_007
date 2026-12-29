@@ -61,6 +61,17 @@ def enqueue(db, user, kind, detail=None, *, dedupe=None):
         ))
 
 
+def warn_former_address(db, user, address):
+    """Tell the replaced address about the change.
+
+    This ignores the e-mail preferences: whoever took the account over could switch them off first.
+    """
+    db.add(AccountNotification(
+        user_id=user.id, kind="security", detail="email_changed", recipient=address,
+        unread=False, email_pending=True,
+    ))
+
+
 def apply_preferences(db, user, prefs):
     previous = preferences(user)
     user.notification_preferences = json.dumps(prefs)
@@ -71,6 +82,7 @@ def apply_preferences(db, user, prefs):
         if previous[key] and not prefs[key]:
             db.execute(update(AccountNotification).where(
                 own, AccountNotification.kind == kind, AccountNotification.email_pending.is_(True),
+                AccountNotification.recipient.is_(None),
             ).values(email_pending=False))
 
 
@@ -88,6 +100,16 @@ def notification_text(event, lang):
         message_key = "notice_infra_labs_message"
     message = translations[message_key].replace("{detail}", detail or "")
     return {"id": event.id, "title": translations[f"notice_{event.kind}_title"], "message": message, "href": destination}
+
+
+def former_address_text(user):
+    from app.web.i18n import CATALOGS
+
+    translations = CATALOGS["ka" if user.notification_language == "ka" else "en"]
+    return {
+        "title": translations["notice_security_title"],
+        "message": translations["notice_email_replaced_message"].replace("{username}", user.username),
+    }
 
 
 def sync_catalog(db, track, ids, *, notice_track=None):
@@ -142,11 +164,12 @@ def deliver_email(db, now):
         user = db.get(User, event.user_id) if event else None
         if not event or not event.email_pending:
             continue
-        if not user or not user.is_active or not preferences(user)[EMAIL_KEYS[event.kind]]:
+        former = event.recipient
+        if not user or not (former or (user.is_active and preferences(user)[EMAIL_KEYS[event.kind]])):
             event.email_pending = False
         else:
-            text = notification_text(event, user.notification_language)
-            sent = send_email(user.email, f"Securithon Lab | {text['title']}", text["message"])
+            text = former_address_text(user) if former else notification_text(event, user.notification_language)
+            sent = send_email(former or user.email, f"Securithon Lab | {text['title']}", text["message"])
             if sent or event.email_attempts >= 5:
                 event.email_pending = False
         db.commit()

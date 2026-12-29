@@ -123,6 +123,22 @@ def test_profile_visibility_migration_preserves_existing_rows(tmp_path):
     engine.dispose()
 
 
+def test_notification_recipient_migration(tmp_path):
+    from sqlalchemy import create_engine, inspect, text
+    from app.db.migrations import run_db_migrations
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
+    with engine.begin() as db:
+        db.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))
+        db.execute(text("CREATE TABLE account_notifications (id INTEGER PRIMARY KEY)"))
+
+    run_db_migrations(engine)
+    run_db_migrations(engine)
+    columns = {column["name"] for column in inspect(engine).get_columns("account_notifications")}
+    assert columns == {"id", "recipient"}
+    engine.dispose()
+
+
 @pytest.mark.asyncio
 async def test_passkey_login_options_require_the_configured_origin(api):
     # Served from another address, the page passes the same-origin check but not the passkey one.

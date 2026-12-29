@@ -764,6 +764,7 @@
   "notice_dismiss": "Dismiss notification",
   "notice_security_title": "Account security",
   "notice_security_message": "Account change: {detail}.",
+  "notice_email_replaced_message": "The email address of your Securithon Lab account “{username}” was changed, so account messages no longer come here. If this was not you, contact the platform administrator.",
   "notice_labs_title": "New labs available",
   "notice_labs_message": "New AppSec labs are available in Arena.",
   "notice_infra_labs_message": "New InfraSec labs are available in Arena.",

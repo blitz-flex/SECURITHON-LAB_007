@@ -764,6 +764,7 @@
   "notice_dismiss": "შეტყობინების დახურვა",
   "notice_security_title": "ანგარიშის უსაფრთხოება",
   "notice_security_message": "ცვლილება ანგარიშზე: {detail}.",
+  "notice_email_replaced_message": "თქვენი Securithon Lab ანგარიშის („{username}“) ელფოსტა შეიცვალა, ამიტომ ანგარიშის წერილები ამ მისამართზე აღარ მოვა. თუ ეს თქვენ არ გაგიკეთებიათ, დაუკავშირდით პლატფორმის ადმინისტრატორს.",
   "notice_labs_title": "ახალი დავალებები",
   "notice_labs_message": "Arena-ში ახალი AppSec დავალებებია.",
   "notice_infra_labs_message": "Arena-ში ახალი InfraSec დავალებებია.",

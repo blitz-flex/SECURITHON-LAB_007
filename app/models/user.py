@@ -174,6 +174,8 @@ class AccountNotification(Base):
     kind = Column(String(20), nullable=False)
     detail = Column(String(50), nullable=True)
     dedupe = Column(String(96), nullable=True)
+    # Set only for a letter to an address the account no longer has.
+    recipient = Column(String(320), nullable=True)
     unread = Column(Boolean, nullable=False, default=False)
     email_pending = Column(Boolean, nullable=False, default=False)
     email_attempts = Column(Integer, nullable=False, default=0)

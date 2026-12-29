@@ -1,7 +1,10 @@
 import pytest
 from fastapi import status
+from app.core.config import settings
 from app.crud import user as user_crud
+from app.db.session import utc_now
 from app.schemas.user import UserCreate
+from app.services.notifications import deliver_email
 
 def test_get_profile_authenticated(client, normal_user):
     response = client.get("/api/v1/users/me", headers=normal_user["headers"])
@@ -252,3 +255,31 @@ def test_email_mfa_setup_codes_are_limited(client, normal_user, outbox, monkeypa
     # The right code is refused as well, so guessing cannot continue behind the limit.
     assert client.post(profile + "/mfa-verify", headers=headers, json={"code": outbox[-1]}).status_code == 429
     assert client.get(profile, headers=headers).json()["is_mfa_enabled"] is False
+
+
+def test_email_change_also_warns_the_replaced_address(client, normal_user, db, monkeypatch):
+    letters = []
+    monkeypatch.setattr("app.services.notifications.send_email", lambda to, *text: not letters.append((to, *text)))
+    monkeypatch.setattr(settings, "SMTP_USER", "mailer@example.com")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "test-only")
+    headers = normal_user["headers"]
+
+    def change_email(address):
+        response = client.put("/api/v1/users/me", headers=headers,
+                              json={"email": address, "current_password": normal_user["password"]})
+        assert response.status_code == 200
+
+    change_email("second@example.com")
+    deliver_email(db, utc_now())
+    assert sorted(to for to, *_ in letters) == ["second@example.com", normal_user["email"]]
+    warning = next(body for to, _, body in letters if to == normal_user["email"])
+    assert normal_user["username"] in warning
+
+    letters.clear()
+    change_email("third@example.com")
+    # Whoever took the account over cannot call the warning back by switching security e-mails off.
+    preferences = "/api/v1/users/me/notifications"
+    silenced = {**client.get(preferences, headers=headers).json(), "email_security": False}
+    assert client.patch(preferences, headers=headers, json=silenced).status_code == 200
+    deliver_email(db, utc_now())
+    assert [to for to, *_ in letters] == ["second@example.com"]
