@@ -1,6 +1,6 @@
 import { getPasskey } from '../utils/passkeys.js';
 import { completeSignIn } from '../utils/signIn.js?v=2';
-import { celebrate } from '../utils/liveRange.js?v=1';
+import { celebrate } from '../utils/liveRange.js?v=2';
 import { isValidPassword } from '../utils/passwordPolicy.js';
 import {
     busy, byId, clearErrorsOnInput, fieldError, formAlert, passwordRules, passwordToggles, resendTimer,

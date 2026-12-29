@@ -9,6 +9,7 @@ const WIDE = '(min-width: 1024px)'; // auth-range.css hides the panel below this
 const SCENE = { width: 667, height: 736 };
 const STORAGE_KEY = 'securithon.range';
 const CODE_LENGTH = 6;
+const SNOWFLAKE = '\u2744\uFE0E'; // drawn as text, not as a colour emoji
 const HOVERS = '.btn-google, #passkey-login, #forgotPasswordBtn';
 
 /** Made-up files, hosts and data. A line that starts with "range_" is taken from the catalog. */
@@ -137,11 +138,11 @@ function details(card) {
     }
     if (card.code !== undefined) {
         const slots = element('div', 'range-slots');
-        // A recovery code is longer than the six boxes, so it shows as dots.
-        const characters = card.code.length > CODE_LENGTH ? '•'.repeat(CODE_LENGTH) : card.code;
+        // A snowflake for each character typed: the code itself is not repeated in large print.
+        const typed = Math.min(card.code.length, CODE_LENGTH);
         for (let i = 0; i < CODE_LENGTH; i += 1) {
-            const state = i < characters.length ? 'is-filled' : i === characters.length ? 'is-next' : '';
-            slots.append(element('span', state, characters[i] || ''));
+            const state = i < typed ? 'is-filled' : i === typed ? 'is-next' : '';
+            slots.append(element('span', state, i < typed ? SNOWFLAKE : ''));
         }
         return slots;
     }
