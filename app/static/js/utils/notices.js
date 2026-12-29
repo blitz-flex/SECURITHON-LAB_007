@@ -6,6 +6,15 @@ const close = document.getElementById('account-notice-close');
 let active;
 let pending;
 let generation = 0;
+let timer;
+const SHOWN_FOR_MS = 10_000;
+
+// The notice leaves by itself, but not while someone is reading it or the tab is out of sight.
+function countDown() {
+    clearTimeout(timer);
+    if (box.hidden || document.hidden || box.matches(':hover') || box.contains(document.activeElement)) return;
+    timer = setTimeout(markRead, SHOWN_FOR_MS);
+}
 
 async function refreshNotices() {
     const session = localStorage.getItem('session');
@@ -28,6 +37,7 @@ async function refreshNotices() {
         title.textContent = next.title;
         message.textContent = next.message;
         link.href = next.href;
+        countDown();
     } catch {
         // Keep the current notice available until the next refresh.
     } finally {
@@ -54,6 +64,8 @@ async function markRead() {
 
 close.addEventListener('click', markRead);
 link.addEventListener('click', markRead);
+for (const type of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) box.addEventListener(type, countDown);
+document.addEventListener('visibilitychange', countDown);
 window.addEventListener('in-app-alerts-changed', event => {
     generation++;
     pending?.abort();
