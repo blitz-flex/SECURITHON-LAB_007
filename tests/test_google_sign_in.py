@@ -1,8 +1,12 @@
 """Sign in and sign up with Google, against a stand-in that signs real ID tokens."""
 import base64
+import json
 import re
+import shutil
+import subprocess
 import time
 from hashlib import sha256
+from pathlib import Path
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlsplit
 
@@ -404,6 +408,85 @@ def test_disconnecting_needs_a_password_to_remain(client, db, google, normal_use
     _new_google_account(client, google)
     refused = client.post(SECURITY + "/google/unlink", json={})
     assert refused.status_code == 409 and refused.json()["detail"] == "SET_PASSWORD_FIRST"
+
+
+def test_a_google_account_disconnects_once_it_has_a_password(client, db, google):
+    _new_google_account(client, google)
+    assert _confirm_with_google(client, google) == "/google/done?google=ok"
+    assert client.put(ME, json={"password": "a-new-password-1"}).status_code == 200  # ends every session
+    client.cookies.clear()
+    assert client.post(LOGIN, data={"username": "gperson", "password": "a-new-password-1"}).status_code == 200
+    assert client.post(SECURITY + "/google/unlink", json={"password": "a-new-password-1"}).status_code == 200
+    assert user_crud.get_by_username(db, "gperson").google_sub is None
+
+
+# The page script on its own, with just enough of a browser to click the button and send the dialog.
+_DISCONNECT_CLICK = """
+const elements = {}, posted = [];
+function element(id = '') {
+    const listeners = {};
+    return {
+        id, hidden: false, disabled: false, open: false, value: '', textContent: '', dataset: {},
+        classList: { add() {}, remove() {}, replace() {} },
+        addEventListener(type, run, options) { (listeners[type] ||= []).push({ run, once: options?.once }); },
+        async dispatch(type) {
+            for (const listener of [...(listeners[type] || [])]) {
+                if (listener.once) listeners[type].splice(listeners[type].indexOf(listener), 1);
+                await listener.run({ preventDefault() {}, currentTarget: this });
+            }
+        },
+        click() { return this.disabled ? null : this.dispatch('click'); },  // as a browser does
+        showModal() { this.open = true; },
+        close() { this.open = false; setTimeout(() => this.dispatch('close')); },
+        focus() { globalThis.focused = this.id; },
+        append() {}, replaceChildren() {}, reset() {}, scrollIntoView() {}, querySelector: () => element(),
+    };
+}
+const overview = {
+    has_password: HAS_PASSWORD, method: null, google: { available: true, linked: true }, sessions: [],
+    privacy: { profile_visible: true }, account_deletion_disabled: false,
+};
+const $ = id => elements[id] ||= element(id);
+globalThis.document = { getElementById: $, createElement: () => element() };
+globalThis.ui = new Proxy({ errors: {} }, { get: (texts, name) => texts[name] ?? name });
+globalThis.window = { addEventListener() {} };
+globalThis.location = { search: '' };
+globalThis.BroadcastChannel = class { addEventListener() {} };
+globalThis.fetch = async (url, options) => {
+    if (options.method !== 'GET') posted.push(url);
+    return { ok: true, json: async () => overview };
+};
+
+const page = await import(MODULE);
+page.initAccountSecurity();
+await page.loadAccountSecurity();
+await $('security-google-disconnect').click();
+const asked = {
+    open: $('account-security-dialog').open,
+    explains: $('account-security-dialog-instructions').textContent,
+    button: $('account-security-dialog-submit').textContent,
+};
+await $('account-security-dialog-form').dispatch('submit');
+await new Promise(done => setTimeout(done, 10));
+console.log(JSON.stringify({ ...asked, posted, focused: globalThis.focused ?? null }));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@pytest.mark.parametrize("has_password, expected", [
+    (True, {"open": True, "explains": "", "button": "security_google_disconnect",
+            "posted": ["/api/v1/users/me/security/google/unlink"], "focused": None}),
+    # It used to be disabled, looking like any other button, and a click did nothing.
+    (False, {"open": True, "explains": "security_google_only", "button": "security_set_password",
+             "posted": [], "focused": "new-password-input"}),
+])
+def test_the_disconnect_button_always_answers(has_password, expected):
+    module = Path(__file__).resolve().parents[1] / "app/static/js/pages/accountSecurity.js"
+    script = (_DISCONNECT_CLICK.replace("HAS_PASSWORD", json.dumps(has_password))
+              .replace("MODULE", json.dumps(module.as_uri())))
+    output = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, check=True,
+                            timeout=30)
+    assert json.loads(output.stdout) == expected
 
 
 def test_without_a_password_google_confirms_sensitive_actions(client, db, google):

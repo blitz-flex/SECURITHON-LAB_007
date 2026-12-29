@@ -2037,6 +2037,8 @@ body.settings-modal-open {
 }
 
 .settings-security-dialog:not([open]) { display: none; }
+/* .glass-panel makes it "relative", which puts an open dialog at the top of the page and scrolls there. */
+.settings-layout .settings-security-dialog { position: fixed; overflow: auto; }
 .settings-security-dialog::backdrop { background: #05070ac9; }
 .settings-security-dialog h3 { margin: 0; }
 .settings-security-dialog .form-control {

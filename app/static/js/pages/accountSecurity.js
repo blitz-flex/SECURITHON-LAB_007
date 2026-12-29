@@ -106,7 +106,6 @@ function renderGoogle(data) {
         : data.has_password ? ui.security_google_linked_note : ui.security_google_only;
     $('security-google-connect').hidden = linked || !available;
     $('security-google-disconnect').hidden = !linked;
-    $('security-google-disconnect').disabled = !data.has_password;
 }
 
 function showGoogleConfirmed() {
@@ -179,7 +178,7 @@ export async function loadAccountSecurity() {
 
 // An account without a password shows the Google step wherever a password would be asked.
 function configureDialog({ password = true, google = password, factor = overview?.method, knownPassword = '',
-    codeLabel = '' } = {}) {
+    codeLabel = '', submitLabel = '' } = {}) {
     const passwordless = overview?.has_password === false;
     const form = $('account-security-dialog-form');
     form.reset();
@@ -201,7 +200,7 @@ function configureDialog({ password = true, google = password, factor = overview
     submit.disabled = false;
     submit.classList.remove('btn-danger');
     submit.classList.add('settings-security-cta');
-    submit.textContent = ui.security_continue;
+    submit.textContent = submitLabel || ui.security_continue;
 }
 
 function openDialog(title, run, options = {}) {
@@ -222,6 +221,29 @@ function openDialog(title, run, options = {}) {
     if (!$('account-security-dialog-google').hidden) {
         api('/google/reauth').then(({ confirmed }) => { if (confirmed) showGoogleConfirmed(); }).catch(() => {});
     }
+}
+
+// Takes the person to the password form once the dialog has closed and handed the focus back.
+function showPasswordForm() {
+    $('account-security-dialog').addEventListener('close', () => {
+        const field = $('new-password-input');
+        field.focus({ preventScroll: true });
+        field.scrollIntoView({ block: 'center' });
+    }, { once: true });
+}
+
+// Without a password Google is the only way in, so disconnecting it starts with setting one.
+function disconnectGoogle() {
+    if (overview?.has_password === false) {
+        openDialog(ui.security_google_disconnect, showPasswordForm, {
+            password: false, factor: '', instructions: ui.security_google_only, submitLabel: ui.security_set_password,
+        });
+        return;
+    }
+    openDialog(ui.security_google_disconnect, async data => {
+        await api('/google/unlink', 'POST', data);
+        showGoogleMessage(ui.security_google_unlinked_done, 'saved');
+    }, { danger: true });
 }
 
 // Resolves to the second-factor code ('' if none is needed), or null if the person closes the dialog.
@@ -268,11 +290,7 @@ export function initAccountSecurity() {
         window.location.assign(url);
         return true; // stay open until the browser leaves
     }));
-    $('security-google-disconnect').addEventListener('click', () => openDialog(ui.security_google_disconnect,
-        async data => {
-            await api('/google/unlink', 'POST', data);
-            showGoogleMessage(ui.security_google_unlinked_done, 'saved');
-        }, { danger: true }));
+    $('security-google-disconnect').addEventListener('click', disconnectGoogle);
     // Back from connecting an account: the address says how it went.
     const result = new URLSearchParams(location.search).get('google');
     if (result) {

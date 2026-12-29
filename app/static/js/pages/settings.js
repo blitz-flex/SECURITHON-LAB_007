@@ -3,7 +3,7 @@
  */
 import { $ } from '../utils/dom.js';
 import { handleActions } from '../utils/actions.js';
-import { initAccountSecurity, loadAccountSecurity, requestEmailCode, requestSecurityFactor } from './accountSecurity.js?v=4';
+import { initAccountSecurity, loadAccountSecurity, requestEmailCode, requestSecurityFactor } from './accountSecurity.js?v=5';
 
 import { PASSWORD_RULES } from '../utils/passwordPolicy.js';
 import { loadSupport } from './support.js?v=2';
