@@ -112,6 +112,14 @@ def former_address_text(user):
     }
 
 
+def email_confirmation_letter(user):
+    """The letter to a new address; {code} is filled in when the code is made."""
+    from app.web.i18n import CATALOGS
+
+    translations = CATALOGS["ka" if user.notification_language == "ka" else "en"]
+    return translations["notice_email_confirm_message"].replace("{username}", user.username)
+
+
 def sync_catalog(db, track, ids, *, notice_track=None):
     if not ids:
         return

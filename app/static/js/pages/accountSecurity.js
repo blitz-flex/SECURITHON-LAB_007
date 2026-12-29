@@ -130,9 +130,12 @@ export async function loadAccountSecurity() {
     }
 }
 
-function configureDialog({ password = true, factor = overview?.method, knownPassword = '' } = {}) {
+function configureDialog({ password = true, factor = overview?.method, knownPassword = '', codeLabel = '' } = {}) {
     const form = $('account-security-dialog-form');
     form.reset();
+    const label = form.querySelector('label[for="account-security-dialog-code"]');
+    label.dataset.default ||= label.textContent;
+    label.textContent = codeLabel || label.dataset.default;
     $('account-security-dialog-status').textContent = '';
     $('account-security-dialog-instructions').hidden = true;
     $('account-security-dialog-password-field').hidden = !password;
@@ -176,6 +179,20 @@ export async function requestSecurityFactor(password) {
             pendingFactor = null;
             resolve(code);
         }, { password: false, factor: current.method, knownPassword: password });
+    });
+}
+
+// Resolves to the updated profile once the code from the new address is accepted, or to null.
+export function requestEmailCode(address) {
+    return new Promise(resolve => {
+        let profile = null;
+        openDialog(ui.security_confirm_email, async ({ code }) => {
+            profile = await api('/email/confirm', 'POST', { email: address, code });
+        }, {
+            password: false, factor: 'new-address', codeLabel: ui.security_email_code,
+            instructions: ui.security_confirm_email_note.replace('{email}', () => address),
+        });
+        $('account-security-dialog').addEventListener('close', () => resolve(profile), { once: true });
     });
 }
 

@@ -77,11 +77,6 @@ class CRUDUser:
         """Update account details and explicitly supplied profile fields."""
         if obj_in.full_name is not None:
             db_user.full_name = obj_in.full_name
-        if obj_in.email is not None:
-            if obj_in.email != db_user.email:
-                self.record_security_event(db, db_user, "email_changed")
-                warn_former_address(db, db_user, db_user.email)
-            db_user.email = obj_in.email
         if obj_in.password is not None:
             db_user.hashed_password = get_password_hash(obj_in.password)
             db_user.session_version += 1
@@ -93,6 +88,15 @@ class CRUDUser:
                 value = getattr(obj_in, field)
                 setattr(db_user, field, str(value) if value else None)
         db.add(db_user)
+        db.commit()
+        db.refresh(db_user)
+        return db_user
+
+    def change_email(self, db: Session, *, db_user: User, address: str) -> User:
+        """Switch to an address once the code sent to it has been entered."""
+        self.record_security_event(db, db_user, "email_changed")
+        warn_former_address(db, db_user, db_user.email)
+        db_user.email = address
         db.commit()
         db.refresh(db_user)
         return db_user

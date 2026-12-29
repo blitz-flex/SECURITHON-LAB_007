@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi import status
 from app.core.config import settings
@@ -257,29 +259,145 @@ def test_email_mfa_setup_codes_are_limited(client, normal_user, outbox, monkeypa
     assert client.get(profile, headers=headers).json()["is_mfa_enabled"] is False
 
 
-def test_email_change_also_warns_the_replaced_address(client, normal_user, db, monkeypatch):
+@pytest.fixture
+def mailbox(monkeypatch):
     letters = []
-    monkeypatch.setattr("app.services.notifications.send_email", lambda to, *text: not letters.append((to, *text)))
+
+    def send(to, subject, body):
+        letters.append((to, body))
+        return True
+
+    monkeypatch.setattr("app.core.email.send_email", send)
+    monkeypatch.setattr("app.services.notifications.send_email", send)
+    monkeypatch.setattr("app.services.account_security._rate_window", lambda: 1)
     monkeypatch.setattr(settings, "SMTP_USER", "mailer@example.com")
     monkeypatch.setattr(settings, "SMTP_PASSWORD", "test-only")
-    headers = normal_user["headers"]
+    return letters
 
+
+def _code(letter):
+    return re.search(r"\d{6}", letter[1])[0]
+
+
+def _ask_for_email(client, user, address, *, password=None, code="", headers=None):
+    return client.post("/api/v1/users/me/security/email", headers=headers or user["headers"],
+                       json={"email": address, "password": password or user["password"], "code": code})
+
+
+def _confirm_email(client, user, address, code, *, headers=None):
+    return client.post("/api/v1/users/me/security/email/confirm", headers=headers or user["headers"],
+                       json={"email": address, "code": code})
+
+
+def _email_of(client, user):
+    return client.get("/api/v1/users/me", headers=user["headers"]).json()["email"]
+
+
+def test_email_changes_only_with_the_code_sent_to_the_new_address(client, normal_user, mailbox):
+    profile, headers = "/api/v1/users/me", normal_user["headers"]
+    refused = client.put(profile, headers=headers, json={"email": "new@example.com",
+                                                         "current_password": normal_user["password"]})
+    assert (refused.status_code, refused.json()["detail"]) == (400, "EMAIL_CHANGE_NEEDS_CODE")
+    # A page may still send the address the account already has, in any letter case.
+    same = {"email": normal_user["email"].upper(), "full_name": "Kept"}
+    assert client.put(profile, headers=headers, json=same).json()["email"] == normal_user["email"]
+
+    wrong_password = _ask_for_email(client, normal_user, "new@example.com", password="not-the-password1")
+    assert wrong_password.json()["detail"] == "INCORRECT_CURRENT_PASSWORD"
+    assert not mailbox
+
+    assert _ask_for_email(client, normal_user, "New@Example.com").status_code == 200
+    [letter] = mailbox
+    assert letter[0] == "new@example.com" and normal_user["username"] in letter[1]
+    assert _email_of(client, normal_user) == normal_user["email"]
+
+    code = _code(letter)
+    wrong = "000000" if code != "000000" else "111111"
+    assert _confirm_email(client, normal_user, "new@example.com", wrong).json()["detail"] == "INVALID_EMAIL_CODE"
+    # The code belongs to the address it was mailed to.
+    assert _confirm_email(client, normal_user, "other@example.com", code).status_code == 400
+    done = _confirm_email(client, normal_user, "new@example.com", code)
+    assert (done.status_code, done.json()["email"]) == (200, "new@example.com")
+    assert _confirm_email(client, normal_user, "new@example.com", code).status_code == 400
+
+
+def test_email_change_also_warns_the_replaced_address(client, normal_user, db, mailbox):
     def change_email(address):
-        response = client.put("/api/v1/users/me", headers=headers,
-                              json={"email": address, "current_password": normal_user["password"]})
-        assert response.status_code == 200
+        assert _ask_for_email(client, normal_user, address).status_code == 200
+        assert _confirm_email(client, normal_user, address, _code(mailbox[-1])).status_code == 200
+        mailbox.clear()
 
     change_email("second@example.com")
     deliver_email(db, utc_now())
-    assert sorted(to for to, *_ in letters) == ["second@example.com", normal_user["email"]]
-    warning = next(body for to, _, body in letters if to == normal_user["email"])
+    assert sorted(to for to, _ in mailbox) == ["second@example.com", normal_user["email"]]
+    warning = next(body for to, body in mailbox if to == normal_user["email"])
     assert normal_user["username"] in warning
 
-    letters.clear()
     change_email("third@example.com")
     # Whoever took the account over cannot call the warning back by switching security e-mails off.
     preferences = "/api/v1/users/me/notifications"
-    silenced = {**client.get(preferences, headers=headers).json(), "email_security": False}
-    assert client.patch(preferences, headers=headers, json=silenced).status_code == 200
+    silenced = {**client.get(preferences, headers=normal_user["headers"]).json(), "email_security": False}
+    assert client.patch(preferences, headers=normal_user["headers"], json=silenced).status_code == 200
     deliver_email(db, utc_now())
-    assert [to for to, *_ in letters] == ["second@example.com"]
+    assert [to for to, _ in mailbox] == ["second@example.com"]
+
+
+def test_email_change_letters_and_guesses_are_limited(client, normal_user, admin_user, mailbox):
+    for _ in range(3):
+        assert _ask_for_email(client, normal_user, "wanted@example.com").status_code == 200
+    assert _ask_for_email(client, normal_user, "another@example.com").status_code == 429
+    # One mailbox cannot be flooded from a second account either.
+    assert _ask_for_email(client, admin_user, "wanted@example.com").status_code == 429
+    assert len(mailbox) == 3
+
+    code = _code(mailbox[-1])
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(8):
+        assert _confirm_email(client, normal_user, "wanted@example.com", wrong).status_code == 400
+    assert _confirm_email(client, normal_user, "wanted@example.com", code).status_code == 429
+    assert _email_of(client, normal_user) == normal_user["email"]
+
+
+def test_email_change_is_refused_for_a_taken_address_or_without_mail(client, normal_user, admin_user, db,
+                                                                     mailbox, monkeypatch):
+    taken = _ask_for_email(client, normal_user, admin_user["email"].upper())
+    assert taken.json()["detail"] == "EMAIL_ALREADY_REGISTERED"
+
+    assert _ask_for_email(client, normal_user, "late@example.com").status_code == 200
+    admin_user["user"].email = "late@example.com"
+    db.commit()
+    late = _confirm_email(client, normal_user, "late@example.com", _code(mailbox[-1]))
+    assert late.json()["detail"] == "EMAIL_ALREADY_REGISTERED"
+
+    monkeypatch.setattr("app.core.email.send_email", lambda *letter: False)
+    unsent = _ask_for_email(client, normal_user, "free@example.com")
+    assert (unsent.status_code, unsent.json()["detail"]) == (503, "SECURITY_EMAIL_UNAVAILABLE")
+    assert _email_of(client, normal_user) == normal_user["email"]
+
+
+def test_changing_the_password_cancels_a_pending_email_change(client, normal_user, mailbox):
+    assert _ask_for_email(client, normal_user, "new@example.com").status_code == 200
+    code = _code(mailbox[-1])
+    assert client.put("/api/v1/users/me", headers=normal_user["headers"], json={
+        "password": "ReplacedPassword1", "current_password": normal_user["password"],
+    }).status_code == 200
+    token = client.post("/api/v1/auth/login/access-token", data={
+        "username": normal_user["username"], "password": "ReplacedPassword1",
+    }).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert _confirm_email(client, normal_user, "new@example.com", code, headers=headers).status_code == 400
+
+
+def test_email_change_asks_for_the_second_factor(client, normal_user, mailbox):
+    headers, profile = normal_user["headers"], "/api/v1/users/me"
+    assert client.post(profile + "/mfa-setup", headers=headers).status_code == 200
+    assert client.post(profile + "/mfa-verify", headers=headers, json={"code": _code(mailbox[-1])}).status_code == 200
+
+    refused = _ask_for_email(client, normal_user, "new@example.com")
+    assert refused.json()["detail"] == "SECURITY_EMAIL_CODE_REQUIRED"
+    assert client.post(profile + "/security/email-code", headers=headers,
+                       json={"password": normal_user["password"]}).status_code == 200
+    assert mailbox[-1][0] == normal_user["email"]
+    assert _ask_for_email(client, normal_user, "new@example.com", code=_code(mailbox[-1])).status_code == 200
+    assert mailbox[-1][0] == "new@example.com"
+    assert _confirm_email(client, normal_user, "new@example.com", _code(mailbox[-1])).status_code == 200

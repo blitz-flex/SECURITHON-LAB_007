@@ -55,9 +55,12 @@ def _digest(user, purpose, code):
     return hmac.digest(settings.SECRET_KEY.encode(), value.encode(), "sha256").hex()
 
 
-def issue_code(db, user, purpose: str) -> bool:
+def issue_code(db, user, purpose: str, *, to: str | None = None, letter: str | None = None) -> bool:
+    """Mail a new code to the account's address; `letter` replaces the standard text and has {code} in it."""
     code = generate_otp()
-    if not send_email_otp(user.email, code):
+    address = to or user.email
+    if not (send_email(address, "Securithon Lab Verification Code", letter.replace("{code}", code))
+            if letter else send_email_otp(address, code)):
         return False
     user.sms_otp = _digest(user, purpose, code)
     user.otp_expires_at = utc_now() + timedelta(minutes=5)

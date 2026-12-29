@@ -1,11 +1,12 @@
 import json
+from hashlib import sha256
 from secrets import token_hex
 from urllib.parse import urlsplit
 
 import pyotp
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -20,10 +21,11 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from app import schemas
 from app.api import deps
 from app.api.v1.endpoints.auth import start_account_session
 from app.core.config import settings
-from app.core.email import issue_code
+from app.core.email import consume_code, issue_code
 from app.core.sandbox import sandbox_manager
 from app.core.security import verify_password
 from app.crud import user as user_crud
@@ -31,6 +33,7 @@ from app.db.session import get_db
 from app.models.audit import AuditLog
 from app.models.user import AccountAuthenticator, AccountPasskey, AccountRecoveryCode, AccountSession, User
 from app.services import account_security as security, account_sessions as sessions
+from app.services.notifications import email_confirmation_letter
 
 router = APIRouter()
 passkey_login_router = APIRouter()
@@ -40,6 +43,15 @@ NO_STORE = {"Cache-Control": "private, no-store"}
 class Confirmation(BaseModel):
     password: str = Field(min_length=1, max_length=100)
     code: str = Field(default="", max_length=60)
+
+
+class EmailChange(Confirmation):
+    email: EmailStr
+
+
+class EmailCode(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=1, max_length=20)
 
 
 class ConfirmChallenge(BaseModel):
@@ -143,6 +155,50 @@ def request_security_code(data: Confirmation, db: Session = Depends(get_db),
     if not issue_code(db, user, "security"):
         raise HTTPException(503, "SECURITY_EMAIL_UNAVAILABLE")
     return {"status": "sent"}
+
+
+def _email_change_purpose(user, address):
+    # A code fits one new address, and signing all sessions out cancels it.
+    return f"email-change:{user.session_version}:{address}"
+
+
+def _require_free_address(db, user, address):
+    if db.scalar(select(User.id).where(func.lower(User.email) == address, User.id != user.id)):
+        raise HTTPException(400, "EMAIL_ALREADY_REGISTERED")
+
+
+@router.post("/email")
+def request_email_change(data: EmailChange, db: Session = Depends(get_db),
+                         user: User = Depends(deps.get_current_user)):
+    """Step one of changing the e-mail: send a code to the new address."""
+    address = data.email.lower()
+    if address == user.email.lower():
+        raise HTTPException(400, "EMAIL_UNCHANGED")
+    security.require_confirmation(db, user, data.password, data.code)
+    _require_free_address(db, user, address)
+    # The address is whatever was typed, so limit both the sender and what one mailbox can receive.
+    security.limit_attempts(db, f"email-change:{user.id}", maximum=3)
+    security.limit_attempts(db, f"email-change-to:{sha256(address.encode()).hexdigest()[:40]}", maximum=3)
+    if not issue_code(db, user, _email_change_purpose(user, address),
+                      to=address, letter=email_confirmation_letter(user)):
+        raise HTTPException(503, "SECURITY_EMAIL_UNAVAILABLE")
+    return {"status": "code_sent"}
+
+
+@router.post("/email/confirm", response_model=schemas.user.CurrentUserProfile)
+def confirm_email_change(data: EmailCode, db: Session = Depends(get_db),
+                         user: User = Depends(deps.get_current_user)):
+    """Step two: the code proves the new address can be read."""
+    address = data.email.lower()
+    security.limit_attempts(db, f"email-change-verify:{user.id}")
+    if not consume_code(db, user, _email_change_purpose(user, address), data.code):
+        raise HTTPException(400, "INVALID_EMAIL_CODE")
+    _require_free_address(db, user, address)
+    try:
+        return user_crud.change_email(db, db_user=user, address=address)
+    except IntegrityError as error:  # another account took the address at the same moment
+        db.rollback()
+        raise HTTPException(400, "EMAIL_ALREADY_REGISTERED") from error
 
 
 @router.post("/authenticator/options")

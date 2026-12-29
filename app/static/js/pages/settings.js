@@ -3,7 +3,7 @@
  */
 import { $ } from '../utils/dom.js';
 import { handleActions } from '../utils/actions.js';
-import { initAccountSecurity, loadAccountSecurity, requestSecurityFactor } from './accountSecurity.js?v=2';
+import { initAccountSecurity, loadAccountSecurity, requestEmailCode, requestSecurityFactor } from './accountSecurity.js?v=3';
 
 import { PASSWORD_RULES } from '../utils/passwordPolicy.js';
 import { loadSupport } from './support.js?v=2';
@@ -652,6 +652,7 @@ export async function saveSettings(event) {
     
     // Backend API Sync
     const session = localStorage.getItem('session');
+    let newEmail = '';
     if (session) {
         try {
             const payload = {
@@ -661,26 +662,37 @@ export async function saveSettings(event) {
             for (const [key, value] of Object.entries(details)) {
                 if (value !== (savedProfileDetails[key] || '')) payload[key] = value;
             }
-            if (settings.email) {
-                payload.email = settings.email;
-                payload.current_password = $('#email-confirm-password')?.value || '';
-                if (settings.email !== localStorage.getItem('user_email') && payload.current_password) {
-                    const factor = await requestSecurityFactor(payload.current_password);
-                    if (factor === null) {
-                        btn.innerText = originalText;
-                        btn.disabled = false;
-                        return;
-                    }
-                    payload.security_code = factor;
+            // A new address is only asked for here: it changes once the code sent to it is entered.
+            let res = null;
+            const currentEmail = localStorage.getItem('user_email') || '';
+            if (settings.email && settings.email.toLowerCase() !== currentEmail.toLowerCase()) {
+                const password = $('#email-confirm-password')?.value || '';
+                if (!password) {
+                    showToast(ui.current_password_is_required, 'error');
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                    return;
                 }
+                const factor = await requestSecurityFactor(password);
+                if (factor === null) {
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                    return;
+                }
+                res = await fetch('/api/v1/users/me/security/email', {
+                    method: 'POST',
+                    headers: jsonHeaders(),
+                    body: JSON.stringify({ email: settings.email, password, code: factor }),
+                });
+                if (res.ok) newEmail = settings.email;
             }
-            const res = await fetch('/api/v1/users/me', {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
+            if (!res || res.ok) {
+                res = await fetch('/api/v1/users/me', {
+                    method: 'PUT',
+                    headers: jsonHeaders(),
+                    body: JSON.stringify(payload),
+                });
+            }
             if (res.ok) {
                 const data = await res.json();
                 localStorage.setItem('full_name', data.full_name || data.username);
@@ -694,8 +706,9 @@ export async function saveSettings(event) {
                     const input = $(selector);
                     if (input.value.trim() === details[key]) input.value = data[key] || '';
                 }
+                settings.email = data.email || settings.email;
                 window.updateUI(data);
-                showToast(ui.profile_updated_successfully, 'success');
+                if (!newEmail) showToast(ui.profile_updated_successfully, 'success');
             } else {
 
                 let detail = ui.could_not_save_profile_changes;
@@ -740,6 +753,7 @@ export async function saveSettings(event) {
     }
     
     captureSettingsBaseline();
+    if (newEmail) confirmNewEmail(newEmail);
 
     setTimeout(() => {
         btn.innerText = ui.changes_applied;
@@ -750,6 +764,16 @@ export async function saveSettings(event) {
             btn.disabled = false;
         }, 2000);
     }, 600);
+}
+
+async function confirmNewEmail(address) {
+    const profile = await requestEmailCode(address);
+    if (!profile) {
+        showToast(ui.settings_email_not_changed, 'error');
+        return;
+    }
+    window.updateUI(profile);
+    showToast(ui.settings_email_changed, 'success');
 }
 
 export function discardChanges(event) {
