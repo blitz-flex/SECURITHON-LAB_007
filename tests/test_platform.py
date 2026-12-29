@@ -87,7 +87,35 @@ def test_orphaned_lab_resources_are_removed(monkeypatch):
         containers = Collection("container")
         networks = Collection("network")
 
-    manager = SandboxManager()
-    monkeypatch.setattr(manager, "_get_client", lambda: Client())
-    manager.reap_orphans()
+    def instance(daemon):
+        monkeypatch.setenv("DOCKER_HOST", daemon)
+        manager = SandboxManager()
+        monkeypatch.setattr(manager, "_get_client", lambda: Client())
+        manager.reap_orphans()
+        return manager
+
+    first = instance("tcp://labs.invalid:1")
     assert removed == ["container", "network"]
+
+    # While the first one runs, what a second one sees on that daemon is in use.
+    removed.clear()
+    second = instance("tcp://labs.invalid:1")
+    assert removed == []
+
+    # A different daemon is nobody else's business.
+    elsewhere = instance("tcp://labs.invalid:2")
+    assert removed == ["container", "network"]
+
+    # The second still runs after the first has stopped, so a third leaves its labs alone too.
+    removed.clear()
+    first.release_daemon()
+    third = instance("tcp://labs.invalid:1")
+    assert removed == []
+
+    # Once every user of the daemon has gone, whatever is left there is orphaned again.
+    second.release_daemon()
+    third.release_daemon()
+    last = instance("tcp://labs.invalid:1")
+    assert removed == ["container", "network"]
+    last.release_daemon()
+    elsewhere.release_daemon()

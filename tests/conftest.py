@@ -20,6 +20,9 @@ from app.db.session import Base, engine, get_db
 from app.crud import user as user_crud
 from app.schemas.user import UserCreate
 from app.core.security import create_access_token
+from app.core import sandbox
+
+sandbox.LOCK_DIR = _test_dir.name  # lock files made by tests are removed with the rest
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_db():

@@ -96,6 +96,7 @@ async def lifespan(app: FastAPI):
         sandbox_manager.stop_cleanup_worker()
         await asyncio.gather(*tasks, return_exceptions=True)
         await asyncio.to_thread(sandbox_manager.cleanup_all)
+        sandbox_manager.release_daemon()
 
 
 def create_app() -> FastAPI:

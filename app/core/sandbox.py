@@ -14,11 +14,18 @@ Architecture:
 Sessions are owned by a user and expire after a bounded lifetime.
 """
 import asyncio
+import hashlib
 import logging
 import os
+import tempfile
 import time
 from threading import Lock
 from typing import Optional
+
+try:
+    import fcntl
+except ImportError:  # Windows has no advisory file locks of this kind
+    fcntl = None
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +37,9 @@ TARGET_IMAGE    = "seclab-target:latest"
 
 # Label used to find and clean up all our containers
 LAB_LABEL = "seclab-managed"
+
+# Where the instances running on one machine find each other's lab daemon locks
+LOCK_DIR = tempfile.gettempdir()
 
 # ─────────────────────────────────────────────────────────────
 # Container resource limits (safe defaults)
@@ -85,6 +95,7 @@ class SandboxManager:
 
     def __init__(self):
         self._client = None
+        self._daemon_lock: Optional[int] = None  # held for as long as this process uses the daemon
         self.provision_lock = Lock()
         self._labs: dict[str, LabSession] = {}
         self._cleanup_task: Optional[asyncio.Task] = None
@@ -238,9 +249,42 @@ class SandboxManager:
             logger.info(f"Lab removed: {session_id[:8]}")
 
     def reap_orphans(self) -> None:
-        """Remove labelled containers and networks left behind by an earlier process."""
+        """
+        Remove labelled containers and networks left behind by an earlier process.
+
+        Every instance holds a shared lock on its lab daemon while it runs, so only one that can
+        take that lock exclusively is alone. Otherwise what it would find is another's running lab.
+        This covers one machine; instances on different machines need a lab daemon each.
+        """
         if not os.getenv("DOCKER_HOST"):
             return
+        if fcntl is None:
+            self._remove_orphans()
+            return
+        endpoint = hashlib.sha256(os.environ["DOCKER_HOST"].encode()).hexdigest()[:16]
+        path = os.path.join(LOCK_DIR, f"seclab-daemon-{endpoint}.lock")
+        try:
+            if self._daemon_lock is None:
+                self._daemon_lock = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        except OSError as e:
+            logger.warning(f"Leftover labs are kept: cannot open the lock file {path}: {e}")
+            return
+        try:
+            fcntl.flock(self._daemon_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            logger.warning("Another instance is using this lab daemon: its labs are left alone.")
+        else:
+            self._remove_orphans()
+        finally:
+            fcntl.flock(self._daemon_lock, fcntl.LOCK_SH)
+
+    def release_daemon(self) -> None:
+        """Stop counting as a user of the lab daemon. A process that exits does so by itself."""
+        if self._daemon_lock is not None:
+            os.close(self._daemon_lock)
+            self._daemon_lock = None
+
+    def _remove_orphans(self) -> None:
         try:
             client = self._get_client()
             containers = client.containers.list(all=True, filters={"label": LAB_LABEL})
