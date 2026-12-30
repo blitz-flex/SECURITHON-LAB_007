@@ -1314,7 +1314,7 @@
     "file_size": "File size",
     "mentor_chats": "AI mentor chats",
     "journal_entries": "Audit log entries",
-    "labs_limit": "{n} · alert at {limit}",
+    "labs_limit": "alert at {limit}",
     "labs_unavailable": "The lab service does not answer.",
     "latest_copies": "Latest database copies",
     "from_journal": "from the audit log",

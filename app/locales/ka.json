@@ -1341,7 +1341,7 @@
     "file_size": "ფაილის ზომა",
     "mentor_chats": "საუბრები მენტორთან",
     "journal_entries": "ჩანაწერები ჟურნალში",
-    "labs_limit": "{n} · ზღვარი {limit}",
+    "labs_limit": "ზღვარი {limit}",
     "labs_unavailable": "ლაბების სერვისი არ პასუხობს.",
     "latest_copies": "ბაზის ბოლო ასლები",
     "from_journal": "ჟურნალის მიხედვით",

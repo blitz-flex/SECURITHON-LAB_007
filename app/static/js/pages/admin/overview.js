@@ -2,7 +2,7 @@
 import { fetchAudit, fetchRunningLabs, fetchSettings, fetchUsers, findSignals } from './data.js?v=1';
 import { describe } from './journal.js?v=1';
 import { ago, figure, fill, html, nothing, number, paint, roomFor, stamp, t } from './shared.js?v=4';
-import { challengeName, drawLoad, runningLabs } from './system.js?v=9';
+import { challengeName, drawLoad, runningLabs } from './system.js?v=10';
 
 export const every = 15;
 

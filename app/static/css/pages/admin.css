@@ -431,7 +431,7 @@ body {
 /* As tall as the pane allows, but a long number leaves room for its explanation. */
 .figure svg {
     display: block;
-    width: min(56cqi, calc(82px * (var(--digits) * 36 - 6) / 50));
+    width: min(48cqi, calc(82px * (var(--digits) * 36 - 6) / 50));
     fill: var(--hi);
     shape-rendering: crispEdges;
 }
@@ -466,6 +466,16 @@ body {
         flex-wrap: wrap;
         gap: 0 12px;
         line-height: 1.4;
+    }
+}
+
+@container (max-width: 200px) {
+    .figure > h2 {
+        left: 2px;
+        max-width: calc(100% - 4px);
+        padding: 0 5px;
+        font-size: 12.5px;
+        letter-spacing: -.04em;
     }
 }
 
@@ -1392,11 +1402,24 @@ body {
     .host { display: none; }
 
     .analysis {
-        grid-template-rows: 130px;
+        grid-template-rows: max-content;
         grid-auto-rows: 470px;
     }
 
+    .analysis .figure { min-height: 130px; }  /* a narrow one grows with the words under its number */
+
     .analysis .with-search { grid-column: 1 / -1; }
+}
+
+/* In the narrowest panes the title and the link share one border. */
+@media (max-width: 1160px) {
+    :is(.running, .system .pane) > :is(h2, .aside) { padding: 0 5px; }
+    :is(.running, .system .pane) > h2 { left: 4px; letter-spacing: -.04em; }
+    :is(.running, .system .pane) > .aside { right: 4px; }
+
+    .system {
+        grid-template: 196px max-content max-content minmax(150px, 1fr) / repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 992px) {
@@ -1414,10 +1437,6 @@ body {
     .overview .load { grid-area: 4 / 1; }
     .overview .running { grid-area: 4 / 2; }
 
-    .system {
-        grid-template: 196px max-content max-content minmax(150px, 1fr) / repeat(2, minmax(0, 1fr));
-    }
-
     .mentor { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 }
 
@@ -1428,6 +1447,8 @@ body {
     }
 
     .menu a { grid-template-columns: 22px minmax(0, 1fr) auto; }
+    .system .facts dt { white-space: normal; }
+    .system .facts dd { min-width: min-content; overflow-wrap: break-word; }
     .toasts { left: 194px; width: min(520px, calc(100% - 208px)); }
 }
 
@@ -1467,10 +1488,10 @@ body {
     .view-body > :is(.pane, .with-search, div) { grid-area: auto / 1 / auto / -1; }
     .overview > .figure { grid-column: auto; }
     .figure > div { min-height: 104px; }
-    .figure > h2 { left: 6px; max-width: calc(100% - 12px); font-size: 12.5px; }
     .events .scroll { max-height: 300px; }
     .graph { height: 190px; }
     .list { height: 460px; }
+    .list > p.aside { display: none; }  /* it is about keys */
     .log { grid-template-columns: auto auto minmax(0, 1fr); }
     .log b { grid-column: 3; padding: 0; }
     .prompt-word input { width: 100%; }
@@ -1482,8 +1503,12 @@ body {
 
 @media (max-height: 820px) and (min-width: 993px) {
     .overview { grid-template-rows: 120px minmax(106px, 1fr) minmax(106px, 1fr) 150px; }
-    .system { grid-template-rows: 174px max-content minmax(138px, 1fr); }
+    .overview .figure > div { gap: 6px 18px; padding-block: 11px 4px; }
     .view-body { row-gap: 18px; }
+}
+
+@media (max-height: 820px) and (min-width: 1161px) {
+    .system { grid-template-rows: 174px max-content minmax(138px, 1fr); }
 }
 
 @media (pointer: coarse) {

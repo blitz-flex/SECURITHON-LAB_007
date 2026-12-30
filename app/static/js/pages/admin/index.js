@@ -7,11 +7,11 @@ import * as journal from './journal.js?v=1';
 import * as labs from './labs.js?v=10';
 import { watchSizes } from './listing.js?v=1';
 import * as mentor from './mentor.js?v=1';
-import * as overview from './overview.js?v=1';
+import * as overview from './overview.js?v=2';
 import { asking, dismiss } from './prompt.js?v=1';
 import * as settings from './settings.js?v=1';
 import { Refusal, api, clock, day, html, paint, t } from './shared.js?v=4';
-import * as system from './system.js?v=9';
+import * as system from './system.js?v=10';
 import * as users from './users.js?v=10';
 
 /** In the order of the menu and of the keys 1 to 8. */

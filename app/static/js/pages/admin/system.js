@@ -63,7 +63,7 @@ document.addEventListener('systemStats', ({ detail: { stats, status } }) => {
         [t('network_in'), speed('received')], [t('network_out'), speed('sent')],
         [t('received_since_start'), size(stats.network.bytes_recv)], [t('sent_since_start'), size(stats.network.bytes_sent)],
     ])}`);
-    paint('systemLabsLimit', t('labs_limit', { n: stats.active_sandboxes, limit: stats.active_sandbox_warning_threshold }));
+    paint('systemLabsLimit', t('labs_limit', { limit: stats.active_sandbox_warning_threshold }));
 });
 
 // ── What the server says about itself ───────────────────────────────────────
