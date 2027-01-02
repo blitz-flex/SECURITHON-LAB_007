@@ -7,16 +7,17 @@
         </a>
 
         <div class="public-nav-links">
-            <a href="#intel"             class="public-nav-link">{{ tr['tracks'] }}</a>
-            <a href="#scenarios"         class="public-nav-link">{{ tr['scenarios'] }}</a>
-            <a href="#architecture"      class="public-nav-link">{{ tr['platform'] }}</a>
-            <a href="#platform-security" class="public-nav-link">{{ tr['security'] }}</a>
-            <a href="#plans"             class="public-nav-link">{{ tr['plans'] }}</a>
+            <a href="#intel"             class="public-nav-link">{{ tr.landing.nav_tracks }}</a>
+            <a href="#scenarios"         class="public-nav-link">{{ tr.landing.nav_labs }}</a>
+            <a href="#platform-security" class="public-nav-link">{{ tr.landing.nav_security }}</a>
+            <a href="#how"               class="public-nav-link">{{ tr.landing.nav_how }}</a>
+            <a href="#architecture"      class="public-nav-link">{{ tr.landing.nav_check }}</a>
+            <a href="#plans"             class="public-nav-link">{{ tr.landing.nav_plans }}</a>
         </div>
 
         <div class="public-nav-actions">
             <a href="/login"    class="btn btn-ghost">{{ tr['sign_in'] }}</a>
-            <a href="/register" class="btn btn-primary btn-sm-nav">{{ tr['get_started'] }}</a>
+            <a href="/register" class="btn btn-primary btn-sm-nav">{{ tr.landing.register }}</a>
         </div>
     </div>
 </header>

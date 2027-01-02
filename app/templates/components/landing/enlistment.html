@@ -1,7 +1,9 @@
-{# ── Final CTA — Mission Brief ── #}
+{# ── Final CTA: the code of the first lab ── #}
+{% set t = tr.landing %}
 <section class="enlistment-section mesh-bg section-glow-top">
     <div class="intel-container">
         <div class="mission-brief">
+            {% if labs.first %}
             <div class="mission-terminal glow-border">
                 <div class="mission-terminal-header">
                     <div style="display:flex;gap:6px;">
@@ -9,37 +11,37 @@
                         <span style="width:10px;height:10px;border-radius:50%;background:var(--c-amber);"></span>
                         <span style="width:10px;height:10px;border-radius:50%;background:var(--c-green);"></span>
                     </div>
-                    <span class="mission-terminal-title"><i class="fas fa-terminal"></i> mission_briefing.sh</span>
+                    <span class="mission-terminal-title"><i class="fas fa-code"></i> {{ labs.first.file }} · {{ labs.first.cwe }}</span>
                 </div>
                 <div class="mission-terminal-body">
-                    <div class="term-line"><span class="term-prompt">$</span> <span class="term-command">arena launch --task=sqli-v1</span></div>
-                    <div class="term-line"><span class="term-output">{{ tr['provisioning_isolated_sandbox_environment'] }}</span></div>
-                    <div class="term-line"><span class="term-output">{{ tr['deploying_vulnerable_target_cwe_89'] }}</span></div>
-                    <div class="term-line"><span class="term-success">{{ tr['sandbox_ready_awaiting_operator'] }}</span></div>
-                    <div class="term-line" style="margin-top:8px;"><span class="term-prompt">$</span> <span class="term-command" style="color:var(--c-green);">_</span></div>
+                    {% for line in labs.first.lines %}
+                    <div class="term-line"><span class="term-prompt">{{ line.n }}</span> <span class="term-command">{{ line.t.strip() }}</span></div>
+                    {% endfor %}
+                    <div class="term-line" style="margin-top:8px;"><span class="term-prompt">❯</span> <span class="term-output">{{ t.your_fix }}</span> <span class="term-command" style="color:var(--c-green);">_</span></div>
                 </div>
             </div>
+            {% endif %}
 
             <div class="mission-info">
                 <div class="chip chip-green" style="margin-bottom:1.25rem;">
-                    <div class="pulse-dot"></div> {{ tr['ready_to_deploy'] }}
+                    <div class="pulse-dot"></div> {{ t.ready.format(n=labs.appsec) }}
                 </div>
-                <h2>{{ tr['start_your_first'] }} <span class="text-gradient">{{ tr['mission'] }}</span></h2>
-                <p>{{ tr['pick_a_scenario_break_in_patch_the'] }}</p>
-                
+                <h2>{{ t.start_title }} <span class="text-gradient">{{ t.start_accent }}</span></h2>
+                {% if labs.first %}<p>{{ t.start_text.format(title=labs.first.title) }}</p>{% endif %}
+
                 <div class="mission-actions">
                     <a href="/register" class="btn btn-primary" style="font-size:0.95rem;padding:14px 36px;">
-                        <i class="fas fa-rocket"></i> {{ tr['launch_sandbox'] }}
+                        <i class="fas fa-user-plus"></i> {{ t.register }}
                     </a>
                     <a href="#scenarios" class="btn btn-secondary" style="font-size:0.95rem;padding:14px 28px;">
-                        {{ tr['browse_scenarios'] }}
+                        {{ t.see_labs }}
                     </a>
                 </div>
 
                 <div class="mission-trust">
-                    <span><i class="fas fa-bolt"></i> {{ tr['instant_web_sandbox'] }}</span>
-                    <span><i class="fas fa-clock"></i> {{ tr['5_min_to_first_exploit'] }}</span>
-                    <span><i class="fas fa-shield-halved"></i> {{ tr['isolated_containers'] }}</span>
+                    <span><i class="fas fa-globe"></i> {{ t.in_browser }}</span>
+                    <span><i class="fas fa-check"></i> {{ t.free }}</span>
+                    <span><i class="fas fa-chart-line"></i> {{ t.progress }}</span>
                 </div>
             </div>
         </div>

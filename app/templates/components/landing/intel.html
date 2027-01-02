@@ -1,38 +1,26 @@
-{# ── Operational Intelligence Section (3 Track Cards) ── #}
+{# ── Tracks: two that are open and one that is being made ── #}
+{% set t = tr.landing %}
+{% macro track(name, kind, icon, text, tag, tag_icon='fa-arrow-right') %}
+<div class="intel-card glow-border">
+    <div class="intel-icon ic-{{ kind }}"><i class="fas {{ icon }}"></i></div>
+    <h3>{{ name }}</h3>
+    <p>{{ text }}</p>
+    <div class="intel-tag" style="color:var(--primary-{{ kind }});font-size:0.7rem;margin-top:1.5rem;font-family:var(--font-mono);letter-spacing:1px;">
+        <i class="fas {{ tag_icon }}" style="margin-right:6px;"></i> {{ tag }}
+    </div>
+</div>
+{% endmacro %}
 <section id="intel" class="intel-section mesh-bg">
     <div class="intel-container">
         <div class="section-title">
-            <h2>{{ tr['three_threat_surfaces'] }} <span style="color:var(--primary-app);">{{ tr['one_platform'] }}</span></h2>
-            <p class="t-mono" style="color:var(--text-muted);">{{ tr['choose_your_defense_track_and_start_closing'] }}</p>
+            <h2>{{ t.tracks_title }} <span style="color:var(--primary-app);">{{ t.tracks_accent }}</span></h2>
+            <p class="t-mono" style="color:var(--text-muted);">{{ t.tracks_text.format(n=labs.free) }}</p>
         </div>
 
         <div class="intel-grid">
-            <div class="intel-card glow-border">
-                <div class="intel-icon ic-app"><i class="fas fa-shield-halved"></i></div>
-                <h3>{{ tr['web_app_security'] }}</h3>
-                <p>{{ tr['find_sql_injections_broken_logins_and_xss'] }}</p>
-                <div class="intel-tag" style="color:var(--primary-app);font-size:0.7rem;margin-top:1.5rem;font-family:var(--font-mono);letter-spacing:1px;">
-                    <i class="fas fa-arrow-right" style="margin-right:6px;"></i> {{ tr['owasp_top_10_jwt_attacks_csrf'] }}
-                </div>
-            </div>
-
-            <div class="intel-card glow-border">
-                <div class="intel-icon ic-infra"><i class="fas fa-network-wired"></i></div>
-                <h3>Infrasec Forge</h3>
-                <p>{{ tr['defend_against_active_2025_2026_cisa_kev'] }}</p>
-                <div class="intel-tag" style="color:var(--primary-infra);font-size:0.7rem;margin-top:1.5rem;font-family:var(--font-mono);letter-spacing:1px;">
-                    <i class="fas fa-arrow-right" style="margin-right:6px;"></i> CISA KEV · IAM · Terraform · Zero-Trust
-                </div>
-            </div>
-
-            <div class="intel-card glow-border">
-                <div class="intel-icon ic-prompt"><i class="fas fa-robot"></i></div>
-                <h3>{{ tr['ai_promptsec'] }}</h3>
-                <p>{{ tr['the_new_frontier_defend_large_language_models'] }}</p>
-                <div class="intel-tag" style="color:var(--primary-prompt);font-size:0.7rem;margin-top:1.5rem;font-family:var(--font-mono);letter-spacing:1px;">
-                    <i class="fas fa-arrow-right" style="margin-right:6px;"></i> {{ tr['prompt_injection_rag_defense_llm_guardrails'] }}
-                </div>
-            </div>
+            {{ track('AppSec Fortress', 'app', 'fa-shield-halved', t.appsec_text.format(n=labs.appsec), 'SQL Injection · XSS · SSRF · JWT · Log4j') }}
+            {{ track('InfraSec Forge', 'infra', 'fa-network-wired', t.infrasec_text, 'Cloud · IAM · Zero Trust · Terraform') }}
+            {{ track(tr['llm_security_hub'], 'prompt', 'fa-robot', tr['llm_hub_summary'], tr['llm_hub_status'], 'fa-clock') }}
         </div>
     </div>
 </section>

@@ -1,6 +1,7 @@
 {% extends "layouts/landing.html" %}
 
-{% block title %}{{ tr['securithon_lab_architectural_cyber_simulator'] }}{% endblock %}
+{% block title %}{{ tr.landing.title }}{% endblock %}
+{% block meta_description %}{{ tr.landing.description }}{% endblock %}
 
 {% block content %}
     {% include "components/landing/hero.html" %}

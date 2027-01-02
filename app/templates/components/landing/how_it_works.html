@@ -1,40 +1,22 @@
-{# ── How It Works: Operational Cycle + Kill Chain ── #}
-<section class="cycle-section mesh-bg section-glow-top">
+{# ── How It Works: the four steps and what the labs are about ── #}
+{% set t = tr.landing %}
+<section id="how" class="cycle-section mesh-bg section-glow-top">
     <div class="intel-container">
         <div class="section-title">
-            <h2>{% if lang == 'en' %}The {% endif %}<span style="color:#fff;">{{ tr['operational'] }}</span> {{ tr['cycle'] }}</h2>
-            <p class="t-mono" style="color:var(--text-muted);">{{ tr['how_securithon_lab_transforms_theory_into_architectural'] }}</p>
+            <h2>{{ t.how_title }} <span class="text-gradient">{{ t.how_accent }}</span></h2>
+            <p class="t-mono" style="color:var(--text-muted);">{{ t.how_text }}</p>
         </div>
 
         <div class="cycle-grid">
+            {% for title, text in [(t.step_1, t.step_1_text), (t.step_2, t.step_2_text), (t.step_3, t.step_3_text), (t.step_4, t.step_4_text.format(**labs.rewards))] %}
             <div class="cycle-step glow-border">
-                <div class="step-number">01</div>
+                <div class="step-number">0{{ loop.index }}</div>
                 <div class="step-content">
-                    <h4>{{ tr['enlist_secure'] }}</h4>
-                    <p>{{ tr['register_as_an_operator_configure_your_terminal'] }}</p>
+                    <h4>{{ title }}</h4>
+                    <p>{{ text }}</p>
                 </div>
             </div>
-            <div class="cycle-step glow-border">
-                <div class="step-number">02</div>
-                <div class="step-content">
-                    <h4>{{ tr['enter_the_arena'] }}</h4>
-                    <p>{{ tr['deploy_a_live_sandbox_and_connect_directly'] }}</p>
-                </div>
-            </div>
-            <div class="cycle-step glow-border">
-                <div class="step-number">03</div>
-                <div class="step-content">
-                    <h4>{{ tr['analyze_patch'] }}</h4>
-                    <p>{{ tr['investigate_the_vulnerable_environment_write_defensive_code'] }}</p>
-                </div>
-            </div>
-            <div class="cycle-step glow-border">
-                <div class="step-number">04</div>
-                <div class="step-content">
-                    <h4>{{ tr['earn_rank_progression'] }}</h4>
-                    <p>{{ tr['submit_your_fixes_watch_your_tactical_dashboard'] }}</p>
-                </div>
-            </div>
+            {% endfor %}
         </div>
     </div>
 </section>
@@ -42,55 +24,25 @@
 <section class="lifecycle-section mesh-bg section-glow-top">
     <div class="intel-container">
         <div class="section-title">
-            <h2>{{ tr['understand_the_full'] }} <span class="text-gradient">{{ tr['kill_chain'] }}</span></h2>
-            <p class="t-mono" style="color:var(--text-muted);">{{ tr['every_scenario_follows_the_real_attack_lifecycle'] }}</p>
+            <h2>{{ t.topics_title }} <span class="text-gradient">{{ t.topics_accent }}</span></h2>
+            <p class="t-mono" style="color:var(--text-muted);">{{ t.topics_text }}</p>
         </div>
 
         <div class="lifecycle-track">
+            {% for track, count, dot, title, text in [
+                ('AppSec', labs.topics.code, 'lc-recon', t.topic_code, t.topic_code_text),
+                ('AppSec', labs.topics.supply, 'lc-escalate', t.topic_supply, t.topic_supply_text),
+                ('AppSec', labs.topics.kubernetes, 'lc-exfil', t.topic_kubernetes, t.topic_kubernetes_text),
+                ('InfraSec', labs.infrasec, 'lc-patch', t.topic_infra, t.topic_infra_text)] %}
             <div class="lc-phase glow-border">
-                <div class="lc-dot lc-recon"></div>
+                <div class="lc-dot {{ dot }}"></div>
                 <div class="lc-content">
-                    <span class="lc-label">{{ tr['phase_01'] }}</span>
-                    <h4>{{ tr['reconnaissance'] }}</h4>
-                    <p>{{ tr['enumerate_exposed_services_open_ports_and_misconfigured'] }}</p>
+                    <span class="lc-label">{{ t.topic_labs.format(track=track, n=count) if count else track }}</span>
+                    <h4>{{ title }}</h4>
+                    <p>{{ text }}</p>
                 </div>
             </div>
-            <div class="lc-connector"></div>
-            <div class="lc-phase glow-border">
-                <div class="lc-dot lc-exploit"></div>
-                <div class="lc-content">
-                    <span class="lc-label">{{ tr['phase_02'] }}</span>
-                    <h4>{{ tr['exploitation'] }}</h4>
-                    <p>{{ tr['trigger_the_vulnerability_sql_injection_ssrf_jwt'] }}</p>
-                </div>
-            </div>
-            <div class="lc-connector"></div>
-            <div class="lc-phase glow-border">
-                <div class="lc-dot lc-escalate"></div>
-                <div class="lc-content">
-                    <span class="lc-label">{{ tr['phase_03'] }}</span>
-                    <h4>{{ tr['privilege_escalation'] }}</h4>
-                    <p>{{ tr['move_laterally_escape_containers_escalate_from_user'] }}</p>
-                </div>
-            </div>
-            <div class="lc-connector"></div>
-            <div class="lc-phase glow-border">
-                <div class="lc-dot lc-exfil"></div>
-                <div class="lc-content">
-                    <span class="lc-label">{{ tr['phase_04'] }}</span>
-                    <h4>{{ tr['data_exfiltration'] }}</h4>
-                    <p>{{ tr['extract_sensitive_data_credentials_pii_api_keys'] }}</p>
-                </div>
-            </div>
-            <div class="lc-connector lc-connector-green"></div>
-            <div class="lc-phase lc-phase-defend glow-border">
-                <div class="lc-dot lc-patch"></div>
-                <div class="lc-content">
-                    <span class="lc-label lc-label-green">{{ tr['phase_05'] }}</span>
-                    <h4 class="text-green">{{ tr['patch_harden'] }}</h4>
-                    <p>{{ tr['write_the_fix_deploy_the_patch_our'] }}</p>
-                </div>
-            </div>
+            {% endfor %}
         </div>
     </div>
 </section>

@@ -12,9 +12,11 @@ from app.api import deps
 from app.core.config import settings
 from app.services import google_oidc
 from app.services.account_security import require_admin
+from app.web import landing
 from app.web.i18n import CATALOGS
-from app.db.session import SessionLocal
-from app.services.ai_mentor_quota_service import get_quota_limit
+from app.db.session import SessionLocal, utc_now
+from app.services.ai_mentor_quota_service import get_pro_limit, get_quota_limit
+from app.services.plans import PRO_PRICE
 
 
 def _content_security_policy(request: Request, nonce: str) -> str:
@@ -36,8 +38,12 @@ def _content_security_policy(request: Request, nonce: str) -> str:
     ))
 
 
+def _language(request: Request) -> str:
+    return "ka" if request.cookies.get("language") == "ka" else "en"
+
+
 def _render(templates: Jinja2Templates, template: str, request: Request, **ctx) -> HTMLResponse:
-    lang = "ka" if request.cookies.get("language") == "ka" else "en"
+    lang = _language(request)
     nonce = token_urlsafe(16)
     return templates.TemplateResponse(request, template, {
         "version": settings.VERSION, "mentor_limit": get_quota_limit(),
@@ -92,7 +98,7 @@ def create_pages_router(templates: Jinja2Templates) -> APIRouter:
 
     @router.get("/", response_class=HTMLResponse)
     async def index(request: Request):
-        return _render(templates, "pages/index.html", request)
+        return _render(templates, "pages/index.html", request, labs=landing.summary(_language(request)), pro={"price": PRO_PRICE, "mentor_limit": get_pro_limit()}, year=utc_now().year)
 
     @router.get("/login", response_class=HTMLResponse)
     async def login_page(request: Request):

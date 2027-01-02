@@ -52,7 +52,7 @@ def test_weekly_quota_text(client, monkeypatch, lang):
     monkeypatch.setattr("app.web.pages.get_quota_limit", lambda: 37)
     client.cookies.set("language", lang)
     catalog = CATALOGS[lang]
-    assert client.get("/").text.count(f"37 {catalog['ai_mentor_queries_per_challenge_each_week']}") == 3
+    assert catalog["landing"]["mentor_text"].format(n=37) in client.get("/").text
     assert catalog["email_on_ai_quota_reset"] in client.get("/settings/notifications").text
 
 

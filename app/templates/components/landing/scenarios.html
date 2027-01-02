@@ -1,71 +1,29 @@
-{# ── Scenarios Matrix & Compliance Alignment Section ── #}
+{# ── Labs of the catalog and the security of an account ── #}
+{% set t = tr.landing %}
 <section id="scenarios" class="scenarios-section mesh-bg section-glow-top">
     <div class="intel-container">
         <div class="section-title">
-            <h2>{{ tr['active'] }} <span style="color:var(--primary-prompt);">{{ tr['threat_vectors'] }}</span></h2>
-            <p class="t-mono" style="color:var(--text-muted);">{{ tr['real_world_vulnerability_sandboxes_deployed_on_demand'] }}</p>
+            <h2>{{ t.labs_title }} <span style="color:var(--primary-prompt);">{{ t.labs_accent }}</span></h2>
+            <p class="t-mono" style="color:var(--text-muted);">{{ t.labs_text }}</p>
         </div>
 
         <div class="scenarios-grid">
-            <!-- Scenario 1 -->
+            {% for lab in labs.examples %}
             <div class="scenario-card glow-border">
-                <div class="sc-badge easy">{{ tr['easy'] }}</div>
+                <div class="sc-badge {{ lab.difficulty }}">{{ tr[lab.difficulty] }}</div>
                 <div class="sc-header">
-                    <span class="sc-tag">APPSEC</span>
-                    <span class="sc-cwe">CWE-89</span>
+                    <span class="sc-tag">{{ lab.track }}</span>
+                    <span class="sc-cwe">{{ lab.code }}</span>
+                    <span class="sc-plan{% if not lab.free %} is-pro{% endif %}">{% if lab.free %}{{ t.plan_free }}{% else %}<i class="fas fa-lock"></i> Pro{% endif %}</span>
                 </div>
-                <h3>{{ tr['sql_injection_db_hijack'] }}</h3>
-                <p>{{ tr['audit_an_api_service_to_discover_a'] }}</p>
+                <h3>{{ lab.title }}</h3>
+                <p>{{ lab.text or t.kev_example.format(year=lab.year) }}</p>
                 <div class="sc-footer">
-                    <span class="sc-xp"><i class="fas fa-bolt"></i> +100 XP</span>
-                    <a href="/arena" class="sc-action-btn">{{ tr['deploy_sandbox'] }} <i class="fas fa-play"></i></a>
+                    <span class="sc-xp"><i class="fas fa-bolt"></i> +{{ lab.xp }} XP</span>
+                    <a href="{{ lab.url }}" class="sc-action-btn">{{ tr['open_labs'] }} <i class="fas fa-play"></i></a>
                 </div>
             </div>
-
-            <!-- Scenario 2 -->
-            <div class="scenario-card glow-border">
-                <div class="sc-badge medium">{{ tr['medium'] }}</div>
-                <div class="sc-header">
-                    <span class="sc-tag">AUTH</span>
-                    <span class="sc-cwe">CWE-287</span>
-                </div>
-                <h3>{{ tr['mfa_bypass_account_takeover'] }}</h3>
-                <p>{{ tr['identify_a_logical_flaw_in_an_authentication'] }}</p>
-                <div class="sc-footer">
-                    <span class="sc-xp"><i class="fas fa-bolt"></i> +250 XP</span>
-                    <a href="/arena" class="sc-action-btn">{{ tr['deploy_sandbox'] }} <i class="fas fa-play"></i></a>
-                </div>
-            </div>
-
-            <!-- Scenario 3 -->
-            <div class="scenario-card glow-border">
-                <div class="sc-badge hard">{{ tr['hard'] }}</div>
-                <div class="sc-header">
-                    <span class="sc-tag">INFRASEC</span>
-                    <span class="sc-cwe">CVE-2024-21626</span>
-                </div>
-                <h3>{{ tr['docker_escape_node_hijack'] }}</h3>
-                <p>{{ tr['leverage_runc_file_descriptor_leaks_in_a'] }}</p>
-                <div class="sc-footer">
-                    <span class="sc-xp"><i class="fas fa-bolt"></i> +500 XP</span>
-                    <a href="/arena" class="sc-action-btn">{{ tr['deploy_sandbox'] }} <i class="fas fa-play"></i></a>
-                </div>
-            </div>
-
-            <!-- Scenario 4 -->
-            <div class="scenario-card glow-border">
-                <div class="sc-badge hard">{{ tr['hard'] }}</div>
-                <div class="sc-header">
-                    <span class="sc-tag">KEV</span>
-                    <span class="sc-cwe">CVE-2024-1709</span>
-                </div>
-                <h3>{{ tr['live_cisa_kev_threat'] }}</h3>
-                <p>{{ tr['analyze_and_mitigate_an_active_zero_day'] }}</p>
-                <div class="sc-footer">
-                    <span class="sc-xp"><i class="fas fa-bolt"></i> +600 XP</span>
-                    <a href="/arena" class="sc-action-btn">{{ tr['deploy_sandbox'] }} <i class="fas fa-play"></i></a>
-                </div>
-            </div>
+            {% endfor %}
         </div>
     </div>
 </section>
@@ -73,34 +31,20 @@
 <section id="platform-security" class="compliance-section mesh-bg section-glow-top">
     <div class="intel-container">
         <div class="section-title">
-            <h2>{{ tr['platform'] }} <span style="color:var(--primary-infra);">{{ tr['security'] }}</span> {{ tr['access'] }}</h2>
-            <p class="t-mono" style="color:var(--text-muted);">{{ tr['military_grade_authentication_and_strict_operational_security'] }}</p>
+            <h2>{{ t.security_title }} <span style="color:var(--primary-infra);">{{ t.security_accent }}</span></h2>
+            <p class="t-mono" style="color:var(--text-muted);">{{ t.security_text }}</p>
         </div>
 
         <div class="compliance-grid">
+            {% for icon, title, text in [
+                ('fa-shield-halved', t.two_factor, t.two_factor_text), ('fa-fingerprint', t.passkeys, t.passkeys_text),
+                ('fa-desktop', t.sessions, t.sessions_text), ('fa-key', t.own_data, t.own_data_text)] %}
             <div class="comp-box glow-border">
-                <div class="comp-icon"><i class="fas fa-envelope-open-text"></i></div>
-                <h4>{{ tr['email_otp_2fa'] }}</h4>
-                <p>{{ tr['protect_operator_accounts_with_multi_factor_authentication'] }}</p>
+                <div class="comp-icon"><i class="fas {{ icon }}"></i></div>
+                <h4>{{ title }}</h4>
+                <p>{{ text }}</p>
             </div>
-            
-            <div class="comp-box glow-border">
-                <div class="comp-icon"><i class="fas fa-key"></i></div>
-                <h4>{{ tr['strict_password_policy'] }}</h4>
-                <p>{{ tr['enforced_bcrypt_hashing_with_continuous_verification_for'] }}</p>
-            </div>
-
-            <div class="comp-box glow-border">
-                <div class="comp-icon"><i class="fas fa-satellite-dish"></i></div>
-                <h4>{{ tr['active_session_enforcement'] }}</h4>
-                <p>{{ tr['monitor_and_terminate_concurrent_active_sessions_globally'] }}</p>
-            </div>
-
-            <div class="comp-box glow-border">
-                <div class="comp-icon"><i class="fas fa-shield-halved"></i></div>
-                <h4>{{ tr['secure_websocket_terminal'] }}</h4>
-                <p>{{ tr['all_interactive_arena_shells_are_secured_by'] }}</p>
-            </div>
+            {% endfor %}
         </div>
     </div>
 </section>

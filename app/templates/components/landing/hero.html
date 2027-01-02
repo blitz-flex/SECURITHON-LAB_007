@@ -1,26 +1,23 @@
 {# ── Hero Section ── #}
+{% set t = tr.landing %}
 <section class="hero mesh-bg" style="text-align: center;">
     <div class="hero-container" style="display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 860px; margin: 0 auto;">
         <div class="hero-content" style="display: flex; flex-direction: column; align-items: center;">
-            
-
             <h1 class="hero-title" style="text-align: center;">
-                {{ tr['deploy_secure_sandboxes'] }}<br>
-                <span class="text-gradient">{{ tr['defend_real_infrastructure'] }}</span>
+                {{ t.hero_title }}<br>
+                <span class="text-gradient">{{ t.hero_accent }}</span>
             </h1>
-            <p class="hero-desc" style="max-width: 680px; margin-left: auto; margin-right: auto; text-align: center;">
-                {{ tr['interactive_websocket_terminal_live_ai_mentor_patch'] }}
-            </p>
+            <p class="hero-desc" style="max-width: 680px; margin-left: auto; margin-right: auto; text-align: center;">{{ t.hero_text }}</p>
             <div class="hero-actions" style="justify-content: center;">
-                <a href="/register" class="btn btn-primary"><i class="fas fa-terminal"></i> {{ tr['access_terminal'] }}</a>
-                <a href="#intel" class="btn btn-secondary"><i class="fas fa-chevron-down"></i> {{ tr['explore_tracks'] }}</a>
+                <a href="/register" class="btn btn-primary"><i class="fas fa-user-plus"></i> {{ t.register }}</a>
+                <a href="#scenarios" class="btn btn-secondary"><i class="fas fa-chevron-down"></i> {{ t.see_labs }}</a>
             </div>
 
             <div class="security-trust-indicators" style="justify-content: center;">
-                <span><i class="fas fa-lock"></i> {{ tr['isolated_sandbox'] }}</span>
-                <span><i class="fas fa-bug"></i> {{ tr['real_vulnerabilities'] }}</span>
-                <span><i class="fas fa-bolt"></i> {{ tr['live_attack_tests'] }}</span>
-                <span><i class="fas fa-code"></i> {{ tr['write_real_fixes'] }}</span>
+                <span><i class="fas fa-code"></i> {{ t.appsec_labs.format(n=labs.appsec) }}</span>
+                <span><i class="fas fa-bug"></i> {{ t.kev_records }}</span>
+                <span><i class="fas fa-robot"></i> {{ t.mentor }}</span>
+                <span><i class="fas fa-globe"></i> {{ t.languages }}</span>
             </div>
         </div>
     </div>
