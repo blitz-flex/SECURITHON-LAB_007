@@ -18,6 +18,8 @@ def test_markdown_links_allow_only_safe_protocols():
             sanitizeMarkdownUrl('vbscript:msgbox(1)') === null,
             !formatMarkdown('[x](javascript:alert(1))').includes('href='),
             formatMarkdown('[x](https://example.com)').includes('href="https://example.com"'),
+            formatMarkdown('a\\n```python\\nf(**x)\\ng(**y)\\n```\\nb').includes('<code>f(**x)\\ng(**y)</code></pre></div>b'),
+            !formatMarkdown('```\\n<img src=x>\\n```').includes('<img'),
         ];
         if (!checks.every(Boolean)) process.exit(1);
     """

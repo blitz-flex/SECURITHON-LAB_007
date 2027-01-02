@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app import schemas
 from app.api import deps
-from app.api.v1.endpoints.auth import start_account_session
+from app.api.v1.endpoints.auth import note_refusal, require_second_factor, start_account_session
 from app.core.config import settings
 from app.core.security import NO_PASSWORD
 from app.crud import user as user_crud
@@ -137,6 +137,7 @@ def _sign_in(db, request: Request, claims: dict) -> RedirectResponse:
         registration.require_open()
         return _continue_signup(db, claims)
     if not user.is_active:
+        note_refusal(db, request, user, "blocked")
         return _back("signin", "ACCOUNT_INACTIVE")
     method = security.method_for(db, user)
     if method:
@@ -197,7 +198,7 @@ def second_factor(data: schemas.user.SecondFactor, request: Request, response: R
         raise HTTPException(400, "GOOGLE_SIGN_IN_EXPIRED")
     method = security.method_for(db, user)
     if method:
-        security.check_second_factor(db, user, method, data.code)
+        require_second_factor(db, request, user, method, data.code)
     security.consume_challenge(db, identifier, _MFA)
     issued = start_account_session(db, request, response, user)
     _forget(response)

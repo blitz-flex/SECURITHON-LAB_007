@@ -22,13 +22,16 @@ EMAIL_KEYS = {
     "rank": "email_rank",
     "quota": "email_ai_quota",
     "maintenance": "email_maintenance",
+    "message": "email_messages",
 }
+MAX_DETAIL = AccountNotification.detail.type.length
 DEFAULT_PREFERENCES = {
     "email_security": True,
     "email_labs": False,
     "email_rank": False,
     "email_ai_quota": False,
     "email_maintenance": False,
+    "email_messages": True,
     "in_app_alerts": True,
 }
 SECURITY_ALERTS = frozenset({
@@ -94,6 +97,7 @@ def notification_text(event, lang):
     destination = {
         "security": "/settings/security", "labs": "/appsec" if event.detail == "appsec" else "/arena",
         "rank": "/leaderboard", "quota": "/arena", "maintenance": "/dashboard",
+        "message": f"/settings/support?ticket={(event.dedupe or '').partition(':')[2]}",
     }[event.kind]
     message_key = f"notice_{event.kind}_message"
     if event.kind == "labs" and event.detail == "infra":

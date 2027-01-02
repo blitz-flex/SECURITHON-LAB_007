@@ -498,8 +498,11 @@
                     if (latencyEl) latencyEl.innerText = `${latency}ms`;
                     if (apiStatusEl) apiStatusEl.innerText = res.status < 500 ? 'ONLINE' : 'DEGRADED';
 
-                    if (res.ok && admin && sandboxEl) {
-                        const stats = await res.json();
+                    const stats = res.ok ? await res.json() : null;
+                    // The admin console draws from this one: a second request would spoil the processor's average.
+                    document.dispatchEvent(new CustomEvent('systemStats', { detail: { stats, status: res.status } }));
+
+                    if (stats && sandboxEl) {
                         if (typeof stats.active_sandboxes === 'number') {
                             sandboxEl.innerText = stats.active_sandboxes.toLocaleString();
                         }
@@ -519,6 +522,7 @@
                     }
                 } catch (e) {
                     if (apiStatusEl) apiStatusEl.innerText = navigator.onLine ? 'DEGRADED' : 'OFFLINE';
+                    document.dispatchEvent(new CustomEvent('systemStats', { detail: { stats: null, status: 0 } }));
                 }
             }
 

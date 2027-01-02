@@ -6,7 +6,7 @@ import { handleActions } from '../utils/actions.js';
 import { initAccountSecurity, loadAccountSecurity, requestEmailCode, requestSecurityFactor } from './accountSecurity.js?v=5';
 
 import { PASSWORD_RULES } from '../utils/passwordPolicy.js';
-import { loadSupport } from './support.js?v=2';
+import { loadSupport } from './support.js?v=3';
 
 const sections = {
     preferences: { title: ui.preferences_title, desc: '' },

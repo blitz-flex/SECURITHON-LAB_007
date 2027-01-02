@@ -21,8 +21,11 @@ PLATFORM_CONFIG: dict[str, Any] = {
     "session_timeout": 30,
     "max_login_attempts": 5,
     "enforce_2fa": False,
+    "mentor_weekly_limit": 30,
 }
-_INTEGER_RANGES = {"session_timeout": (1, 1440), "max_login_attempts": (1, 20)}
+_DEFAULTS = dict(PLATFORM_CONFIG)
+MENTOR_LIMITS = (0, 1000)  # questions a week for each lab; with 0 the mentor does not answer
+_INTEGER_RANGES = {"session_timeout": (1, 1440), "max_login_attempts": (1, 20), "mentor_weekly_limit": MENTOR_LIMITS}
 _MAX_TEXT = 500
 
 
@@ -42,6 +45,12 @@ def invalid_keys(changes: dict[str, Any]) -> list[str]:
 def load(db: Session) -> None:
     stored = {row.key: json.loads(row.value) for row in db.query(PlatformSetting)}
     PLATFORM_CONFIG.update({key: value for key, value in stored.items() if not invalid_keys({key: value})})
+
+
+def reload(db: Session) -> None:
+    """After the database was replaced: what it does not mention goes back to the default."""
+    PLATFORM_CONFIG.update(_DEFAULTS)
+    load(db)
 
 
 def update(db: Session, changes: dict[str, Any]) -> None:

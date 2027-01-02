@@ -1,82 +1,53 @@
-<!-- Tab: Settings -->
-<div id="tab-settings" class="tab-content {% if active_admin_tab == 'settings' %}active{% endif %}">
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
-        
-        <!-- Section 1: Core Platform -->
-        <div class="glass-panel">
-            <div class="panel-header">
-                <h2><i class="fas fa-cogs"></i> {{ tr['core_platform_config'] }}</h2>
-            </div>
-            <div class="panel-content">
-                <div style="display: flex; flex-direction: column; gap: 20px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-                        <div>
-                            <div style="font-size: 0.85rem; color: #fff; font-weight: 600;">{{ tr['maintenance_mode'] }}</div>
-                            <div style="font-size: 0.65rem; color: var(--text-muted);">{{ tr['restrict_access_to_all_non_admin_users'] }}</div>
-                        </div>
-                        <input type="checkbox" id="config-maintenance" class="admin-toggle">
-                    </div>
-
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-                        <div>
-                            <div style="font-size: 0.85rem; color: #fff; font-weight: 600;">{{ tr['open_registration'] }}</div>
-                            <div style="font-size: 0.65rem; color: var(--text-muted);">{{ tr['allow_new_operatives_to_join_the_lab'] }}</div>
-                        </div>
-                        <input type="checkbox" id="config-registration" checked class="admin-toggle">
-                    </div>
-
-                    <div class="form-group">
-                        <label>{{ tr['system_language_locale'] }}</label>
-                        <select id="config-language" style="background: rgba(0,0,0,0.3);">
-                            <option value="English (US) - UTF-8">{{ tr['english_us_utf_8'] }}</option>
-                            <option value="English (UK) - UTF-8">{{ tr['english_uk_utf_8'] }}</option>
-                            <option value="Developer Debug Mode">{{ tr['developer_debug_mode'] }}</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Section 2: Security & Access -->
-        <div class="glass-panel">
-            <div class="panel-header">
-                <h2><i class="fas fa-user-lock"></i> {{ tr['security_access_control'] }}</h2>
-            </div>
-            <div class="panel-content">
-                <div class="form-group">
-                    <label>{{ tr['admin_session_timeout_minutes'] }}</label>
-                    <input type="number" id="config-session-timeout" value="30" style="font-family: var(--font-data);">
-                </div>
-                <div class="form-group">
-                    <label>{{ tr['max_login_attempts_before_lockout'] }}</label>
-                    <input type="number" id="config-max-login" value="5" style="font-family: var(--font-data);">
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(239, 68, 68, 0.05); border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.1);">
-                    <div>
-                        <div style="font-size: 0.85rem; color: var(--danger); font-weight: 600;">{{ tr['enforce_2fa_for_admin'] }}</div>
-                        <div style="font-size: 0.65rem; color: var(--text-muted);">{{ tr['requires_biometric_or_otp_verification'] }}</div>
-                    </div>
-                    <input type="checkbox" id="config-enforce-2fa" class="admin-toggle">
-                </div>
-            </div>
-        </div>
-
-        <!-- Section 3: Global Communications -->
-        <div class="glass-panel" style="grid-column: span 2;">
-            <div class="panel-header">
-                <h2><i class="fas fa-bullhorn"></i> {{ tr['global_system_announcement'] }}</h2>
-            </div>
-            <div class="panel-content">
-                <div class="form-group">
-                    <label>{{ tr['broadcast_message_displayed_on_all_dashboards'] }}</label>
-                    <textarea id="config-announcement" rows="3" placeholder="{{ tr['enter_urgent_system_message_here'] }}" style="background: rgba(0,0,0,0.3); border-color: rgba(255,255,255,0.05); color: #fff;"></textarea>
-                </div>
-                <div style="display: flex; gap: 16px;">
-                    <button class="btn btn-primary" id="btn-save-settings" style="flex: 1;"><i class="fas fa-save"></i> {{ tr['commit_system_changes'] }}</button>
-                    <button class="btn btn-secondary" id="btn-clear-announcement" style="flex: 0.3;"><i class="fas fa-eraser"></i> {{ tr['clear_banner'] }}</button>
-                </div>
-            </div>
-        </div>
-
+<section class="view" id="view-settings" {% if active_admin_tab != 'settings' %}hidden{% endif %}>
+    {% call heading('settings', tr.console.settings) %}
+    <button type="button" class="key" data-action="revertSettings" data-press="z" id="settingsRevert" disabled><kbd>z</kbd>{{ tr.console.revert }}</button>
+    <button type="button" class="key is-main" data-action="saveSettings" data-press="s" id="settingsSave" disabled><kbd>s</kbd>{{ tr.console.save }}</button>
+    {% endcall %}
+    <div class="view-body settings">
+        <div id="settingsState"></div>
+        <p class="settings-last" id="settingsLast"></p>
+        <form id="settingsForm" hidden novalidate>
+            <fieldset class="pane">
+                <legend>{{ tr.console.access }}</legend>
+                <label class="setting">
+                    <span><b>{{ tr.console.set_registration }}</b><small>{{ tr.console.set_registration_note }}</small></span>
+                    <input type="checkbox" role="switch" name="allow_registration">
+                </label>
+                <label class="setting">
+                    <span><b>{{ tr.console.set_two_factor }}</b><small>{{ tr.console.set_two_factor_note }}</small><small class="is-warning" id="ownFactorNote"></small></span>
+                    <input type="checkbox" role="switch" name="enforce_2fa">
+                </label>
+                <label class="setting">
+                    <span><b>{{ tr.console.set_attempts }}</b><small>{{ tr.console.set_attempts_note }}</small></span>
+                    <input type="number" name="max_login_attempts" min="1" max="20" step="1" required inputmode="numeric">
+                </label>
+                <label class="setting">
+                    <span><b>{{ tr.console.set_timeout }}</b><small>{{ tr.console.set_timeout_note }}</small></span>
+                    <input type="number" name="session_timeout" min="1" max="1440" step="1" required inputmode="numeric">
+                </label>
+            </fieldset>
+            <fieldset class="pane">
+                <legend>{{ tr.console.mentor }}</legend>
+                <label class="setting">
+                    <span><b>{{ tr.console.set_mentor_limit }}</b><small>{{ tr.console.set_mentor_limit_note }}</small></span>
+                    <input type="number" name="mentor_weekly_limit" min="0" max="1000" step="1" required inputmode="numeric">
+                </label>
+            </fieldset>
+            <fieldset class="pane is-risky">
+                <legend>{{ tr.console.maintenance }}</legend>
+                <label class="setting">
+                    <span><b>{{ tr.console.set_maintenance }}</b><small>{{ tr.console.set_maintenance_note }}</small></span>
+                    <input type="checkbox" role="switch" name="maintenance_mode">
+                </label>
+            </fieldset>
+            <fieldset class="pane">
+                <legend>{{ tr.console.announcement }}</legend>
+                <label class="setting is-wide">
+                    <span><b>{{ tr.console.set_announcement }}</b><small>{{ tr.console.set_announcement_note }}</small></span>
+                    <textarea name="global_announcement" rows="3" maxlength="500" placeholder="{{ tr.console.announcement_example }}"></textarea>
+                    <small class="counter" id="announcementLength"></small>
+                </label>
+            </fieldset>
+        </form>
     </div>
-</div>
+</section>

@@ -20,7 +20,7 @@ from app.api.v1.endpoints.admin.shared import PLATFORM_CONFIG
 from app.core import security
 from app.core.config import settings
 from app.db.session import get_db, utc_now
-from app.services import account_security, account_sessions, registration
+from app.services import account_security, account_sessions, registration, sign_in_log
 
 router = APIRouter()
 
@@ -65,17 +65,34 @@ def login_access_token(
         address=deps.client_address(request),
         maximum=int(PLATFORM_CONFIG["max_login_attempts"]),
     ):
+        note_refusal(db, request, db_user, "password" if db_user else "unknown")
         raise HTTPException(status_code=400, detail="Incorrect username or password")
 
     if not db_user.is_active:
+        note_refusal(db, request, db_user, "blocked")
         raise HTTPException(400, "Inactive user")
 
     method = account_security.method_for(db, db_user)
     if method:
         if not x_mfa_code:
             raise HTTPException(400, account_security.ask_for_second_factor(db, db_user, method))
-        account_security.check_second_factor(db, db_user, method, x_mfa_code)
+        require_second_factor(db, request, db_user, method, x_mfa_code)
     return start_account_session(db, request, response, db_user)
+
+
+def note_refusal(db, request: Request, user, reason: str) -> None:
+    """Administrators see who was refused and why; the person signing in only hears what they always did."""
+    sign_in_log.record(db, user, reason, address=deps.client_address(request),
+                       agent=request.headers.get("user-agent", ""))
+
+
+def require_second_factor(db, request: Request, user, method: str, code: str) -> None:
+    try:
+        account_security.check_second_factor(db, user, method, code)
+    except HTTPException as refusal:
+        if refusal.status_code == 400:
+            note_refusal(db, request, user, "second_factor")
+        raise
 
 
 def start_account_session(db, request, response, user):

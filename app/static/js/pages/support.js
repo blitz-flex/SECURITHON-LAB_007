@@ -11,6 +11,7 @@ let tickets = [];
 let next;
 let loadedPages = 1;
 let openStaff = false;
+let openTicket = 0;  // the conversation that a notice leads to
 
 async function request(path = '', method = 'GET', data) {
     const url = new URL(endpoint + path, window.location.origin);
@@ -181,6 +182,14 @@ async function refreshSupport() {
         openStaff = false;
         return showInbox(true);
     }
+    if (openTicket) {
+        const id = openTicket;
+        openTicket = 0;
+        return run(async () => {
+            await loadList();
+            renderThread(await request('/' + id));
+        });
+    }
     const version = revision;
     refreshing = true;
     try {
@@ -206,7 +215,9 @@ async function refreshSupport() {
 export function loadSupport() {
     if (!initialized) {
         initialized = true;
-        openStaff = new URLSearchParams(location.search).get('inbox') === '1';
+        const params = new URLSearchParams(location.search);
+        openStaff = params.get('inbox') === '1';
+        openTicket = Number(params.get('ticket')) || 0;
         const showStaff = user => { element('staff').hidden = !user?.is_superuser; };
         showStaff(window.currentUser);
         document.addEventListener('userLoaded', event => {

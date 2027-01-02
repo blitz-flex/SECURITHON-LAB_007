@@ -325,6 +325,8 @@
         height: 100%;
     }
     
+    html:not(.is-admin-mode) .mobile-tab.admin-only { display: none; }
+
     .mobile-tab i {
         font-size: 1.1rem;
     }

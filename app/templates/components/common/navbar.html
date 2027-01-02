@@ -116,5 +116,8 @@
         <i class="fas fa-database"></i>
         <span>{{ tr['archive'] }}</span>
     </a>
-    <!-- Admin Link for mobile will be handled dynamically or in settings -->
+    <a href="/admin" class="mobile-tab admin-only {% if active_page == 'admin' %}active{% endif %}">
+        <i class="fas fa-terminal"></i>
+        <span>{{ tr['admin_occ'] }}</span>
+    </a>
 </nav>

@@ -1,0 +1,40 @@
+{# What the sections of the admin console are built from. #}
+
+{% macro heading(name, title) %}
+<header class="view-head">
+    <h1 tabindex="-1"><span class="path" aria-hidden="true"><span class="host"><b class="whoami">admin</b>@securithon:</span><i>~/admin/</i></span>{{ title }}</h1>
+    <div class="view-keys">{{ caller() }}</div>
+</header>
+<div class="view-ask" id="{{ name }}HeadAsk"></div>
+{% endmacro %}
+
+{# A search over the listing called `name`; the caller adds its filters. What stands out in it goes into `notice`. #}
+{% macro search(name, title, placeholder, notice='') %}
+<div class="pane query" role="search" aria-label="{{ title }}">
+    <h2>{{ title }}</h2>
+    <output class="aside" id="{{ name }}Found"></output>
+    <label class="query-text"><kbd aria-hidden="true">/</kbd><input type="search" data-list="{{ name }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}" autocomplete="off" spellcheck="false"></label>
+    <div class="query-filters">{{ caller() }}</div>
+    {% if notice %}<div class="query-notice" id="{{ notice }}"></div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro filter(name, key, label, any, options=()) %}
+<label class="query-filter"><span>{{ label }}:</span><select id="{{ name }}-{{ key }}" data-list="{{ name }}" data-filter="{{ key }}">
+    <option value="">{{ any }}</option>
+    {% for value, text in options %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+</select></label>
+{% endmacro %}
+
+{# With `bulk` its rows can be ticked: what can be done with them stands above the table. #}
+{% macro listing(name, title, hint='', bulk=false) %}
+<div class="pane list">
+    <h2>{{ title }}</h2>
+    {% if hint %}<p class="aside">{{ hint }}</p>{% endif %}
+    {% if bulk %}<div class="list-bulk" id="{{ name }}Bulk"></div>{% endif %}
+    <div class="list-scroll" id="{{ name }}Scroll" data-scroll="{{ name }}">
+        <table aria-label="{{ title }}"><thead id="{{ name }}Head"></thead><tbody id="{{ name }}Rows"></tbody></table>
+    </div>
+    <div class="list-foot" id="{{ name }}Foot"></div>
+</div>
+{% endmacro %}

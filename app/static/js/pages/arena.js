@@ -8,7 +8,7 @@ import { localizeLab } from '../utils/labLocale.js';
 import { Arena } from '../modules/arena.js?v=49';
 import { Terminal } from '../modules/terminal.js?v=24';
 import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js?v=2';
-import { formatMarkdown } from '../utils/markdown.js?v=1';
+import { formatMarkdown } from '../utils/markdown.js?v=2';
 import { intelCardMarkup } from '../utils/intelCard.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -594,7 +594,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const actionItems = document.querySelectorAll('.mentor-action-item');
         const modeBadge = document.getElementById('ai-mode-badge');
 
-        let currentMode = "step_by_step";
+        let currentMode = "socratic";  // plain conversation; the menu changes how the mentor explains
 
         const standbyMarkup = chatMessages.innerHTML;
         chatMessages.addEventListener('click', event => {
@@ -633,7 +633,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         function normalizeQuota(quota) {
-            const limit = Number(quota?.limit) || DEFAULT_QUOTA_LIMIT;
+            const limit = Number(quota?.limit ?? DEFAULT_QUOTA_LIMIT);  // 0 when it is switched off
             const used = Math.max(0, Number(quota?.used) || 0);
             return {
                 used,
@@ -725,7 +725,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const waiting = pending.has(activeKey);
             input.disabled = sendBtn.disabled = overQuota || waiting;
-            input.placeholder = overQuota ? ui.quota_exceeded_for_this_task : ui.ask_mentor;
+            input.placeholder = !effLimit ? ui.mentor_switched_off : overQuota ? ui.quota_exceeded_for_this_task : ui.ask_mentor;
             if (newChatBtn) newChatBtn.disabled = waiting || pending.has(historyPrefix + challengeId);
             typingIndicator.classList.toggle('hidden', !waiting);
             statusDot?.classList.toggle('active-typing', waiting);
@@ -733,7 +733,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // ── Quota Exceeded Banner ──
             const banner = document.getElementById('ai-quota-banner');
-            if (banner) banner.classList.toggle('hidden', !overQuota);
+            if (banner) {
+                const reason = banner.querySelector('span');
+                reason.dataset.reached ??= reason.textContent;
+                reason.textContent = effLimit ? reason.dataset.reached : ui.mentor_switched_off;
+                banner.classList.toggle('hidden', !overQuota);
+            }
         }
 
         if (statusDot) {
@@ -1096,7 +1101,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             msgEl.querySelector('.message-content').innerHTML = formatMarkdown(text);
             chatMessages.appendChild(msgEl);
             if (!reveal) {
-                scrollToBottom();
+                // At once: an answer may come before a smooth movement has arrived.
+                chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'instant' });
             } else if (wasNearBottom) {
                 chatMessages.scrollTo({
                     top: Math.min(msgEl.offsetTop - 16, chatMessages.scrollHeight - chatMessages.clientHeight),

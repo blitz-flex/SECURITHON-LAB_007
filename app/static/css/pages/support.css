@@ -100,6 +100,7 @@
     background: currentColor;
 }
 .support-status[data-state="open"] { color: var(--set-warning); }
+.support-status[data-state="notice"],
 .support-status[data-state="answered"] { color: var(--set-secondary); }
 .support-status[data-state="resolved"] { color: var(--support-accent); }
 

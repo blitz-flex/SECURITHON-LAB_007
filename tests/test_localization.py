@@ -9,6 +9,23 @@ from app.api.v1.endpoints.appsec import load_appsec_curriculum
 from app.web.i18n import CATALOGS, georgian_situation_report
 
 
+def _placeholders(table):
+    """The names that a text is filled with, for every text of a nested table."""
+    return {key: _placeholders(text) if isinstance(text, dict) else set(re.findall(r"\{(\w+)\}", text)) for key, text in table.items()}
+
+
+def test_admin_console_has_every_text_it_asks_for():
+    app = Path(__file__).parents[1] / "app"
+    en, ka = [json.loads((app / "locales" / f"{lang}.json").read_text(encoding="utf-8"))["console"] for lang in ("en", "ka")]
+    assert _placeholders(en) == _placeholders(ka)
+    asked = set()
+    for source in [app / "templates/pages/admin.html", *app.glob("templates/components/admin/*.html")]:
+        asked |= set(re.findall(r"tr\.console\.(\w+)", source.read_text(encoding="utf-8")))
+    for source in app.glob("static/js/pages/admin/*.js"):
+        asked |= set(re.findall(r"(?:\bt\(|label: )'(\w+)'", source.read_text(encoding="utf-8")))
+    assert len(asked) > 150 and asked <= en.keys()
+
+
 def test_translation_coverage():
     root = Path(__file__).parents[1] / "app" / "locales"
     en, ka = [json.loads((root / f"{lang}.json").read_text()) for lang in ("en", "ka")]

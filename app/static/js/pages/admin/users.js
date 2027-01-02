@@ -1,462 +1,257 @@
-/* Admin — User / Fleet Management */
-import { fetchWithAuth, showToast, refusalText, escapeHtml } from './shared.js?v=3';
-import { loadAccountAvatar, loadAccountAvatars } from '../../utils/avatars.js?v=4';
+/* Admin: accounts, their sessions and what can be done with them. */
+import { handleActions } from '../../utils/actions.js';
+import { attemptsTable, fetchAttempts, ofStudent, solvedIn } from './attempts.js?v=1';
+import { fetchResults, fetchUsers, forgetResults, known, labLink } from './data.js?v=3';
+import { Listing } from './listing.js?v=4';
+import { ask } from './prompt.js?v=3';
+import { Refusal, ago, api, facts, html, jump, moment, number, saveTable, showToast, stamp, t, tags } from './shared.js?v=6';
 
-let allUsers = [];
-let selectedUserIds = new Set();
-let sortColumn = null;
-let sortDirection = 'asc';
+export const every = 15;
 
-export async function loadFleet() {
-    const res = await fetchWithAuth('/api/v1/admin/users');
-    if (!res.ok) return;
-    allUsers = await res.json();
+const own = user => user.name === localStorage.getItem('username');
+const role = user => t(user.admin ? 'role_admin' : 'role_student');
 
-    // Calculate OCC dashboard statistics
-    const totalOps = allUsers.length;
-    const totalXP = allUsers.reduce((sum, u) => sum + (u.points || 0), 0);
-    const avgXP = totalOps > 0 ? Math.round(totalXP / totalOps) : 0;
+const address = user => html`${user.ip || '—'}${user.sharing > 1 && html`<span class="is-warning" title="${t('shared_address_title', { n: user.sharing })}"> ×${user.sharing}</span>`}`;
 
-    const totalOpsEl = document.getElementById('stat-total-operatives');
-    const totalXPEl = document.getElementById('stat-total-xp');
-    const avgXPEl = document.getElementById('stat-avg-xp');
+const DAY = 24 * 60 * 60 * 1000;
+const unseen = days => ({ seen }) => seen && Date.now() - seen > days * DAY;
+const SEEN = { day: ({ seen }) => seen && Date.now() - seen <= DAY, week: unseen(7), month: unseen(30), out: ({ seen }) => !seen };
 
-    if (totalOpsEl) totalOpsEl.innerText = totalOps;
-    if (totalXPEl) totalXPEl.innerText = totalXP.toLocaleString();
-    if (avgXPEl) avgXPEl.innerText = avgXP.toLocaleString();
+/** What the list of accounts leaves out is asked for once a row is opened. */
+const more = new Map();
 
-    // Render table with active sorting & filtering preserved
-    renderFleetTable(getFilteredAndSortedUsers());
-}
-
-function fleetRank(user) {
-    return user.is_superuser ? 'admin' : (user.points > 1000 ? 'elite' : 'recruit');
-}
-
-function getFilteredAndSortedUsers() {
-    let result = [...allUsers];
-
-    // Filter by search query if present
-    const searchInput = document.getElementById('fleetSearch');
-    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-    if (query) {
-        result = result.filter(u => {
-            const rank = fleetRank(u);
-            const status = u.is_active ? 'active' : 'banned';
-            return u.username.toLowerCase().includes(query) || 
-                   rank.includes(query) || ui[rank].toLowerCase().includes(query) ||
-                   status.includes(query) || (u.is_active ? ui.active : ui.user_banned).toLowerCase().includes(query) ||
-                   String(u.points).includes(query);
-        });
+async function lookUp({ id }) {
+    const attempts = fetchAttempts(ofStudent(id), list);
+    try {
+        const [account] = await Promise.all([api(`/admin/users/${id}`), fetchResults()]);  // these know the titles of the labs
+        more.set(id, { ...account, since: moment(account.registered_at) });
+    } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
     }
-
-    // Sort by selected column
-    if (sortColumn) {
-        result.sort((a, b) => {
-            let valA, valB;
-            if (sortColumn === 'rank') {
-                const getRankVal = u => u.is_superuser ? 3 : (u.points > 1000 ? 2 : 1);
-                valA = getRankVal(a);
-                valB = getRankVal(b);
-            } else if (sortColumn === 'last_active') {
-                const timeA = a.last_active ? new Date(String(a.last_active).endsWith('Z') ? a.last_active : a.last_active + 'Z').getTime() : 0;
-                const timeB = b.last_active ? new Date(String(b.last_active).endsWith('Z') ? b.last_active : b.last_active + 'Z').getTime() : 0;
-                return sortDirection === 'asc' ? timeA - timeB : timeB - timeA;
-            } else {
-                valA = a[sortColumn];
-                valB = b[sortColumn];
-            }
-
-            if (typeof valA === 'string') {
-                return sortDirection === 'asc' ? valA.localeCompare(valB || '') : (valB || '').localeCompare(valA || '');
-            } else if (typeof valA === 'boolean') {
-                const numA = valA ? 1 : 0;
-                const numB = valB ? 1 : 0;
-                return sortDirection === 'asc' ? numA - numB : numB - numA;
-            } else {
-                return sortDirection === 'asc' ? (valA || 0) - (valB || 0) : (valB || 0) - (valA || 0);
-            }
-        });
-    }
-
-    return result;
+    list.refresh();
+    await attempts;
 }
 
-export function sortFleet(column) {
-    if (sortColumn === column) {
-        sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
-    } else {
-        sortColumn = column;
-        sortDirection = 'asc';
-    }
-
-    // Update table header sort indicators
-    ['username', 'rank', 'points', 'is_active', 'last_active'].forEach(col => {
-        const iconEl = document.getElementById(`sort-${col}-icon`);
-        if (iconEl) {
-            if (col === sortColumn) {
-                iconEl.innerText = sortDirection === 'asc' ? '▲' : '▼';
-                iconEl.style.opacity = '1';
-                iconEl.style.color = 'var(--primary)';
-            } else {
-                iconEl.innerText = '↕';
-                iconEl.style.opacity = '0.4';
-                iconEl.style.color = '';
-            }
-        }
-    });
-
-    renderFleetTable(getFilteredAndSortedUsers());
+function limit({ limit: n, own_limit: own, used }) {
+    return `${n ? t('limit_of', { n }) : t('limit_off')} · ${t(own === null ? 'limit_common' : 'limit_own')}. ${t('limit_used', { n: used })}`;
 }
 
-export function initFleetSearch() {
-    document.getElementById('fleetSearch')?.addEventListener('input', () => {
-        renderFleetTable(getFilteredAndSortedUsers());
-    });
-}
+/** What can be done with several accounts at once, for which of them, and how the server calls it. */
+const TOGETHER = {
+    block: { name: 'deactivate', suits: user => !user.blocked },
+    unblock: { name: 'activate', suits: user => user.blocked },
+    reset_xp: { name: 'reset_xp', suits: () => true },
+};
+const reachable = user => !user.blocked;  // whoever is blocked could not read a message
 
-const relativeTime = new Intl.RelativeTimeFormat(document.documentElement.lang);
+const messageKey = user => html`<button type="button" class="key" data-action="askMessage" data-key="${user.id}" data-press="m"><kbd>m</kbd>${t('message')}</button>`;
+const limitKey = user => html`<button type="button" class="key" data-action="askLimit" data-key="${user.id}" data-press="l"><kbd>l</kbd>${t('mentor_limit')}</button>`;
+const key = (user, step, press, risky = true) => html`
+    <button type="button" class="key ${risky && 'is-risky'}" data-action="askAccount" data-key="${user.id}" data-step="${step}" data-press="${press}"><kbd>${press}</kbd>${t(step)}</button>`;
 
-function formatTimeAgo(isoString) {
-    if (!isoString) return ui.never_seen;
-    const date = new Date(isoString.endsWith('Z') ? isoString : isoString + 'Z');
-    const now = new Date();
-    const diffSec = Math.floor((now - date) / 1000);
-    if (diffSec < 60) return ui.just_now;
-    const [unit, seconds] = diffSec < 3600 ? ['minute', 60] : diffSec < 86400 ? ['hour', 3600] : ['day', 86400];
-    return relativeTime.format(-Math.floor(diffSec / seconds), unit);
-}
-
-function renderFleetTable(users) {
-    const listContainer = document.getElementById('fleet-body-list');
-    if (!listContainer) return;
-
-    // Remove skeleton on first real render
-    const skeleton = document.getElementById('fleet-skeleton');
-    if (skeleton) skeleton.remove();
-
-    if (users.length === 0) {
-        listContainer.innerHTML = `
-            <div class="fleet-empty" style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
-                <i class="fas fa-user-slash" style="font-size: 2rem; color: rgba(255,255,255,0.2); margin-bottom: 12px; display: block;"></i>
-                <div style="font-size: 0.95rem; font-weight: 600; color: #e5e7eb; margin-bottom: 4px;">${ui.no_users}</div>
-                <div style="font-size: 0.8rem; color: var(--text-muted);">${ui.users_filter}</div>
-            </div>`;
-        return;
-    }
-
-    const now = new Date();
-
-    listContainer.innerHTML = users.map(u => {
-        const rank = fleetRank(u);
-        const initial  = (u.username[0] || '?').toUpperCase();
-        
-        // Calculate live online status (active in last 5 mins)
-        let isOnline = false;
-        if (u.last_active) {
-            const lastActDate = new Date(u.last_active.endsWith('Z') ? u.last_active : u.last_active + 'Z');
-            isOnline = (now - lastActDate) < 5 * 60 * 1000;
-        }
-
-        const isChecked = selectedUserIds.has(u.id);
-        const lastActiveFormatted = formatTimeAgo(u.last_active);
-
-        return `<div class="fleet-row">
-            <div class="cell-user">
-                <span class="fleet-avatar"${u.has_avatar ? ` data-avatar-username="${encodeURIComponent(u.username)}"` : ''}>${escapeHtml(initial)}</span>
-                <span class="fleet-name-cell${u.username.length > 10 ? ' is-truncated' : ''}"${u.username.length > 10 ? ` data-tooltip="${escapeHtml(u.username)}"` : ''}>${escapeHtml(u.username.length > 10 ? u.username.slice(0, 10) + '\u2026' : u.username)}</span>
-            </div>
-            <div><span class="badge ${rank}">${ui[rank]}</span></div>
-            <div style="font-family:var(--font-data);color:var(--text-main);">${(u.points||0).toLocaleString()}</div>
-            <div style="display:flex;align-items:center;justify-content:center;gap:7px;">
-                <span class="status-indicator ${isOnline ? 'online' : 'offline'}"></span>
-                <span style="font-size:0.75rem;font-family:var(--font-data);color:${u.is_active ? 'var(--primary)' : 'var(--danger)'};"
-                >${u.is_active ? (isOnline ? ui.user_online : ui.active_status) : ui.user_banned}</span>
-            </div>
-            <div style="font-size:0.75rem;font-family:var(--font-data);color:var(--text-muted);justify-content:center;">${lastActiveFormatted}</div>
-            <div style="display:flex;align-items:center;gap:5px;">
-                <button class="btn btn-sm"
-                    data-action="openOperativeModal" data-user="${Number(u.id)}"
-                    style="padding:3px 9px;font-size:0.7rem;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);color:#60a5fa;cursor:pointer;"
-                    title="${ui.view_profile}"
-                ><i class="fas fa-eye"></i></button>
-                <button class="btn btn-sm btn-danger"
-                    data-action="deleteOperative" data-user="${Number(u.id)}"
-                    style="padding:3px 9px;font-size:0.7rem;"
-                    title="${ui.delete_user}"
-                ><i class="fas fa-trash-alt"></i></button>
-            </div>
-        </div>`;
-
-    }).join('');
-
-    loadAccountAvatars(listContainer);
-    updateBulkBarState();
-}
-
-// ── Checkboxes & Bulk Actions ──
-export function toggleSelectOperative(id, checked) {
-    if (checked) selectedUserIds.add(id);
-    else selectedUserIds.delete(id);
-    updateBulkBarState();
-}
-
-export function toggleSelectAllOperatives(masterChk) {
-    const isChecked = masterChk.checked;
-    selectedUserIds.clear();
-    if (isChecked) {
-        allUsers.forEach(u => selectedUserIds.add(u.id));
-    }
-    document.querySelectorAll('.user-chk').forEach(chk => chk.checked = isChecked);
-    updateBulkBarState();
-}
-
-function updateBulkBarState() {
-    const count = selectedUserIds.size;
-    const bulkBar = document.getElementById('bulkBar');
-    const bulkCountEl = document.getElementById('bulkCount');
-    const masterChk = document.getElementById('chkSelectAll');
-
-    if (bulkCountEl) bulkCountEl.innerText = count;
-    if (bulkBar) {
-        if (count > 0) bulkBar.classList.add('show');
-        else bulkBar.classList.remove('show');
-    }
-    if (masterChk) {
-        masterChk.checked = (allUsers.length > 0 && count === allUsers.length);
-    }
-}
-
-export async function executeBulkAction(action) {
-    if (selectedUserIds.size === 0) return;
-    const userIds = Array.from(selectedUserIds);
-    if (!confirm(`Execute bulk action '${action.toUpperCase()}' for ${userIds.length} operatives?`)) return;
-
-    const res = await fetchWithAuth('/api/v1/admin/users/bulk-action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_ids: userIds, action })
-    });
-
-    if (res.ok) {
-        showToast(`BULK_${action.toUpperCase()}_SUCCESSFUL`, 'success');
-        selectedUserIds.clear();
-        loadFleet();
-    } else {
-        const err = await res.json();
-        showToast(err.detail || 'BULK_ACTION_FAILED', 'error');
-    }
-}
-
-// ── Export Functions ──
-export function toggleExportMenu() {
-    const menu = document.getElementById('fleetExportMenu');
-    menu?.classList.toggle('show');
-}
-
-document.addEventListener('click', event => {
-    if (event.target.closest('#btnExportFleet')) return;
-    document.getElementById('fleetExportMenu')?.classList.remove('show');
+export const list = new Listing('users', {
+    columns: [
+        { label: 'user', value: user => user.name, cell: user => user.name },
+        { label: 'role', value: role, cell: role, minor: true },
+        { label: 'state', value: user => ['active', 'idle', 'away', 'blocked'].indexOf(user.state),
+          cell: user => html`<span class="dot is-${user.state}">${t(`state_${user.state}`)}</span>` },
+        { label: 'last_activity', value: user => user.seen, cell: user => user.seen ? ago(user.seen) : t('signed_out'), falling: true },
+        { label: 'ip', value: user => user.ip || null, cell: address, code: true, spare: true },
+        { label: 'xp', value: user => user.points, cell: user => number(user.points), right: true },
+        { label: 'solved', value: user => user.solved, cell: user => user.solved, right: true, minor: true },
+        { label: 'email_code', value: user => Number(user.emailCode), minor: true, falling: true,
+          cell: user => user.emailCode ? html`<span class="is-good">${t('on')}</span>` : '—' },
+    ],
+    words: user => [user.name, user.email, user.fullName, user.ip],
+    filters: {
+        state: (user, state) => state === 'online' ? user.online : user.state === state,
+        role: (user, wanted) => user.admin === (wanted === 'admin'),
+        seen: (user, when) => SEEN[when](user),
+        progress: (user, wanted) => (user.solved > 0) === (wanted === 'some'),
+    },
+    tickable: user => !own(user),
+    bulk: chosen => html`<b>${t('chosen', { n: chosen.length })}</b>
+        ${chosen.some(reachable) && html`<button type="button" class="key" id="usersAll-message" data-action="askMessage">${t('message')} · ${chosen.filter(reachable).length}</button>`}
+        <button type="button" class="key" id="usersAll-limit" data-action="askLimit">${t('mentor_limit')} · ${chosen.length}</button>
+        ${Object.entries(TOGETHER).map(([step, { suits }]) => {
+            const n = chosen.filter(suits).length;
+            return n > 0 && html`<button type="button" class="key ${step !== 'unblock' && 'is-risky'}" id="usersAll-${step}" data-action="askChosen" data-step="${step}">${t(step)} · ${n}</button>`;
+        })}
+        <button type="button" class="key" id="usersUntick" data-action="untickRows" data-list="users" aria-label="${t('untick')}" title="${t('untick')}">✕</button>`,
+    opened: lookUp,
+    sort: 'last_activity',
+    empty: () => t('no_users'),
+    detail: user => {
+        const { since, mentor, failed_sign_ins: refused } = more.get(user.id) ?? {};
+        const recorded = solvedIn(ofStudent(user.id));
+        const others = recorded.length ? user.labs.filter(id => !recorded.includes(id)) : [];
+        return html`
+        ${facts([
+            [t('email'), user.email], [t('full_name'), user.fullName], [t('role'), role(user)],
+            [t('registered'), since && stamp(since)],
+            [t('last_activity'), user.seen ? `${stamp(user.seen)} · ${ago(user.seen)}` : t('signed_out')],
+            [t('last_address'), address(user)], [t('browser'), user.device],
+            [t('xp'), number(user.points)], [t('email_code'), user.emailCode ? t('on') : t('email_code_off')],
+            [t('mentor'), mentor && limit(mentor)], [t('failed_sign_ins'), refused ? html`${jump('failures', user.name, String(refused))} · ${t('last_month')}` : refused],
+        ])}
+        <div class="row-keys">${own(user) ? html`<p>${t('own_account')}</p>${limitKey(user)}${key(user, 'reset_xp', 'x')}` : html`
+            ${reachable(user) && messageKey(user)}${limitKey(user)}${key(user, 'sign_out', 'k', false)}${key(user, user.blocked ? 'unblock' : 'block', 'b', !user.blocked)}
+            ${!user.blocked && key(user, user.admin ? 'demote' : 'promote', 'p')}${key(user, 'reset_xp', 'x')}${key(user, 'delete', 'd')}`}
+        </div>
+        ${attemptsTable(ofStudent(user.id))}
+        ${others.length > 0 && facts([[t('solved_unrecorded'), tags(others.map(id => labLink(id, 'tag'))), true]])}
+        <p class="row-links">${t('see_also')}
+            ${jump('attempts', user.name, t('latest_attempts'))}${jump('chats', user.name, t('latest_chats'))}${jump('audit', user.name, t('journal'))}</p>`;
+    },
 });
 
-export function exportFleetData(format) {
-    document.getElementById('fleetExportMenu')?.classList.remove('show');
-    if (!allUsers.length) {
-        showToast(ui.no_export, 'error');
-        return;
-    }
+export const load = () => list.load(fetchUsers);
 
-    if (format === 'json') {
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(allUsers, null, 2));
-        downloadFile(dataStr, `securithon_operatives_${Date.now()}.json`);
-    } else if (format === 'csv') {
-        const headers = ["ID", "Username", "Email", "Points", "Is_Active", "Is_Admin", "Last_Active", "Last_IP"];
-        const rows = allUsers.map(u => [
-            u.id,
-            `"${u.username.replace(/"/g, '""')}"`,
-            `"${u.email.replace(/"/g, '""')}"`,
-            u.points,
-            u.is_active,
-            u.is_superuser,
-            `"${u.last_active || ''}"`,
-            `"${u.last_ip || ''}"`
-        ]);
-        const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
-        downloadFile(csvContent, `securithon_operatives_${Date.now()}.csv`);
-    }
+/** The server only turns a block around, so the outcome is read from its answer. */
+async function turnBlock(user) {
+    const { is_active: free } = await api(`/admin/users/${user.id}/action`, 'POST', { action: 'ban' });
+    showToast(t(free ? 'done_unblock' : 'done_block', user), free === user.blocked ? 'success' : 'error');
 }
 
-function downloadFile(content, filename) {
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute("href", content);
-    downloadAnchor.setAttribute("download", filename);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-    showToast(ui.export_started, 'info');
-}
+const turnRole = action => async user => {
+    await api(`/admin/users/${user.id}/action`, 'POST', { action });
+    showToast(t(`done_${action}`, user));
+};
 
-export function openOperativeModal(uid) {
-    const user = allUsers.find(u => u.id === uid);
-    if (!user) return;
+const STEPS = {
+    sign_out: async user => {
+        await api(`/admin/sessions/${user.id}/kick`, 'POST');
+        showToast(t('done_sign_out', user));
+    },
+    block: turnBlock,
+    unblock: turnBlock,
+    promote: turnRole('promote'),
+    demote: turnRole('demote'),
+    reset_xp: async user => {
+        await api(`/admin/users/${user.id}/action`, 'POST', { action: 'reset_xp' });
+        forgetResults();
+        showToast(t('done_reset_xp', user));
+    },
+    delete: async user => {
+        await api(`/admin/users/${user.id}`, 'DELETE');
+        forgetResults();
+        showToast(t('done_delete', user));
+    },
+};
 
-    // Identity
-    document.getElementById('modal-username').innerText = user.username;
-    const avatar = document.getElementById('modal-avatar');
-    avatar.firstElementChild.textContent = user.username[0].toUpperCase();
-    loadAccountAvatar(avatar, user.has_avatar ? user.username : null);
-    document.getElementById('modal-xp').innerText       = (user.points || 0).toLocaleString();
-
-    // Rank
-    document.getElementById('modal-rank').innerText = ui[fleetRank(user)];
-
-    // Status dot + label
-    const isActive = user.is_active;
-    const dot = document.getElementById('modal-status-dot');
-    const statusEl = document.getElementById('modal-status');
-    statusEl.innerText = isActive ? ui.active : ui.user_banned;
-    statusEl.style.color = isActive ? 'var(--primary)' : 'var(--danger, #ef4444)';
-    dot.style.background = isActive ? 'var(--primary)' : '#ef4444';
-    dot.style.boxShadow  = isActive ? '0 0 6px var(--primary)' : '0 0 6px #ef4444';
-
-    // History
-    const historyBtn = document.getElementById('modal-btn-history');
-    if (historyBtn) {
-        historyBtn.onclick = () => openOperativeHistoryModal(uid);
-    }
-
-    // Ban / Unban
-    const banBtn   = document.getElementById('modal-btn-ban');
-    const banLabel = document.getElementById('modal-ban-label');
-    const banDesc  = document.getElementById('modal-ban-desc');
-    if (isActive) {
-        banLabel.innerText = 'Ban User';
-        banDesc.innerText  = 'Block access to the platform';
-        banBtn.innerHTML   = '<i class="fas fa-ban" style="font-size:0.65rem;margin-right:4px;"></i>Ban';
-        banBtn.style.color       = '#f59e0b';
-        banBtn.style.background  = 'rgba(245,158,11,0.1)';
-        banBtn.style.borderColor = 'rgba(245,158,11,0.25)';
-    } else {
-        banLabel.innerText = 'Unban User';
-        banDesc.innerText  = 'Restore platform access';
-        banBtn.innerHTML   = '<i class="fas fa-unlock" style="font-size:0.65rem;margin-right:4px;"></i>Unban';
-        banBtn.style.color       = '#00e59b';
-        banBtn.style.background  = 'rgba(0,229,155,0.1)';
-        banBtn.style.borderColor = 'rgba(0,229,155,0.25)';
-    }
-    banBtn.onclick = () => runUserAction(uid, 'ban');
-
-    // Delete + Reset
-    document.getElementById('modal-btn-delete').onclick = () => deleteOperative(uid);
-    const resetBtn = document.getElementById('modal-btn-reset');
-    if (resetBtn) resetBtn.onclick = () => runUserAction(uid, 'reset_xp');
-
-    document.getElementById('operativeModal').classList.add('show');
-}
-function parseUserAgent(ua) {
-    if (!ua) {
-        return { os: "Linux / Web Workstation", browser: "Chrome HTTP Agent" };
-    }
-    let os = "Linux x86_64";
-    if (ua.includes("Windows NT 10")) os = "Windows 10/11 x64";
-    else if (ua.includes("Windows NT")) os = "Windows OS";
-    else if (ua.includes("Macintosh") || ua.includes("Mac OS")) os = "macOS (Apple Silicon/Intel)";
-    else if (ua.includes("Android")) os = "Android OS";
-    else if (ua.includes("iPhone") || ua.includes("iPad")) os = "iOS (Apple)";
-    else if (ua.includes("Linux")) os = "Linux x86_64";
-
-    let browser = "Web Browser";
-    const chromeMatch = ua.match(/Chrome\/([0-9\.]+)/);
-    const firefoxMatch = ua.match(/Firefox\/([0-9\.]+)/);
-    const safariMatch = ua.match(/Version\/([0-9\.]+).*Safari/);
-    const edgeMatch = ua.match(/Edg\/([0-9\.]+)/);
-
-    if (edgeMatch) browser = `Edge ${edgeMatch[1].split('.')[0]}`;
-    else if (chromeMatch) browser = `Chrome ${chromeMatch[1].split('.')[0]}`;
-    else if (firefoxMatch) browser = `Firefox ${firefoxMatch[1].split('.')[0]}`;
-    else if (safariMatch) browser = `Safari ${safariMatch[1].split('.')[0]}`;
-
-    return { os, browser };
-}
-
-function getRealIPLocation(ip) {
-    if (!ip || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('192.168.') || ip.startsWith('10.')) {
-        return "Tbilisi, Georgia (GE - Local Network)";
-    }
-    return "Tbilisi, Georgia (GE)";
-}
-
-export function openOperativeHistoryModal(uid) {
-    const user = allUsers.find(u => u.id === uid);
-    if (!user) return;
-
-    const userModal = document.getElementById('operativeModal');
-    if (userModal) userModal.classList.remove('show');
-
-    document.getElementById('geoModalUser').innerText = user.username.toUpperCase();
-    
-    const realIP = user.last_ip || '127.0.0.1';
-    document.getElementById('geoModalIP').innerText = realIP;
-    document.getElementById('geoModalLoc').innerText = getRealIPLocation(realIP);
-
-    const { os, browser } = parseUserAgent(user.user_agent);
-    document.getElementById('geoModalOS').innerText = os;
-    document.getElementById('geoModalBrowser').innerText = browser;
-
-    let lastActiveText = "N/A";
-    if (user.last_active) {
-        const lastActDate = new Date(String(user.last_active).endsWith('Z') ? user.last_active : user.last_active + 'Z');
-        const now = new Date();
-        const diffMins = Math.floor((now - lastActDate) / (1000 * 60));
-        
-        const dateStr = lastActDate.toLocaleString();
-        if (diffMins < 1) {
-            lastActiveText = `${dateStr} (Online Now)`;
-        } else if (diffMins < 60) {
-            lastActiveText = `${dateStr} (${diffMins}m ago)`;
-        } else {
-            lastActiveText = dateStr;
-        }
-    }
-    document.getElementById('geoModalLastActive').innerText = lastActiveText;
-
-    const kickBtn = document.getElementById('geoModalKickBtn');
-    if (kickBtn) {
-        kickBtn.style.display = 'none';
-    }
-
-    const modal = document.getElementById('sessionGeoModal');
-    if (modal) modal.classList.add('show');
-}
-
-if (typeof window !== 'undefined') {
-    window.openOperativeHistoryModal = openOperativeHistoryModal;
-}
-
-export async function deleteOperative(uid) {
-    if (!confirm(ui.confirm_delete_user)) return;
-    const res = await fetchWithAuth(`/api/v1/admin/users/${uid}`, { method: 'DELETE' });
-    if (res.ok) {
-        showToast(ui.user_removed, 'error');
-        loadFleet();
-        document.getElementById('operativeModal')?.classList.remove('show');
-    } else {
-        showToast(await refusalText(res, 'DELETE_FAILED'), 'error');
-    }
-}
-
-async function runUserAction(uid, action) {
-    const res = await fetchWithAuth(`/api/v1/admin/users/${uid}/action`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+function askAccount({ key, step }) {
+    const user = list.item(key);
+    ask(list.place(user), {
+        question: t(`ask_${step}`, user), effect: t(`ask_${step}_effect`, { name: user.name, solved: user.solved }), label: t(step),
+        word: !['sign_out', 'unblock'].includes(step) && user.name,
+        risky: step !== 'unblock',
+        act: () => STEPS[step](user),
+        done: load,
     });
-    if (res.ok) {
-        showToast(`USER_${action.toUpperCase()}_SUCCESS`, 'success');
-        loadFleet();
-        document.getElementById('operativeModal')?.classList.remove('show');
-    } else {
-        showToast(await refusalText(res, 'ACTION_FAILED'), 'error');
-    }
 }
 
+const NAMED = 8;
+const headline = () => document.getElementById('fleetHeadAsk');
+const listed = users => `${users.slice(0, NAMED).map(user => user.name).join(', ')}${users.length > NAMED ? ` ${t('and_more', { n: users.length - NAMED })}` : ''}.`;
+
+/** The account of an opened row or, without a key, all that are ticked; and where to ask about them. */
+function meant(key) {
+    const user = key && list.item(key);
+    return user ? { users: [user], host: list.place(user) } : { users: list.chosen(), host: headline() };
+}
+
+/** A conversation in "Help & Support" that the administrator begins. */
+function askMessage({ key }) {
+    const { users: all, host } = meant(key);
+    const users = all.filter(reachable);
+    ask(host, {
+        question: users.length === 1 ? t('ask_message', users[0]) : t('ask_message_all', { n: users.length }),
+        effect: [users.length > 1 && listed(users), t('ask_message_effect'), all.length > users.length && t('ask_message_left', { n: all.length - users.length })]
+            .filter(Boolean).join(' '),
+        label: t('send'), risky: false,
+        fields: html`
+            <label class="is-wide"><span>${t('message_subject')}</span><input type="text" name="subject" maxlength="120" required></label>
+            <label class="is-wide"><span>${t('message_body')}</span><textarea name="body" rows="5" maxlength="4000" required></textarea></label>`,
+        act: async answers => {
+            const [subject, body] = ['subject', 'body'].map(name => answers.get(name).trim());
+            if (!subject || !body) throw new Refusal(t('message_empty'));
+            const { sent } = await api('/admin/messages', 'POST', { user_ids: users.map(user => user.id), subject, body });
+            showToast(t('done_message', { n: sent }));
+        },
+        done: () => { if (!key) list.untick(); },
+    });
+}
+
+function askLimit({ key }) {
+    const { users, host } = meant(key);
+    const own = key && more.get(users[0].id)?.mentor.own_limit;
+    ask(host, {
+        question: key ? t('ask_limit', users[0]) : t('ask_limit_all', { n: users.length }),
+        effect: `${key ? '' : `${listed(users)} `}${t('ask_limit_effect', { n: known.settings?.mentor_weekly_limit ?? '—' })}`,
+        label: t('save'), risky: false,
+        fields: html`<label><span>${t('limit_field')}</span>
+            <input type="number" name="limit" value="${own ?? ''}" placeholder="${known.settings?.mentor_weekly_limit ?? ''}" min="0" max="1000" step="1" inputmode="numeric"></label>`,
+        act: async answers => {
+            const limit = answers.get('limit') === '' ? null : Number(answers.get('limit'));
+            const { affected } = await api('/admin/mentor-limit', 'PUT', { user_ids: users.map(user => user.id), limit });
+            showToast(t('done_limit', { n: affected }));
+        },
+        done: () => {
+            if (!key) list.untick();
+            if (list.open) lookUp(list.item(list.open));
+        },
+    });
+}
+
+function askChosen({ step }) {
+    const { name: action, suits } = TOGETHER[step];
+    const users = list.chosen().filter(suits);
+    const n = users.length;
+    ask(headline(), {
+        question: t(`ask_all_${step}`, { n }), label: t(step),
+        effect: `${listed(users)} ${t(`ask_all_${step}_effect`)} ${t('ask_all_note')}`,
+        word: step !== 'unblock' && String(n), risky: step !== 'unblock',
+        act: async () => {
+            const { affected } = await api('/admin/users/bulk-action', 'POST', { user_ids: users.map(user => user.id), action });
+            forgetResults();
+            showToast(t('done_all', { n: affected }));
+        },
+        done: () => {
+            list.untick();
+            load();
+        },
+    });
+}
+
+function signOutEveryone() {
+    const others = known.users.filter(user => user.online && !own(user)).length;
+    ask(headline(), {
+        question: t('ask_sign_out_everyone', { n: others }), effect: t('ask_sign_out_everyone_effect'),
+        word: t('sign_out_everyone_word'), label: t('sign_out_everyone'),
+        act: async () => {
+            await api('/admin/sessions/kick-all', 'POST');
+            showToast(t('done_sign_out_everyone'));
+        },
+        done: load,
+    });
+}
+
+/** Everything that the search and the filters leave, on all pages and in the same order, or only what is ticked. */
+function exportUsers({ format }) {
+    const found = list.items ? list.found() : [];
+    const chosen = found.filter(user => list.ticked.has(String(user.id)));
+    saveTable('users', (chosen.length ? chosen : found).map(user => ({
+        id: user.id, username: user.name, email: user.email, full_name: user.fullName, role: user.admin ? 'admin' : 'student',
+        state: user.state, last_active: user.seen?.toISOString() ?? '', last_ip: user.ip, xp: user.points, solved_labs: user.solved,
+        solved_lab_ids: user.labs.join(' '),
+    })), format);
+}
+
+handleActions({
+    askAccount,
+    askMessage,
+    askLimit,
+    askChosen,
+    signOutEveryone,
+    exportUsers,
+});
