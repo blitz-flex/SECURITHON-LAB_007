@@ -4,8 +4,8 @@
  */
 import { handleActions } from '../utils/actions.js';
 import { readEditorSettings } from '../utils/editorPreferences.js';
-import { localizeLab } from '../utils/labLocale.js';
-import { Arena } from '../modules/arena.js?v=49';
+import { localizeLab } from '../utils/labLocale.js?v=2';
+import { Arena } from '../modules/arena.js?v=50';
 import { Terminal } from '../modules/terminal.js?v=24';
 import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js?v=2';
 import { formatMarkdown } from '../utils/markdown.js?v=2';
@@ -224,6 +224,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             file: item.file_context,
             cwe: item.cwe,
             isLive: Boolean(item.is_live),
+            requiresPro: Boolean(item.requires_pro),
             year: item.year,
             month: item.month,
             trackGroup: item.track_group,
@@ -288,7 +289,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 setCurriculumModal(
                     'ready',
-                    data.length + ui.labs_available_choose_a_mission_review
+                    data.filter(lab => !lab.requires_pro).length + ui.labs_available_choose_a_mission_review
                 );
             }
 

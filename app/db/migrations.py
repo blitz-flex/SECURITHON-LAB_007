@@ -39,6 +39,7 @@ USER_COLUMN_MIGRATIONS: dict[str, str] = {
     "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{}'",
     "google_sub": "ALTER TABLE users ADD COLUMN google_sub VARCHAR(255)",
     "mentor_limit": "ALTER TABLE users ADD COLUMN mentor_limit INTEGER",
+    "is_pro": "ALTER TABLE users ADD COLUMN is_pro BOOLEAN NOT NULL DEFAULT FALSE",
 }
 
 CHALLENGE_ATTEMPT_COLUMN_MIGRATIONS: dict[str, str] = {

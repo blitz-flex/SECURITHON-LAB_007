@@ -9,6 +9,7 @@ _EN = json.loads((_ROOT / "en.json").read_text(encoding="utf-8"))
 _KA = json.loads((_ROOT / "ka.json").read_text(encoding="utf-8"))
 _KA["client"] = {**_EN["client"], **_KA["client"]}
 _KA["labs"] = LABS
+_KA["lab_titles"] = {name: {"title": copy["title"]} for name, copy in LABS.items()}  # the pages are open to anybody
 CATALOGS = {"en": _EN, "ka": {**_EN, **_KA}}
 
 _INFRA = json.loads((_ROOT / "infrasec.ka.json").read_text(encoding="utf-8"))

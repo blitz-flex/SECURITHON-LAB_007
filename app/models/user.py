@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, true
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, false, true
 from sqlalchemy.orm import column_property, deferred, relationship
 from app.core.security import NO_PASSWORD
 from app.db.session import Base, utc_now
@@ -45,6 +45,7 @@ class User(Base):
     public_links_visible = Column(Boolean, nullable=False, default=True, server_default=true())
     leaderboard_alias = Column(String(32), nullable=True)
     mentor_history_revision = Column(Integer, nullable=False, default=0, server_default="0")
+    is_pro = Column(Boolean, nullable=False, default=False, server_default=false())  # the paid plan; see services/plans.py
     mentor_limit = Column(Integer, nullable=True)  # questions a week for each lab; empty: the limit of the platform
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")

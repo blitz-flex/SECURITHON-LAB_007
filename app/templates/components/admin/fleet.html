@@ -12,6 +12,8 @@
             ('away', tr.console.state_away), ('blocked', tr.console.state_blocked)]) }}
         {{ filter('users', 'role', tr.console.role, tr.console.any, [
             ('admin', tr.console.role_admin), ('student', tr.console.role_student)]) }}
+        {{ filter('users', 'plan', tr.console.plan, tr.console.any, [
+            ('free', tr.console.plan_free), ('pro', tr.console.plan_pro)]) }}
         {{ filter('users', 'seen', tr.console.last_activity, tr.console.any, [
             ('day', tr.console.seen_day), ('week', tr.console.unseen_week), ('month', tr.console.unseen_month),
             ('out', tr.console.signed_out)]) }}

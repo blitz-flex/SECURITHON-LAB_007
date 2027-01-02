@@ -334,11 +334,11 @@ def test_restoring_brings_the_data_back_but_no_session_letter_or_lost_journal(si
 def test_a_copy_from_an_older_version_gets_what_is_missing(site):
     path = backups.create()
     with sqlite3.connect(path) as old:
-        old.executescript("ALTER TABLE users DROP COLUMN mentor_limit; DROP TABLE failed_sign_ins; DROP TABLE support_tickets;")
+        old.executescript("ALTER TABLE users DROP COLUMN mentor_limit; ALTER TABLE users DROP COLUMN is_pro; DROP TABLE failed_sign_ins; DROP TABLE support_tickets;")
     backups.restore(path, admin_id=1, admin_name="boss")
     site.dispose()
     with Session(site) as db:
-        assert db.get(User, 2).mentor_limit is None
+        assert db.get(User, 2).mentor_limit is None and db.get(User, 2).is_pro is False
         assert db.scalars(select(SupportTicket)).all() == [] and db.scalars(select(FailedSignIn)).all() == []
 
 

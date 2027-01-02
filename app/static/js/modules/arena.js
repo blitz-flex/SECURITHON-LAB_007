@@ -205,6 +205,19 @@ export class Arena {
         const rawTitle = entry.label || entry.display_title || entry.targetLabel || entry.title || entry.id;
         const listTitle = this.cleanChallengeTitle(rawTitle);
 
+        if (entry.requiresPro) {
+            return `
+                <button class="ch-item needs-pro ${solvedClass}" data-challenge="${this.escapeHtml(entry.id)}" data-locked="true">
+                    <div class="ch-item-top">
+                         <span class="diff-badge diff-${diff.key}">${diff.label}</span>
+                         ${isSolved ? `<i class="fas fa-check-circle ch-solved-icon" title="${ui.solved}"></i>` : ''}
+                         <span class="ch-lock-badge"><i class="fas fa-lock" aria-hidden="true"></i> PRO</span>
+                    </div>
+                    <div class="ch-name">${this.escapeHtml(String(listTitle))}</div>
+                </button>
+            `;
+        }
+
         if (isLocked) {
             return `
                 <button class="ch-item ${lockedClass} ${liveClass}" data-challenge="${this.escapeHtml(entry.id)}" data-locked="true" data-prev="${this.escapeHtml(prevChallengeTitle)}">
@@ -267,7 +280,8 @@ export class Arena {
             document.body.appendChild(noticeContainer);
         }
 
-        const requiredMsg = prevTitle && document.documentElement.lang === 'en' ? `Complete <strong style="color: #6ee7b7;">${this.escapeHtml(prevTitle)}</strong> first to unlock.` : ui.complete_the_previous_lab_to_unlock;
+        const requiredMsg = challenge?.requiresPro ? `${ui.plan_lab_locked} <a class="plan-link" href="/#plans">${ui.plan_see}</a>`
+            : prevTitle && document.documentElement.lang === 'en' ? `Complete <strong style="color: #6ee7b7;">${this.escapeHtml(prevTitle)}</strong> first to unlock.` : ui.complete_the_previous_lab_to_unlock;
 
         noticeContainer.innerHTML = `
             <div style="display: flex; align-items: flex-start; gap: 12px;">
@@ -302,6 +316,12 @@ export class Arena {
         const isAdmin = localStorage.getItem('is_admin') === 'true';
         const groupedChallenges = this.groupChallengesByYear(challengesArr);
 
+        const open = challengesArr.filter(entry => !entry.requiresPro).length;
+        const note = document.getElementById('planNote');
+        if (note) {
+            note.hidden = open === challengesArr.length;
+            note.querySelector('span').textContent = ui.plan_labs_open.replace('{open}', open).replace('{total}', challengesArr.length);
+        }
         this.elements.list.innerHTML = '';
 
         groupedChallenges.forEach((group, groupIdx) => {

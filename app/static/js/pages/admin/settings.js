@@ -1,6 +1,6 @@
 /* Admin: the options of the platform. Nothing changes before it is saved. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchAudit, fetchOwnFactor, fetchSettings, known } from './data.js?v=3';
+import { fetchAudit, fetchOwnFactor, fetchSettings, known } from './data.js?v=4';
 import { ask } from './prompt.js?v=3';
 import { Refusal, ago, api, attempt, clock, failure, html, jump, paint, showToast, t, waiting } from './shared.js?v=6';
 

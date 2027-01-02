@@ -7,11 +7,13 @@ import asyncio
 import logging
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.api.deps import ReportLanguage
+from app.api.deps import ReportLanguage, get_current_user
+from app.models.user import User
 from app.services.challenge_metadata_service import local_labs
 from app.services.lab_translation import localized_labs
+from app.services.plans import labs_for
 from app.services.appsec_intel_service import (
     fetch_artifact_hub_policies,
     fetch_github_advisory,
@@ -65,8 +67,8 @@ async def _enrich_lab(lab: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("/curriculum")
-async def get_appsec_curriculum(language: ReportLanguage = "en") -> list[dict]:
-    """Return the live-enriched AppSec Fortress lab catalog."""
+async def get_appsec_curriculum(language: ReportLanguage = "en", user: User = Depends(get_current_user)) -> list[dict]:
+    """Return the live-enriched AppSec Fortress lab catalog, as far as the plan of the account opens it."""
     base_labs = load_appsec_curriculum()
     enriched_labs = await asyncio.gather(*[_enrich_lab(lab) for lab in base_labs])
-    return localized_labs(enriched_labs, language)
+    return labs_for(user, localized_labs(enriched_labs, language))

@@ -1,8 +1,8 @@
 /* Admin: the labs of the catalog, and those that arrive from the public feed. */
 import { handleActions } from '../../utils/actions.js';
-import { localizeLab } from '../../utils/labLocale.js';
-import { attemptsTable, fetchAttempts, ofLab } from './attempts.js?v=1';
-import { fetchResults, fetchUsers, forgetResults, known, nameLabs } from './data.js?v=3';
+import { localizeLab } from '../../utils/labLocale.js?v=2';
+import { attemptsTable, fetchAttempts, ofLab } from './attempts.js?v=2';
+import { fetchResults, fetchUsers, forgetResults, known, nameLabs } from './data.js?v=4';
 import { Listing } from './listing.js?v=4';
 import { ask } from './prompt.js?v=3';
 import { Refusal, api, facts, html, jump, number, showToast, t } from './shared.js?v=6';

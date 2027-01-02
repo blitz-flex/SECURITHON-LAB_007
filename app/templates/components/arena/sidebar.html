@@ -9,5 +9,6 @@
         <p class="sidebar-subtitle" id="trackSubtitle">{% if active_track == 'appsec' %}{{ tr['curated_application_security_labs'] }}{% else %}{{ tr['live_infrastructure_defense_missions'] }}{% endif %}</p>
         <p class="sidebar-feed-status" id="curriculumFeedStatus" hidden></p>
     </div>
+    <p class="plan-note" id="planNote" hidden><i class="fas fa-lock" aria-hidden="true"></i><span></span> <a class="plan-link" href="/#plans">{{ tr.client.plan_see }}</a></p>
     <div class="challenge-list" id="challengeList"></div>
 </aside>

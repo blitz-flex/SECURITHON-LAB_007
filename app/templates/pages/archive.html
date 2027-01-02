@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 {% block title %}{{ tr['securithon_lab_incident_archive'] }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=27">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_static('css/pages/archive.css') }}?v=28">{% endblock %}
 {% block content %}
 <main id="elite-archive">
   <div class="archive-container">
@@ -30,6 +30,12 @@
     </section>
 
     <div id="archiveMessage" class="archive-message" role="status">{{ tr['loading_cisa_catalog'] }}</div>
+    <section id="archiveLocked" class="archive-locked" hidden>
+      <i class="fas fa-lock" aria-hidden="true"></i>
+      <h2>{{ tr.client.plan_archive_title }}</h2>
+      <p>{{ tr.client.plan_archive_text }}</p>
+      <a href="/#plans">{{ tr.client.plan_see }}</a>
+    </section>
     <section id="archiveGrid" class="archive-grid" aria-live="polite"></section>
     <nav id="archivePagination" class="archive-pagination" aria-label="{{ tr['archive_pages'] }}"></nav>
   </div>
@@ -141,8 +147,17 @@
   }
 
   fetch('/api/v1/infrasec/archive-feed')
-    .then(response => { if (!response.ok) throw new Error('Catalog unavailable'); return response.json(); })
+    .then(response => {
+      if (response.status === 403) {
+        document.getElementById('archiveLocked').hidden = false;
+        document.querySelector('.archive-tools').hidden = document.querySelector('.archive-stats').hidden = message.hidden = true;
+        return null;
+      }
+      if (!response.ok) throw new Error('Catalog unavailable');
+      return response.json();
+    })
     .then(data => {
+      if (!data) return;
       records = data.records || [];
       document.getElementById('recordCount').textContent = Number(data.count || 0).toLocaleString(document.documentElement.lang);
       document.getElementById('updatedAt').textContent = data.fetched_at ? formatDate(data.fetched_at.slice(0, 10), true) : ui.pending;

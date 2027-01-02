@@ -1,17 +1,17 @@
 /* Admin: the console itself: which section is open, what a key does and how fresh the data are. */
 import { handleActions } from '../../utils/actions.js';
-import * as analytics from './analytics.js?v=15';
-import { fetchOwnFactor, fetchSettings, fetchUsers, forgetResults, known } from './data.js?v=3';
-import * as journal from './journal.js?v=4';
-import * as labs from './labs.js?v=13';
+import * as analytics from './analytics.js?v=16';
+import { fetchOwnFactor, fetchSettings, fetchUsers, forgetResults, known } from './data.js?v=4';
+import * as journal from './journal.js?v=5';
+import * as labs from './labs.js?v=14';
 import { listing, watchSizes } from './listing.js?v=4';
-import * as mentor from './mentor.js?v=4';
-import * as overview from './overview.js?v=6';
+import * as mentor from './mentor.js?v=5';
+import * as overview from './overview.js?v=7';
 import { asking, dismiss } from './prompt.js?v=3';
-import * as settings from './settings.js?v=3';
+import * as settings from './settings.js?v=4';
 import { clock, day, html, paint, t } from './shared.js?v=6';
-import * as system from './system.js?v=14';
-import * as users from './users.js?v=13';
+import * as system from './system.js?v=15';
+import * as users from './users.js?v=14';
 
 /** In the order of the menu and of the keys 1 to 8. */
 const SECTIONS = {

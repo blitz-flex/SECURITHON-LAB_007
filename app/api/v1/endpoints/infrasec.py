@@ -11,10 +11,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
-from app.api.deps import ReportLanguage
-from app.services.lab_translation import localized_labs
+from app.api.deps import ReportLanguage, get_current_user
+from app.models.user import User
+from app.services.lab_translation import LABS, localized_labs
+from app.services.plans import labs_for, require_pro
 from app.web.i18n import georgian_situation_report
 
 logger = logging.getLogger(__name__)
@@ -772,7 +774,7 @@ def live_labs(language: str = "en") -> list[dict]:
     localized = []
     for lab, item in zip(labs, items, strict=True):
         report = georgian_situation_report(lab, item)
-        localized.append({**lab, "briefing": report, "situation_report": report})
+        localized.append({**lab, "briefing": report, "situation_report": report, "translation_ka": LABS[lab["file_context"]]})
     return localized
 
 
@@ -983,8 +985,10 @@ async def _build_infrasec_curriculum(
 async def get_infrasec_curriculum(
     background_tasks: BackgroundTasks,
     language: ReportLanguage = "en",
+    user: User = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
-    return await _build_infrasec_curriculum(background_tasks, language)
+    """The labs as far as the plan of the account opens them."""
+    return labs_for(user, await _build_infrasec_curriculum(background_tasks, language))
 
 
 @router.get("/live-feed-status")
@@ -1015,8 +1019,10 @@ async def get_live_feed_status(language: ReportLanguage = "en") -> dict[str, Any
 async def get_archive_feed(
     background_tasks: BackgroundTasks,
     limit: Annotated[int | None, Query(ge=1)] = None,
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Serve verified CISA KEV records for the Incident Archive UI."""
+    """Serve verified CISA KEV records for the Incident Archive UI. Only with Pro."""
+    require_pro(user)
     items = await get_cached_cisa_kev(background_tasks)
     items = _cisa_kev_cache.get("archive") or items
     records = []
@@ -1043,10 +1049,11 @@ async def get_archive_feed(
 
 
 @router.get("/level/{level_id}", response_model=dict)
-async def get_infrasec_level(level_id: int, language: ReportLanguage = "en") -> dict[str, Any]:
+async def get_infrasec_level(level_id: int, language: ReportLanguage = "en",
+                             user: User = Depends(get_current_user)) -> dict[str, Any]:
     """Return details for a specific InfraSec level by its numeric ID."""
     curriculum = await _build_infrasec_curriculum(language=language)
     for challenge in curriculum:
         if challenge["level"] == level_id:
-            return challenge
+            return labs_for(user, [challenge])[0]
     return {"error": "Level not found", "status": 404}

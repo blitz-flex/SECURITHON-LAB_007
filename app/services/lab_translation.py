@@ -74,7 +74,7 @@ def localized_labs(labs: list[dict], language: str) -> list[dict]:
     result = []
     for lab in labs:
         if lab["id"] in LABS:
-            result.append(lab)
+            result.append({**lab, "translation_ka": LABS[lab["id"]]})
             continue
         copy = _cache.get(_digest(_lab_source(lab)))
         if copy:

@@ -27,6 +27,7 @@ from app.services.ai_mentor_quota_service import (
     increment_quota_after_success,
 )
 from app.services.challenge_metadata_service import get_challenge_metadata
+from app.services.plans import require_lab
 from app.services.gemini import MENTOR_MODELS, generate_text
 
 logger = logging.getLogger(__name__)
@@ -387,6 +388,7 @@ async def chat_with_mentor(
     context = _load_challenge_context(request.challenge_id)
     if not context:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Challenge '{request.challenge_id}' not found.")
+    require_lab(current_user, request.challenge_id)
 
     user_id = current_user.id
     initial_privacy = _history_privacy(current_user)
@@ -462,6 +464,7 @@ def get_mentor_quota(
     context = _load_challenge_context(challenge_id)
     if not context:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Challenge '{challenge_id}' not found.")
+    require_lab(current_user, challenge_id)
 
     quota = get_quota(db, user_id=current_user.id, challenge_id=challenge_id)
     return get_quota_info(quota) if quota else get_initial_quota_info(current_user)

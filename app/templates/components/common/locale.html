@@ -5,7 +5,7 @@
 <script nonce="{{ csp_nonce }}">
     window.ui = {{ tr.client | tojson }};
     {% if lang == 'ka' and active_page in ('arena', 'admin') %}
-    window.labTranslations = {{ tr.labs | tojson }};
+    window.labTranslations = {{ tr.lab_titles | tojson }};
     {% endif %}
     document.addEventListener('click', event => {
         const button = event.target.closest('.language-switch button');

@@ -65,6 +65,15 @@ html:lang(ka) .archive-stats small { font-family: inherit; white-space: normal; 
 .year-control:focus-within, .year-control:has(option:checked:not([value=""])) { color: var(--primary-app,#3fb950); }
 .year-filter option { background: #0d1117; }
 
+.archive-tools[hidden], .archive-stats[hidden] { display: none; }
+.archive-locked { display: grid; justify-items: center; gap: 12px; padding: 64px 24px; border: 1px solid rgba(240,167,66,.22); border-radius: 10px; background: linear-gradient(145deg,rgba(22,27,34,.84),rgba(13,17,23,.7)); text-align: center; }
+.archive-locked[hidden] { display: none; }
+.archive-locked > i { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgba(240,167,66,.3); border-radius: 12px; background: rgba(240,167,66,.08); color: #f0a742; font-size: 1.1rem; }
+.archive-locked h2 { margin: 6px 0 0; color: #fff; font: 700 1.25rem/1.4 var(--font-main,'Space Grotesk',sans-serif); }
+.archive-locked p { max-width: 460px; margin: 0; color: var(--text-muted,#8b949e); font-size: .9rem; line-height: 1.65; }
+.archive-locked a { margin-top: 8px; padding: 11px 20px; border-radius: 8px; background: var(--primary-app,#3fb950); color: #04120a; font-weight: 700; font-size: .85rem; text-decoration: none; }
+.archive-locked a:hover { filter: brightness(1.1); }
+
 .archive-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
 .incident-card { display: flex; min-width: 0; min-height: 176px; flex-direction: column; padding: 18px; border: 1px solid var(--border-glass,rgba(255,255,255,.08)); border-radius: 10px; background: linear-gradient(145deg,rgba(22,27,34,.84),rgba(13,17,23,.7)); box-shadow: inset 0 1px rgba(255,255,255,.04),0 8px 24px rgba(0,0,0,.12); transition: border-color .2s,transform .2s; }
 .incident-card:hover { transform: translateY(-2px); border-color: rgba(63,185,80,.3); }

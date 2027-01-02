@@ -22,6 +22,7 @@ from app.api.v1.endpoints.admin.shared import get_current_admin_user, add_audit_
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+PLANS = {"grant_pro": True, "revoke_pro": False}
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
@@ -30,6 +31,7 @@ class UserResponse(schemas.user.User):
     id: int
     is_active: bool
     is_superuser: bool
+    is_pro: bool
     has_avatar: bool = False
     last_active: Any = None
     last_ip: Any = None
@@ -85,7 +87,7 @@ def bulk_user_action(
     db: Session = Depends(deps.get_db),
     current_admin: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """Apply a bulk action (deactivate, activate, reset_xp, reset_password, broadcast) to multiple users."""
+    """Apply a bulk action (deactivate, activate, grant_pro, revoke_pro, reset_xp, reset_password, broadcast) to multiple users."""
     if not req.user_ids:
         raise HTTPException(status_code=400, detail="No users selected")
 
@@ -104,6 +106,10 @@ def bulk_user_action(
     elif req.action == "activate":
         for u in users:
             u.is_active = True
+            affected_count += 1
+    elif req.action in PLANS:
+        for u in users:
+            u.is_pro = PLANS[req.action]
             affected_count += 1
     elif req.action == "reset_xp":
         for u in users:
@@ -151,7 +157,7 @@ def user_action(
     db: Session = Depends(deps.get_db),
     current_admin: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """Apply a moderation action (promote / demote / reset_xp / ban) to a user."""
+    """Apply a moderation action (promote / demote / grant_pro / revoke_pro / reset_xp / ban) to a user."""
     user = _get_user_or_404(db, user_id)
     action = action_req.action
 
@@ -171,6 +177,8 @@ def user_action(
     action_map = {
         "promote":   lambda u: setattr(u, "is_superuser", True),
         "demote":    lambda u: setattr(u, "is_superuser", False),
+        "grant_pro":  lambda u: setattr(u, "is_pro", PLANS["grant_pro"]),
+        "revoke_pro": lambda u: setattr(u, "is_pro", PLANS["revoke_pro"]),
         "reset_xp":  _reset_xp,
         "ban":       lambda u: setattr(u, "is_active", not u.is_active),
     }
@@ -199,6 +207,7 @@ def user_action(
         "is_active": user.is_active,
         "points": user.points,
         "is_superuser": user.is_superuser,
+        "is_pro": user.is_pro,
     }
 
 

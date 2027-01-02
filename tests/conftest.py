@@ -83,6 +83,8 @@ def normal_user(db):
         is_superuser=False
     )
     db_user = user_crud.create(db, obj_in=user_in)
+    db_user.is_pro = True  # every lab is open to this account; tests of the free plan take it away
+    db.commit()
     token = create_access_token(subject=username)
     return {
         "user": db_user,

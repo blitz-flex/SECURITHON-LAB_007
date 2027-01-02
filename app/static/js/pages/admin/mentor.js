@@ -1,5 +1,5 @@
 /* Admin: what students ask the AI mentor. */
-import { fetchResults, fetchSettings, fetchUsers, known, labLink, labTitle, person } from './data.js?v=3';
+import { fetchResults, fetchSettings, fetchUsers, known, labLink, labTitle, person } from './data.js?v=4';
 import { Listing } from './listing.js?v=4';
 import { api, facts, figure, fill, html, jump, nothing, number, paint, t } from './shared.js?v=6';
 

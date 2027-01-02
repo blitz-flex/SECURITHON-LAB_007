@@ -1,6 +1,6 @@
 // Localize the view only. The editor and API keep the original lab metadata.
 export function localizeLab(lab) {
-    const copy = window.labTranslations?.[lab.is_live ? lab.file_context : lab.id] ?? lab.translation_ka;
+    const copy = lab.translation_ka ?? window.labTranslations?.[lab.is_live ? lab.file_context : lab.id];
     if (!copy) return lab;
     const title = lab.is_live
         ? [...new Set([lab.target_vendor, lab.target_product, copy.title].filter(Boolean))].join(' · ')

@@ -1,6 +1,6 @@
 /* Admin: what administrators have done, as the audit log has it, and who was refused at sign-in. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchAudit, fetchFailures, person } from './data.js?v=3';
+import { fetchAudit, fetchFailures, person } from './data.js?v=4';
 import { Listing } from './listing.js?v=4';
 import { dismiss } from './prompt.js?v=3';
 import { ago, clock, facts, html, jump, paint, saveTable, stamp, t } from './shared.js?v=6';

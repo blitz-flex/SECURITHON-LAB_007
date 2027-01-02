@@ -1,6 +1,6 @@
 /* Admin: everything that one student has tried, or everybody who has tried one lab. */
 import { handleActions } from '../../utils/actions.js';
-import { labLink, labTitle, person } from './data.js?v=3';
+import { labLink, labTitle, person } from './data.js?v=4';
 import { Refusal, ago, api, attempt, failure, html, moment, nothing, number, saveTable, stamp, t, waiting } from './shared.js?v=6';
 
 export const ofStudent = id => `user_id=${id}`;

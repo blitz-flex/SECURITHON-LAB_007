@@ -428,6 +428,7 @@ def export_data(data: Confirmation, request: Request, db: Session = Depends(get_
                      "avatar_photo")},
         "preferences": {**privacy_settings(user), "notifications": json.loads(user.notification_preferences or "{}"),
                         "mentor_history_enabled": user.mentor_history_enabled},
+        "plan": "pro" if user.is_pro else "free",
         "points": user.points,
         "completed_labs": user_crud.get_solved_labs(user),
         "attempts": [{"challenge_id": a.challenge_id, "count": a.attempts_count, "completed": a.is_success,

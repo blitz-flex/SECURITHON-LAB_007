@@ -2,10 +2,10 @@
 import {
     fetchAudit, fetchCopies, fetchFailures, fetchOwnFactor, fetchResults, fetchRunningLabs, fetchSettings, fetchUsers, fetchWaiting, findCrowds,
     findTasks, known, person,
-} from './data.js?v=3';
-import { describe } from './journal.js?v=4';
+} from './data.js?v=4';
+import { describe } from './journal.js?v=5';
 import { ago, figure, fill, html, jump, nothing, number, paint, roomFor, stamp, t } from './shared.js?v=6';
-import { challengeName, drawLoad } from './system.js?v=14';
+import { challengeName, drawLoad } from './system.js?v=15';
 
 export const every = 15;
 

@@ -37,7 +37,7 @@ export async function fetchUsers() {
     const online = new Map(sessions.map(({ id, activity }) => [id, activity === 'Idle' ? 'idle' : 'active']));
     const list = users.map(user => ({
         id: user.id, name: user.username, email: user.email ?? '', fullName: user.full_name ?? '',
-        admin: user.is_superuser, blocked: !user.is_active, emailCode: user.is_mfa_enabled,
+        admin: user.is_superuser, plan: user.is_superuser ? 'admin' : user.is_pro ? 'pro' : 'free', blocked: !user.is_active, emailCode: user.is_mfa_enabled,
         points: user.points, labs: solvedLabs(user.solved_labs),
         seen: moment(user.last_active),  // empty after signing out
         ip: user.last_ip ?? '', device: device(user.user_agent), online: online.has(user.id),

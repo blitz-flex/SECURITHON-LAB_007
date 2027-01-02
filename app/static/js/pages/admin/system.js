@@ -1,6 +1,6 @@
 /* Admin: the machine, the database and the labs that run on it. Every figure is measured or counted. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchCopies, fetchRunningLabs, isStale } from './data.js?v=3';
+import { fetchCopies, fetchRunningLabs, isStale } from './data.js?v=4';
 import { identity, identityFields } from './identity.js?v=1';
 import { ask } from './prompt.js?v=3';
 import { ago, api, attempt, clock, facts, failure, fetchFile, fill, html, nothing, number, paint, reason, saveFile, shell, showToast, stamp, t, waiting } from './shared.js?v=6';

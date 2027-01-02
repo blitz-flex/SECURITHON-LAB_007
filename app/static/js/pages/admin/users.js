@@ -1,7 +1,7 @@
 /* Admin: accounts, their sessions and what can be done with them. */
 import { handleActions } from '../../utils/actions.js';
-import { attemptsTable, fetchAttempts, ofStudent, solvedIn } from './attempts.js?v=1';
-import { fetchResults, fetchUsers, forgetResults, known, labLink } from './data.js?v=3';
+import { attemptsTable, fetchAttempts, ofStudent, solvedIn } from './attempts.js?v=2';
+import { fetchResults, fetchUsers, forgetResults, known, labLink } from './data.js?v=4';
 import { Listing } from './listing.js?v=4';
 import { ask } from './prompt.js?v=3';
 import { Refusal, ago, api, facts, html, jump, moment, number, saveTable, showToast, stamp, t, tags } from './shared.js?v=6';
@@ -32,22 +32,28 @@ async function lookUp({ id }) {
     await attempts;
 }
 
-function limit({ limit: n, own_limit: own, used }) {
-    return `${n ? t('limit_of', { n }) : t('limit_off')} · ${t(own === null ? 'limit_common' : 'limit_own')}. ${t('limit_used', { n: used })}`;
+function limit({ limit: n, own_limit: own, used }, plan) {
+    return `${n ? t('limit_of', { n }) : t('limit_off')} · ${t(own !== null ? 'limit_own' : plan === 'pro' ? 'plan_pro' : 'limit_common')}. ${t('limit_used', { n: used })}`;
 }
 
 /** What can be done with several accounts at once, for which of them, and how the server calls it. */
 const TOGETHER = {
     block: { name: 'deactivate', suits: user => !user.blocked },
     unblock: { name: 'activate', suits: user => user.blocked },
+    grant_pro: { name: 'grant_pro', suits: user => user.plan === 'free' },
+    revoke_pro: { name: 'revoke_pro', suits: user => user.plan === 'pro' },
     reset_xp: { name: 'reset_xp', suits: () => true },
 };
+const SAFE = ['unblock', 'grant_pro'];  // these only give something: no name has to be typed for them
 const reachable = user => !user.blocked;  // whoever is blocked could not read a message
 
 const messageKey = user => html`<button type="button" class="key" data-action="askMessage" data-key="${user.id}" data-press="m"><kbd>m</kbd>${t('message')}</button>`;
 const limitKey = user => html`<button type="button" class="key" data-action="askLimit" data-key="${user.id}" data-press="l"><kbd>l</kbd>${t('mentor_limit')}</button>`;
 const key = (user, step, press, risky = true) => html`
     <button type="button" class="key ${risky && 'is-risky'}" data-action="askAccount" data-key="${user.id}" data-step="${step}" data-press="${press}"><kbd>${press}</kbd>${t(step)}</button>`;
+
+/** Everything is open to administrators, whatever their plan. */
+const planKey = user => user.plan !== 'admin' && key(user, user.plan === 'pro' ? 'revoke_pro' : 'grant_pro', 'g', false);
 
 export const list = new Listing('users', {
     columns: [
@@ -67,6 +73,7 @@ export const list = new Listing('users', {
         state: (user, state) => state === 'online' ? user.online : user.state === state,
         role: (user, wanted) => user.admin === (wanted === 'admin'),
         seen: (user, when) => SEEN[when](user),
+        plan: (user, wanted) => user.plan === wanted,
         progress: (user, wanted) => (user.solved > 0) === (wanted === 'some'),
     },
     tickable: user => !own(user),
@@ -75,7 +82,7 @@ export const list = new Listing('users', {
         <button type="button" class="key" id="usersAll-limit" data-action="askLimit">${t('mentor_limit')} · ${chosen.length}</button>
         ${Object.entries(TOGETHER).map(([step, { suits }]) => {
             const n = chosen.filter(suits).length;
-            return n > 0 && html`<button type="button" class="key ${step !== 'unblock' && 'is-risky'}" id="usersAll-${step}" data-action="askChosen" data-step="${step}">${t(step)} · ${n}</button>`;
+            return n > 0 && html`<button type="button" class="key ${!SAFE.includes(step) && 'is-risky'}" id="usersAll-${step}" data-action="askChosen" data-step="${step}">${t(step)} · ${n}</button>`;
         })}
         <button type="button" class="key" id="usersUntick" data-action="untickRows" data-list="users" aria-label="${t('untick')}" title="${t('untick')}">✕</button>`,
     opened: lookUp,
@@ -87,15 +94,15 @@ export const list = new Listing('users', {
         const others = recorded.length ? user.labs.filter(id => !recorded.includes(id)) : [];
         return html`
         ${facts([
-            [t('email'), user.email], [t('full_name'), user.fullName], [t('role'), role(user)],
+            [t('email'), user.email], [t('full_name'), user.fullName], [t('role'), role(user)], [t('plan'), t(`plan_${user.plan}`)],
             [t('registered'), since && stamp(since)],
             [t('last_activity'), user.seen ? `${stamp(user.seen)} · ${ago(user.seen)}` : t('signed_out')],
             [t('last_address'), address(user)], [t('browser'), user.device],
             [t('xp'), number(user.points)], [t('email_code'), user.emailCode ? t('on') : t('email_code_off')],
-            [t('mentor'), mentor && limit(mentor)], [t('failed_sign_ins'), refused ? html`${jump('failures', user.name, String(refused))} · ${t('last_month')}` : refused],
+            [t('mentor'), mentor && limit(mentor, user.plan)], [t('failed_sign_ins'), refused ? html`${jump('failures', user.name, String(refused))} · ${t('last_month')}` : refused],
         ])}
         <div class="row-keys">${own(user) ? html`<p>${t('own_account')}</p>${limitKey(user)}${key(user, 'reset_xp', 'x')}` : html`
-            ${reachable(user) && messageKey(user)}${limitKey(user)}${key(user, 'sign_out', 'k', false)}${key(user, user.blocked ? 'unblock' : 'block', 'b', !user.blocked)}
+            ${reachable(user) && messageKey(user)}${limitKey(user)}${planKey(user)}${key(user, 'sign_out', 'k', false)}${key(user, user.blocked ? 'unblock' : 'block', 'b', !user.blocked)}
             ${!user.blocked && key(user, user.admin ? 'demote' : 'promote', 'p')}${key(user, 'reset_xp', 'x')}${key(user, 'delete', 'd')}`}
         </div>
         ${attemptsTable(ofStudent(user.id))}
@@ -107,13 +114,20 @@ export const list = new Listing('users', {
 
 export const load = () => list.load(fetchUsers);
 
+/** After a change: the list, and what the open row had looked up before it. */
+async function reload() {
+    await load();
+    const shown = list.open && list.item(list.open);
+    if (shown) await lookUp(shown);
+}
+
 /** The server only turns a block around, so the outcome is read from its answer. */
 async function turnBlock(user) {
     const { is_active: free } = await api(`/admin/users/${user.id}/action`, 'POST', { action: 'ban' });
     showToast(t(free ? 'done_unblock' : 'done_block', user), free === user.blocked ? 'success' : 'error');
 }
 
-const turnRole = action => async user => {
+const turn = action => async user => {
     await api(`/admin/users/${user.id}/action`, 'POST', { action });
     showToast(t(`done_${action}`, user));
 };
@@ -125,8 +139,10 @@ const STEPS = {
     },
     block: turnBlock,
     unblock: turnBlock,
-    promote: turnRole('promote'),
-    demote: turnRole('demote'),
+    promote: turn('promote'),
+    demote: turn('demote'),
+    grant_pro: turn('grant_pro'),
+    revoke_pro: turn('revoke_pro'),
     reset_xp: async user => {
         await api(`/admin/users/${user.id}/action`, 'POST', { action: 'reset_xp' });
         forgetResults();
@@ -143,10 +159,10 @@ function askAccount({ key, step }) {
     const user = list.item(key);
     ask(list.place(user), {
         question: t(`ask_${step}`, user), effect: t(`ask_${step}_effect`, { name: user.name, solved: user.solved }), label: t(step),
-        word: !['sign_out', 'unblock'].includes(step) && user.name,
-        risky: step !== 'unblock',
+        word: !['sign_out', 'revoke_pro', ...SAFE].includes(step) && user.name,
+        risky: !SAFE.includes(step),
         act: () => STEPS[step](user),
-        done: load,
+        done: reload,
     });
 }
 
@@ -210,7 +226,7 @@ function askChosen({ step }) {
     ask(headline(), {
         question: t(`ask_all_${step}`, { n }), label: t(step),
         effect: `${listed(users)} ${t(`ask_all_${step}_effect`)} ${t('ask_all_note')}`,
-        word: step !== 'unblock' && String(n), risky: step !== 'unblock',
+        word: !SAFE.includes(step) && String(n), risky: !SAFE.includes(step),
         act: async () => {
             const { affected } = await api('/admin/users/bulk-action', 'POST', { user_ids: users.map(user => user.id), action });
             forgetResults();
@@ -218,7 +234,7 @@ function askChosen({ step }) {
         },
         done: () => {
             list.untick();
-            load();
+            reload();
         },
     });
 }
@@ -241,7 +257,7 @@ function exportUsers({ format }) {
     const found = list.items ? list.found() : [];
     const chosen = found.filter(user => list.ticked.has(String(user.id)));
     saveTable('users', (chosen.length ? chosen : found).map(user => ({
-        id: user.id, username: user.name, email: user.email, full_name: user.fullName, role: user.admin ? 'admin' : 'student',
+        id: user.id, username: user.name, email: user.email, full_name: user.fullName, role: user.admin ? 'admin' : 'student', plan: user.plan,
         state: user.state, last_active: user.seen?.toISOString() ?? '', last_ip: user.ip, xp: user.points, solved_labs: user.solved,
         solved_lab_ids: user.labs.join(' '),
     })), format);

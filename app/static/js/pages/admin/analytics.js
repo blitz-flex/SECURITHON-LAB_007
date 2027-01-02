@@ -1,7 +1,7 @@
 /* Admin: how the labs go, from the answers that students have sent in. */
 import { handleActions } from '../../utils/actions.js';
-import { attemptsTable, fetchAttempts, ofLab } from './attempts.js?v=1';
-import { fetchResults, fetchUsers, forgetResults, known, labLink, labTitle, person } from './data.js?v=3';
+import { attemptsTable, fetchAttempts, ofLab } from './attempts.js?v=2';
+import { fetchResults, fetchUsers, forgetResults, known, labLink, labTitle, person } from './data.js?v=4';
 import { Listing } from './listing.js?v=4';
 import { ago, facts, figure, fill, html, jump, moment, number, paint, saveTable, stamp, t } from './shared.js?v=6';
 

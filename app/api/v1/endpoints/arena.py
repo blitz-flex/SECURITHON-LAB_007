@@ -17,6 +17,7 @@ from app.services.account_security import limit_attempts
 from app.services.arena.types import MAX_CODE_LENGTH
 from app.services.arena_service import ArenaService
 from app.services.challenge_metadata_service import get_challenge_metadata, prerequisite
+from app.services.plans import require_lab
 
 router = APIRouter()
 VERIFICATIONS_PER_WINDOW = 60
@@ -51,6 +52,7 @@ def _check_access(user: User, challenge_id: str):
     metadata = get_challenge_metadata(challenge_id)
     if not metadata:
         return None
+    require_lab(user, challenge_id)
     if not user.is_superuser:
         previous = prerequisite(challenge_id)
         solved = crud.user.get_solved_labs(user)

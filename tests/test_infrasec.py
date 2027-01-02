@@ -5,6 +5,7 @@ import pytest
 from fastapi import BackgroundTasks
 
 from app.api.v1.endpoints import infrasec
+from app.models.user import User
 
 
 @pytest.fixture(autouse=True)
@@ -372,7 +373,7 @@ async def test_archive_is_independent_of_training_selection(monkeypatch):
     monkeypatch.setattr(infrasec, "_fetch_cisa_kev", catalog)
     labs = await infrasec._build_infrasec_curriculum()
     assert len([lab for lab in labs if lab.get("is_live")]) == 20
-    archive = await infrasec.get_archive_feed(BackgroundTasks())
+    archive = await infrasec.get_archive_feed(BackgroundTasks(), user=User(is_pro=True))
     assert archive["count"] == 1
     assert archive["records"][0]["vendor"] == "Example Vendor"
     assert "logo" not in archive["records"][0]

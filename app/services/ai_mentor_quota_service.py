@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.user import AIMentorQuota, User
+from app.services.plans import PRO_MENTOR_LIMIT
 from app.services.platform_config import PLATFORM_CONFIG
 
 
@@ -28,10 +29,17 @@ def _get_next_week_start(dt: datetime) -> datetime:
     return _get_start_of_week(dt) + timedelta(days=7)
 
 
+def get_pro_limit() -> int:
+    """Never fewer questions than without Pro. A mentor that is off for the platform is off for everybody."""
+    common = PLATFORM_CONFIG["mentor_weekly_limit"]
+    return max(common, PRO_MENTOR_LIMIT) if common else 0
+
+
 def get_quota_limit(user: User | None = None) -> int:
-    """Questions a week for each lab: the account's own limit if an administrator gave it one."""
-    own = user.mentor_limit if user else None
-    return PLATFORM_CONFIG["mentor_weekly_limit"] if own is None else own
+    """Questions a week for each lab: the account's own limit if an administrator gave it one, otherwise that of its plan."""
+    if user and user.mentor_limit is not None:
+        return user.mentor_limit
+    return get_pro_limit() if user and user.is_pro else PLATFORM_CONFIG["mentor_weekly_limit"]
 
 
 def _for_db(value: datetime) -> datetime:
@@ -132,7 +140,7 @@ def increment_quota_after_success(
     )
     # Read by the update itself: an administrator may have changed it while the mentor was answering.
     limit = (
-        select(func.coalesce(User.mentor_limit, PLATFORM_CONFIG["mentor_weekly_limit"]))
+        select(func.coalesce(User.mentor_limit, case((User.is_pro, get_pro_limit()), else_=PLATFORM_CONFIG["mentor_weekly_limit"])))
         .where(User.id == AIMentorQuota.user_id).correlate(AIMentorQuota).scalar_subquery()
     )
     result = db.execute(

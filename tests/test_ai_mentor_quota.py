@@ -10,8 +10,23 @@ from app.core.security import create_access_token
 from app.crud import user as user_crud
 from app.models.user import AIMentorQuota
 from app.schemas.user import UserCreate
-from app.services.ai_mentor_quota_service import get_quota_limit, _get_start_of_week
+from app.services.ai_mentor_quota_service import get_pro_limit, get_quota_limit, _get_start_of_week
 from app.services.platform_config import PLATFORM_CONFIG
+
+
+@pytest.fixture
+def normal_user(db, normal_user):
+    """The tests count the questions of the free plan."""
+    normal_user["user"].is_pro = False
+    db.commit()
+    return normal_user
+
+
+@pytest.fixture
+def pro_user(db, normal_user):
+    normal_user["user"].is_pro = True
+    db.commit()
+    return normal_user
 
 
 def _chat_payload(challenge_id="APPSEC_NVD_001"):
@@ -71,15 +86,15 @@ def test_new_user_starts_with_free_quota(client, normal_user):
     assert response.json()["reset_at"]
 
 
-def test_live_real_challenge_starts_with_free_quota(client, normal_user, live_sql):
-    response = client.get(f"/api/v1/ai/quota/{live_sql}", headers=normal_user["headers"])
+def test_live_real_challenge_starts_with_full_quota(client, pro_user, live_sql):
+    response = client.get(f"/api/v1/ai/quota/{live_sql}", headers=pro_user["headers"])
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["used"] == 0
-    assert response.json()["remaining"] == get_quota_limit()
+    assert response.json()["remaining"] == get_pro_limit()
 
 
-def test_live_real_high_index_uses_cisa_cache_context(client, normal_user, monkeypatch):
+def test_live_real_high_index_uses_cisa_cache_context(client, pro_user, monkeypatch):
     from app.api.v1.endpoints import infrasec
 
     infrasec._cisa_kev_cache.update(
@@ -104,10 +119,10 @@ def test_live_real_high_index_uses_cisa_cache_context(client, normal_user, monke
         }
     )
 
-    response = client.get("/api/v1/ai/quota/LIVE_REAL_CVE-2026-1281", headers=normal_user["headers"])
+    response = client.get("/api/v1/ai/quota/LIVE_REAL_CVE-2026-1281", headers=pro_user["headers"])
 
     assert response.status_code == status.HTTP_200_OK
-    assert response.json()["remaining"] == get_quota_limit()
+    assert response.json()["remaining"] == get_pro_limit()
 
 
 def test_quota_status_does_not_start_database_window(client, normal_user, db):
@@ -280,7 +295,7 @@ def test_quota_is_scoped_per_user_and_challenge(client, normal_user, db, monkeyp
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["used"] == 0
 
-    response = client.get("/api/v1/ai/quota/APPSEC_NVD_002", headers=normal_user["headers"])
+    response = client.get("/api/v1/ai/quota/APPSEC_GHSA_006", headers=normal_user["headers"])
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["used"] == 0
 

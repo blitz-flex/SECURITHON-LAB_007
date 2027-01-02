@@ -91,6 +91,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const status = panel.querySelector('.dashboard-preview-status');
         try {
             const response = await fetch(url, options);
+            if (response.status === 403) {
+                status.textContent = `${ui.plan_archive_title}. `;
+                const plans = Object.assign(document.createElement('a'), { href: '/#plans', textContent: ui.plan_see, className: 'dashboard-plan-link' });
+                status.append(plans);
+                return;
+            }
             if (!response.ok) throw new Error('Preview unavailable');
             const records = (await response.json())[recordsKey];
             if (!records.length) {

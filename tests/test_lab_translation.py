@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from app.api.deps import limited_reader
+from app.api.deps import get_current_user, limited_reader
 from app.api.v1.endpoints import appsec, infrasec
+from app.models.user import User
 from app.services import lab_translation as tr
 
 
@@ -18,6 +19,7 @@ def translations(monkeypatch):
 async def test_new_labs_in_both_catalogs(client, monkeypatch):
     # A test account would keep SQLite locked while the translator saves its work.
     client.app.dependency_overrides[limited_reader] = lambda: None
+    client.app.dependency_overrides[get_current_user] = lambda: User(is_superuser=True)
     labs = [
         dict(id="APPSEC_NEW", title="Access", task="Review access", briefing="See CWE-287",
              hint="Read the policy", history_case_study="Example from 2024", vulnCode=["private"]),
