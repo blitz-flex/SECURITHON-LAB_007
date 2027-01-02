@@ -9,7 +9,7 @@ import pytest
 from app.api.v1.endpoints import infrasec
 from app.services.arena_service import DIFFICULTY_REWARDS
 from app.services.challenge_metadata_service import local_labs
-from app.services.plans import FREE_LABS, PRO_MENTOR_LIMIT, PRO_PRICE, free_lab_ids
+from app.services.plans import FREE_LABS, PRO_FULL_PRICE, PRO_MENTOR_LIMIT, PRO_PRICE, free_lab_ids
 from app.web import landing
 from app.web.i18n import CATALOGS
 
@@ -83,12 +83,19 @@ def test_paid_plan_is_shown_but_cannot_be_bought_yet(client, monkeypatch, lang):
     plans = page[page.index('id="plans"'):]
     plans = plans[:plans.index("</section>")]
     free, paid = plans[plans.index("plans-grid"):].split("vs-card winner")
-    assert texts["plan_mentor"].format(n=37) in free and "$0" in free and texts["plan_labs"].format(n=FREE_LABS) in free
+    assert texts["plan_mentor"].format(n=37) in free and "$0" in free and texts["plan_labs"].format(**FREE_LABS) in free
     assert texts["plan_mentor"].format(n=PRO_MENTOR_LIMIT) in paid and PRO_PRICE in paid and texts["plan_all_labs"] in paid
+    assert PRO_PRICE == "$4.99" and PRO_FULL_PRICE in paid and texts["plan_promo"] in paid and texts["plan_instead"].format(price=PRO_FULL_PRICE) in paid
     archive = CATALOGS[lang]["incident_archive"]
     assert archive in paid and archive not in free
     assert CATALOGS[lang]["llm_hub_status"] in paid and texts["plan_pay"] in paid
     assert re.search(r"<button[^>]* disabled>", paid) and "href=" not in paid
+
+
+def test_without_a_promotion_only_the_price_is_shown(client, monkeypatch):
+    monkeypatch.setattr("app.web.pages.PRO_FULL_PRICE", None)
+    page = _page(client, "en")
+    assert PRO_PRICE in page and "<s " not in page and CATALOGS["en"]["landing"]["plan_promo"] not in page
 
 
 @pytest.mark.parametrize("lang", ["ka", "en"])

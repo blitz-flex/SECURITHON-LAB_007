@@ -4,14 +4,15 @@ from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
 
-from app.services.challenge_metadata_service import lab_order, local_labs
+from app.services.challenge_metadata_service import lab_group, lab_order, local_labs, normalize_difficulty
 
 if TYPE_CHECKING:
     from app.models.user import User
 
-PRO_PRICE = "$10"
+PRO_PRICE = "$4.99"
+PRO_FULL_PRICE = "$10"  # shown crossed out beside the promotion; None ends it
 PRO_MENTOR_LIMIT = 100
-FREE_LABS = 3
+FREE_LABS = {"appsec": 3, "infrasec": 2}
 # What somebody without access still sees in the list: which lab it is, never its text, code or hint.
 _LISTED = {
     "id", "level", "title", "display_title", "target_label", "target_vendor", "target_product", "cve_id", "category",
@@ -24,12 +25,31 @@ def has_pro(user: "User") -> bool:
     return bool(user.is_superuser or user.is_pro)
 
 
+def _first_of_each_group(labs: Iterable[dict]) -> list[dict]:
+    """None of them waits for another lab to be solved."""
+    first: dict[str | int, dict] = {}
+    for lab in sorted(labs, key=lab_order):
+        first.setdefault(lab_group(lab), lab)
+    return list(first.values())
+
+
+def _free_appsec() -> list[str]:
+    labs = _first_of_each_group(lab for lab in local_labs("appsec") if not lab.get("disabled"))
+    return [lab["id"] for lab in labs][:FREE_LABS["appsec"]]
+
+
+def _free_infrasec() -> list[str]:
+    """Easy labs with different code. The oldest groups come first: the feed adds to the newest month, so these rarely change."""
+    from app.api.v1.endpoints.infrasec import live_labs
+    chosen: dict[str, str] = {}
+    for lab in sorted(_first_of_each_group(live_labs()), key=lambda lab: str(lab_group(lab))):
+        if normalize_difficulty(lab.get("difficulty"), lab.get("cvss")) == "easy":
+            chosen.setdefault(lab["file_context"], lab["id"])
+    return list(chosen.values())[:FREE_LABS["infrasec"]]
+
+
 def free_lab_ids() -> list[str]:
-    """The first lab of each AppSec category: none of them waits for another lab to be solved."""
-    first: dict[str, str] = {}
-    for lab in sorted((lab for lab in local_labs("appsec") if not lab.get("disabled")), key=lab_order):
-        first.setdefault(lab["category"], lab["id"])
-    return list(first.values())[:FREE_LABS]
+    return _free_appsec() + _free_infrasec()
 
 
 def require_pro(user: "User") -> None:

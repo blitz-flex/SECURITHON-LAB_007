@@ -5,7 +5,7 @@
 import { handleActions } from '../utils/actions.js';
 import { readEditorSettings } from '../utils/editorPreferences.js';
 import { localizeLab } from '../utils/labLocale.js?v=2';
-import { Arena } from '../modules/arena.js?v=50';
+import { Arena } from '../modules/arena.js?v=51';
 import { Terminal } from '../modules/terminal.js?v=24';
 import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js?v=2';
 import { formatMarkdown } from '../utils/markdown.js?v=2';

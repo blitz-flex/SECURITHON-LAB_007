@@ -80,17 +80,19 @@ def lab_order(lab: dict) -> tuple[int, int]:
     return ("easy", "medium", "hard", "critical").index(tier), lab.get("year_rank") or lab["level"]
 
 
+def lab_group(lab: dict) -> str | int:
+    """The labs that are solved one after another: of a category, a month or a year."""
+    if lab.get("is_live"):
+        return lab.get("month") if lab.get("year") == 2026 and lab.get("month") else lab["year"]
+    return lab["category"]
+
+
 def prerequisite(challenge_id: str) -> str | None:
     """Match Arena's difficulty-first order within a category, month or year."""
-    def group(lab):
-        if lab.get("is_live"):
-            return lab.get("month") if lab.get("year") == 2026 and lab.get("month") else lab["year"]
-        return lab["category"]
-
     lab = find_lab(challenge_id)
     if not lab:
         return None
-    previous = max((x for x in enabled_labs() if group(x) == group(lab) and lab_order(x) < lab_order(lab)),
+    previous = max((x for x in enabled_labs() if lab_group(x) == lab_group(lab) and lab_order(x) < lab_order(lab)),
                    key=lab_order, default=None)
     return previous["id"] if previous else None
 

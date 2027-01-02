@@ -23,17 +23,17 @@ def _card(lab: dict, **shown) -> dict:
     return {"difficulty": difficulty, "xp": ArenaService.get_base_reward(difficulty), **shown}
 
 
-def _appsec_card(lab: dict, language: str) -> dict:
+def _appsec_card(lab: dict, language: str, free: list[str]) -> dict:
     copy = lab
     if language == "ka":
         copy = LABS.get(lab["id"]) or localized_labs([lab], language)[0].get("translation_ka") or lab
-    return _card(lab, free=lab["id"] in free_lab_ids(), track="AppSec", url="/appsec", code=lab.get("cwe"), title=copy["title"], text=copy["task"])
+    return _card(lab, free=lab["id"] in free, track="AppSec", url="/appsec", code=lab.get("cwe"), title=copy["title"], text=copy["task"])
 
 
-def _kev_card(lab: dict) -> dict:
+def _kev_card(lab: dict, free: list[str]) -> dict:
     """Its text is the page's own: the record describes a product, not what the student does."""
     product = " · ".join(filter(None, (lab.get("target_vendor"), lab.get("target_product"))))
-    return _card(lab, free=False, track="InfraSec", url="/arena", code=lab["cve_id"], title=product or lab["title"], text=None,
+    return _card(lab, free=lab["id"] in free, track="InfraSec", url="/arena", code=lab["cve_id"], title=product or lab["title"], text=None,
                  year=lab["cve_id"].split("-")[1])
 
 
@@ -42,15 +42,15 @@ def summary(language: str) -> dict:
     live = live_labs()
     topics = Counter(lab.get("category") for lab in appsec)
     by_id = {lab["id"]: lab for lab in appsec}
-    examples = [_appsec_card(by_id[name], language) for name in EXAMPLES if name in by_id]
+    free = free_lab_ids()
+    examples = [_appsec_card(by_id[name], language, free) for name in EXAMPLES if name in by_id]
     newest = next((lab for lab in live if lab["cve_id"].startswith("CVE-")), None)
     if newest:
-        examples = [*examples[:3], _kev_card(newest)]
+        examples = [*examples[:3], _kev_card(newest, free)]
     first = by_id.get(EXAMPLES[0])
     return {
         "appsec": len(appsec),
         "infrasec": len(infra) + len(live),
-        "free": len(free_lab_ids()),
         "topics": {name: topics[category] for name, category in TOPICS.items()},
         "examples": examples,
         "first": first and {

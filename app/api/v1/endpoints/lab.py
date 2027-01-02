@@ -14,7 +14,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from app.api.deps import get_current_user
 from app.core.sandbox import sandbox_manager
 from app.models.user import User
-from app.services.plans import lab_is_open, require_lab
+from app.services.challenge_metadata_service import find_lab
+from app.services.plans import free_lab_ids, has_pro
 from pydantic import BaseModel
 
 
@@ -219,13 +220,18 @@ class LabStatusResponse(BaseModel):
 # ─────────────────────────────────────────────────────────────
 # Routes
 # ─────────────────────────────────────────────────────────────
-_TERMINAL_LABS = {"sqli_basic": "APPSEC_NVD_001", "cmdi_basic": "APPSEC_NVD_003"}  # and the lab that opens each of them
+# A terminal belongs to an AppSec lab and to the InfraSec labs with the same code.
+_TERMINAL_LABS = {"sqli_basic": {"APPSEC_NVD_001", "FlaskSqliHandler.py"}, "cmdi_basic": {"APPSEC_NVD_003", "SubprocessExecutor.py"}}
+
+
+def _terminal_is_open(user: User, name: str) -> bool:
+    return has_pro(user) or any(_TERMINAL_LABS[name] & {lab["id"], lab["file_context"]} for lab in map(find_lab, free_lab_ids()))
 
 
 @router.get("/challenges")
 async def list_challenges(user: User = Depends(get_current_user)):
     """List the lab challenges that the plan of the account opens."""
-    return [CHALLENGE_REGISTRY[key] for key, lab_id in _TERMINAL_LABS.items() if lab_is_open(user, lab_id)]
+    return [CHALLENGE_REGISTRY[key] for key in _TERMINAL_LABS if _terminal_is_open(user, key)]
 
 
 @router.post("/start", response_model=LabStatusResponse)
@@ -236,7 +242,8 @@ def start_lab(req: StartLabRequest, user: User = Depends(get_current_user)):
     """
     if req.challenge_id not in _TERMINAL_LABS:
         raise HTTPException(404, "No terminal environment for this exercise")
-    require_lab(user, _TERMINAL_LABS[req.challenge_id])
+    if not _terminal_is_open(user, req.challenge_id):
+        raise HTTPException(403, "PRO_REQUIRED")
 
     session_id = str(uuid.uuid4())
     with sandbox_manager.provision_lock:

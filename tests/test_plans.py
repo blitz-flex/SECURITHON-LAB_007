@@ -7,7 +7,7 @@ from app.api.v1.endpoints import ai, infrasec
 from app.models.user import User
 from app.services import plans
 from app.services.ai_mentor_quota_service import get_or_create_quota, get_quota_limit, increment_quota_after_success
-from app.services.challenge_metadata_service import local_labs, prerequisite
+from app.services.challenge_metadata_service import find_lab, local_labs, prerequisite
 from app.services.lab_translation import LABS
 from app.services.platform_config import PLATFORM_CONFIG
 
@@ -16,14 +16,30 @@ FREE, PAID = "APPSEC_NVD_001", "APPSEC_NVD_003"
 SECRET = ("briefing", "task", "hint", "vulnCode", "situation_report", "history_case_study", "description", "translation_ka")
 
 
+def _record(number, month, name):
+    return {"cveID": f"CVE-2026-{number}", "dateAdded": f"{month}-20", "vulnerabilityName": name, "_lab_difficulty": "Easy"}
+
+
+FREE_INFRA = ["LIVE_REAL_CVE-2026-9901", "LIVE_REAL_CVE-2026-9904"]
+PAID_INFRA = ["LIVE_REAL_CVE-2026-9902", "LIVE_REAL_CVE-2026-9903", "LIVE_REAL_CVE-2026-9905"]
+
+
 @pytest.fixture
-def feed(live_sql, monkeypatch):
-    """The one vulnerability of the fixture, without asking CISA for the others."""
+def feed(monkeypatch):
+    """A few vulnerabilities, without asking CISA for the others."""
+    items = [
+        _record(9905, "2026-04", "Hard-Coded Credentials"),  # a third kind of code: two are free
+        _record(9904, "2026-03", "Command Injection"),
+        _record(9903, "2026-02", "SQL Injection"),  # the same code as in the month before
+        _record(9901, "2026-01", "SQL Injection"),
+        _record(9902, "2026-01", "SQL Injection"),  # waits for the one before it
+    ]
+
     async def cached(*_args):
         return infrasec._cisa_kev_cache["items"]
 
+    monkeypatch.setitem(infrasec._cisa_kev_cache, "items", items)
     monkeypatch.setattr(infrasec, "get_cached_cisa_kev", cached)
-    return live_sql
 
 
 @pytest.fixture
@@ -51,7 +67,7 @@ def _refused(response):
 def test_free_labs_are_the_first_of_each_category():
     labs = {lab["id"]: lab for lab in local_labs("appsec")}
     free = plans.free_lab_ids()
-    assert len(free) == plans.FREE_LABS == len({labs[name]["category"] for name in free})
+    assert len(free) == plans.FREE_LABS["appsec"] == len({labs[name]["category"] for name in free})
     assert FREE in free and PAID not in free
     assert all(prerequisite(name) is None for name in free)
 
@@ -61,7 +77,18 @@ def test_the_next_lab_is_free_when_the_first_is_disabled(monkeypatch):
     labs = [{**lab, "disabled": lab["id"] == first[0]} for lab in local_labs("appsec")]
     monkeypatch.setattr(plans, "local_labs", lambda track: labs)
     second = plans.free_lab_ids()
-    assert len(second) == plans.FREE_LABS and first[0] not in second and second[1:] == first[1:]
+    assert len(second) == plans.FREE_LABS["appsec"] and first[0] not in second and second[1:] == first[1:]
+
+
+def test_free_infrasec_labs_are_old_easy_and_different(feed):
+    """A new month must not move them: somebody may be working on one."""
+    infra = lambda: [name for name in plans.free_lab_ids() if name.startswith("LIVE_REAL_")]
+    assert infra() == FREE_INFRA and len(FREE_INFRA) == plans.FREE_LABS["infrasec"]
+    assert all(prerequisite(name) is None for name in infra())
+    infrasec._cisa_kev_cache["items"] = [_record(9999, "2026-12", "Path Traversal"), *infrasec._cisa_kev_cache["items"]]
+    assert infra() == FREE_INFRA
+    infrasec._cisa_kev_cache["items"] = [dict(item, _lab_difficulty="Hard") for item in infrasec._cisa_kev_cache["items"]]
+    assert all(find_lab(name)["difficulty"] == "Easy" for name in infra())
 
 
 def test_free_account_opens_only_free_labs(client, free_user, feed, monkeypatch):
@@ -73,7 +100,7 @@ def test_free_account_opens_only_free_labs(client, free_user, feed, monkeypatch)
     for lab in plans.free_lab_ids():
         assert {name: response.status_code for name, response in _requests(client, free_user["headers"], lab).items()} == {
             "open": 200, "verify": 200, "chat": 200, "quota": 200}
-    for lab in (PAID, feed):
+    for lab in (PAID, *PAID_INFRA):
         answers = _requests(client, free_user["headers"], lab)
         assert all(_refused(response) for response in answers.values()), {name: response.text for name, response in answers.items()}
 
@@ -95,6 +122,12 @@ def test_terminal_follows_its_lab(client, free_user, admin_user):
     assert names(free_user) == ["sqli_basic"] and names(admin_user) == ["sqli_basic", "cmdi_basic"]
 
 
+def test_terminal_opens_with_a_free_infrasec_lab(client, free_user, feed):
+    """One of the free labs has the code that the second terminal is made for."""
+    start = client.post(f"{API}/lab/start", json={"challenge_id": "cmdi_basic"}, headers=free_user["headers"])
+    assert not _refused(start)
+
+
 @pytest.mark.parametrize("language", ["en", "ka"])
 @pytest.mark.parametrize("track", ["appsec", "infrasec"])
 def test_catalog_lists_locked_labs_without_their_content(client, db, free_user, feed, track, language):
@@ -107,7 +140,8 @@ def test_catalog_lists_locked_labs_without_their_content(client, db, free_user, 
     assert [lab["id"] for lab in listed] == list(whole) and whole
     assert not any("requires_pro" in lab for lab in whole.values())
     opened = [lab for lab in listed if not lab.get("requires_pro")]
-    assert sorted(lab["id"] for lab in opened) == (sorted(plans.free_lab_ids()) if track == "appsec" else [])
+    assert sorted(lab["id"] for lab in opened) == sorted(name for name in plans.free_lab_ids() if (name in FREE_INFRA) == (track == "infrasec"))
+    assert len(opened) == plans.FREE_LABS[track]
     assert all(lab == whole[lab["id"]] for lab in opened)
     for lab in listed:
         if lab.get("requires_pro"):
@@ -119,7 +153,8 @@ def test_catalog_lists_locked_labs_without_their_content(client, db, free_user, 
 
 
 def test_single_infrasec_lab_is_locked_too(client, db, free_user, feed):
-    level = client.get(f"{API}/infrasec/curriculum", headers=free_user["headers"]).json()[0]["level"]
+    labs = client.get(f"{API}/infrasec/curriculum", headers=free_user["headers"]).json()
+    level = next(lab["level"] for lab in labs if lab["id"] == PAID_INFRA[0])
     url = f"{API}/infrasec/level/{level}"
     locked = client.get(url, headers=free_user["headers"]).json()
     assert locked["requires_pro"] and not locked.keys() & set(SECRET)

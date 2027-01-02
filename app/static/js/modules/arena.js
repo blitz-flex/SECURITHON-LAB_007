@@ -314,9 +314,13 @@ export class Arena {
         const challengesArr = Object.entries(this.challenges).map(([id, entry]) => ({ id, ...entry }));
         const solved = this.solvedIds();
         const isAdmin = localStorage.getItem('is_admin') === 'true';
-        const groupedChallenges = this.groupChallengesByYear(challengesArr);
-
-        const open = challengesArr.filter(entry => !entry.requiresPro).length;
+        const openLabs = challengesArr.filter(entry => !entry.requiresPro);
+        const open = openLabs.length;
+        // With locked labs around, those that the plan opens come first: none of them waits for another.
+        const groupedChallenges = open && open < challengesArr.length
+            ? [{ label: ui.plan_open_group, isOpen: true, items: openLabs },
+                ...this.groupChallengesByYear(challengesArr.filter(entry => entry.requiresPro))]
+            : this.groupChallengesByYear(challengesArr);
         const note = document.getElementById('planNote');
         if (note) {
             note.hidden = open === challengesArr.length;
@@ -339,7 +343,7 @@ export class Arena {
             const itemsHtml = group.items.map((entry, idx) => {
                 const isSolved = solved.includes(entry.id);
                 // First lab in group or lab after a solved lab is unlocked. Admins bypass.
-                const isUnlocked = idx === 0 || isPrevSolvedInGroup || isSolved || isAdmin;
+                const isUnlocked = group.isOpen || idx === 0 || isPrevSolvedInGroup || isSolved || isAdmin;
                 const prevEntry = idx > 0 ? group.items[idx - 1] : null;
                 const prevTitle = prevEntry ? (prevEntry.label || prevEntry.targetLabel || prevEntry.id) : '';
 

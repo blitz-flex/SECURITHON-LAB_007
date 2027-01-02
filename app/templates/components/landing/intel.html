@@ -14,7 +14,7 @@
     <div class="intel-container">
         <div class="section-title">
             <h2>{{ t.tracks_title }} <span style="color:var(--primary-app);">{{ t.tracks_accent }}</span></h2>
-            <p class="t-mono" style="color:var(--text-muted);">{{ t.tracks_text.format(n=labs.free) }}</p>
+            <p class="t-mono" style="color:var(--text-muted);">{{ t.tracks_text.format(**free) }}</p>
         </div>
 
         <div class="intel-grid">
