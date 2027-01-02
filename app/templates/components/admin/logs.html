@@ -1,9 +1,12 @@
 <section class="view" id="view-logs" {% if active_admin_tab != 'logs' %}hidden{% endif %}>
     {% call heading('logs', tr.console.journal) %}
+    <button type="button" class="key" data-action="exportJournal" data-press="e"><kbd>e</kbd>CSV</button>
     <button type="button" class="key" data-action="refresh" data-press="r"><kbd>r</kbd>{{ tr.console.refresh }}</button>
     {% endcall %}
     <div class="view-body one-list">
         {% call search('audit', tr.console.search_and_filter, tr.console.search_journal) %}
+        {{ filter('audit', 'scope', tr.console.show, tr.console.any, [
+            ('sensitive', tr.console.sensitive_only), ('today', tr.console.today_only)]) }}
         {{ filter('audit', 'kind', tr.console.action, tr.console.any) }}
         {{ filter('audit', 'by', tr.console.administrator, tr.console.any) }}
         {% endcall %}

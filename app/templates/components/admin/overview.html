@@ -10,25 +10,25 @@
         <div class="pane figure"><h2>{{ tr.console.running_labs }}</h2><div id="figureLabs"></div></div>
         <div class="pane figure" id="paneEvents"><h2>{{ tr.console.suspicious_events }}</h2><div id="figureEvents"></div></div>
 
+        <div class="pane todo">
+            <h2>{{ tr.console.tasks }}</h2>
+            <span class="aside" id="overviewTasksCount"></span>
+            <div class="scroll" id="overviewTasks"></div>
+        </div>
         <div class="pane events">
             <h2>{{ tr.console.latest_events }}</h2>
             <a class="aside" href="/admin/logs" data-section="logs">{{ tr.console.journal }}<kbd>7</kbd></a>
             <div class="scroll" id="overviewEvents"></div>
         </div>
+        <div class="pane online">
+            <h2>{{ tr.console.active_sessions }}</h2>
+            <button type="button" class="aside" data-action="jump" data-to="users" data-text="" data-picked="state=online">{{ tr.console.users }} <span id="overviewOnlineCount"></span><kbd>2</kbd></button>
+            <div class="scroll" id="overviewOnline"></div>
+        </div>
         <div class="pane load">
             <h2>{{ tr.console.resources }}</h2>
             <a class="aside" href="/admin/infra" data-section="infra">{{ tr.console.system }}<kbd>5</kbd></a>
             <div class="scroll" id="overviewLoad"></div>
-        </div>
-        <div class="pane running">
-            <h2>{{ tr.console.running_labs }}</h2>
-            <a class="aside" href="/admin/infra" data-section="infra">{{ tr.console.system }}<kbd>5</kbd></a>
-            <div class="scroll" id="overviewLabs"></div>
-        </div>
-        <div class="pane online">
-            <h2>{{ tr.console.active_sessions }}</h2>
-            <button type="button" class="aside" data-action="showOnline">{{ tr.console.users }} <span id="overviewOnlineCount"></span><kbd>2</kbd></button>
-            <div class="scroll" id="overviewOnline"></div>
         </div>
     </div>
 </section>

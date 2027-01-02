@@ -1,7 +1,7 @@
 /* Admin: what students ask the AI mentor. */
-import { labTitle } from './analytics.js?v=13';
-import { Listing } from './listing.js?v=2';
-import { api, facts, figure, fill, html, nothing, number, paint, t } from './shared.js?v=4';
+import { fetchResults, fetchUsers, labLink, labTitle, person } from './data.js?v=2';
+import { Listing } from './listing.js?v=3';
+import { api, facts, figure, fill, html, jump, nothing, number, paint, t } from './shared.js?v=5';
 
 export const every = 60;
 
@@ -31,9 +31,10 @@ export const list = new Listing('chats', {
     sort: 'time',
     empty: () => t('no_chats'),
     detail: chat => html`
-        ${facts([[t('student'), chat.student], [t('lab'), chat.lab], [t('topic'), category(chat.category)], [t('used'), chat.used_count], [t('time'), chat.age.text]])}
+        ${facts([[t('student'), person(chat.student)], [t('lab'), labLink(chat.challenge_id)], [t('topic'), category(chat.category)], [t('used'), chat.used_count], [t('time'), chat.age.text]])}
         ${chat.saved.length ? html`<ol class="questions">${chat.saved.map(text => html`<li>${text}</li>`)}</ol>`
-            : nothing(t('not_saved'), t('not_saved_note'))}`,
+            : nothing(t('not_saved'), t('not_saved_note'))}
+        <p class="row-links">${t('see_also')} ${jump('attempts', chat.student, t('latest_attempts'))}</p>`,
 });
 
 export function load() {
@@ -45,7 +46,7 @@ export function load() {
                 <div class="meter"><span title="${category(name)}">${category(name)}</span><u style="--value:${percent}%"></u><b>${percent}%</b></div>`).join('') : nothing(t('no_chats')));
         }),
         list.load(async () => {
-            const { queries } = await request;
+            const [{ queries }] = await Promise.all([request, fetchResults(), fetchUsers()]);
             list.choices('category', [...new Set(queries.map(chat => chat.category))].map(name => [name, category(name)]));
             return queries.map(chat => ({ ...chat, age: age(chat.time), lab: labTitle(chat.challenge_id), saved: questions(chat) }));
         }),

@@ -1,14 +1,14 @@
 /* Admin: the machine, the database and the labs that run on it. Every figure is measured or counted. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchAudit, fetchRunningLabs } from './data.js?v=1';
-import { api, attempt, clock, facts, failure, fill, html, moment, nothing, number, paint, reason, shell, showToast, stamp, t, waiting } from './shared.js?v=4';
+import { fetchAudit, fetchRunningLabs, isStale, lastCopy } from './data.js?v=2';
+import { ago, api, attempt, clock, facts, failure, fill, html, nothing, number, paint, reason, shell, showToast, stamp, t, waiting } from './shared.js?v=5';
 
 export const every = 30;
 
 const CHALLENGES = { sqli_basic: 'SQL Injection', cmdi_basic: 'Command Injection' };  // those with a real lab behind them
 export const challengeName = id => CHALLENGES[id] ?? id;
 
-export const runningLabs = labs => labs.length
+const runningLabs = labs => labs.length
     ? html`<ul class="lines">${labs.map(({ id, challenge, status }) =>
         html`<li><span class="code">${id}</span><b>${challengeName(challenge)}</b><i class="dot is-active">${status}</i></li>`)}</ul>`
     : nothing(t('no_running_labs'));
@@ -97,10 +97,11 @@ export function load() {
         fill(['systemLabs'], fetchRunningLabs, labs => paint('systemLabs', runningLabs(labs))),
         fill(['systemCopies'], fetchAudit, entries => {
             const copies = entries.filter(({ action }) => action === 'DB_BACKUP').slice(0, 8);
-            paint('systemCopies', copies.length ? html`<ul class="lines">${copies.map(copy => {
-                const made = copy.subject.match(/(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)/);  // the name carries the full date
-                return html`<li><time>${made ? stamp(moment(`${made[1]}-${made[2]}-${made[3]} ${made[4]}:${made[5]}:${made[6]}`)) : clock(copy.time)}</time><b class="code">${copy.subject}</b><span>${copy.by}</span></li>`;
-            })}</ul>` : nothing(t('no_copies'), t('no_copies_note')));
+            const last = lastCopy(entries);
+            paint('systemCopyAge', last && html`<span class="${isStale(last) && 'is-warning'}">${t('last_copy', { when: ago(last) })}</span>`);
+            paint('systemCopies', copies.length ? html`<ul class="lines">${copies.map(copy =>
+                html`<li><time>${copy.date ? stamp(copy.date) : clock(copy.time)}</time><b class="code">${copy.subject}</b><span>${copy.by}</span></li>`)}</ul>`
+                : nothing(t('no_copies'), t('no_copies_note')));
         }),
     ]);
 }

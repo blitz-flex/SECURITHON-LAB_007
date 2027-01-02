@@ -129,7 +129,20 @@ export const figure = (value, lines) =>
 
 /** Names and values, in as many columns as fit. A `long` value has a line of its own. */
 export const facts = pairs => html`<dl class="facts">${pairs.map(([name, value, long]) =>
-    html`<div class="${long && 'is-long'}"><dt>${name}</dt><dd>${value === '' || value == null ? '—' : value}</dd></div>`)}</dl>`;
+    html`<div class="${long && 'is-long'}"><dt>${name}</dt><dd>${value || value === 0 ? value : '—'}</dd></div>`)}</dl>`;
+
+/**
+ * What one section shows and another one lists: a click looks `text` up in that table.
+ * `picked` sets its filters, as in "state=online".
+ */
+export const jump = (table, text, label = text, look = 'link', picked = '') => html`
+    <button type="button" class="${look}" data-action="jump" data-to="${table}" data-text="${text}" data-picked="${picked}">${label}</button>`;
+
+const MANY = 40;
+
+/** Several names in a row, or nothing if there are none. */
+export const tags = names => names.length > 0 && html`<span class="tags">${names.slice(0, MANY)}
+    ${names.length > MANY && html`<span>${t('and_more', { n: names.length - MANY })}</span>`}</span>`;
 
 export function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
@@ -157,6 +170,21 @@ export async function attempt(name, step) {
     } finally {
         underWay.delete(name);
     }
+}
+
+/** Hand rows over as a file: `csv` for a spreadsheet, `json` for a program. */
+export function saveTable(name, rows, format = 'csv') {
+    if (!rows.length) return showToast(t('nothing_to_export'), 'error');
+    // A spreadsheet would run a cell that starts like a formula.
+    const cell = value => `"${String(value).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
+    const text = format === 'json' ? JSON.stringify(rows, null, 2)
+        : `\ufeff${[Object.keys(rows[0]), ...rows.map(Object.values)].map(row => row.map(cell).join(',')).join('\r\n')}`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type: format === 'json' ? 'application/json' : 'text/csv' }));
+    link.download = `${name}-${new Date().toLocaleDateString('sv')}.${format}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    showToast(t('exported', { n: rows.length }));
 }
 
 // ── Numbers and time ────────────────────────────────────────────────────────

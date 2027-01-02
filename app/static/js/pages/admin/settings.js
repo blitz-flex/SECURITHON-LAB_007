@@ -1,8 +1,8 @@
 /* Admin: the options of the platform. Nothing changes before it is saved. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchSettings, known } from './data.js?v=1';
-import { ask } from './prompt.js?v=1';
-import { Refusal, api, attempt, failure, paint, showToast, t, waiting } from './shared.js?v=4';
+import { fetchAudit, fetchOwnFactor, fetchSettings, known } from './data.js?v=2';
+import { ask } from './prompt.js?v=2';
+import { Refusal, ago, api, attempt, clock, failure, html, jump, paint, showToast, t, waiting } from './shared.js?v=5';
 
 const NAMES = ['allow_registration', 'enforce_2fa', 'max_login_attempts', 'session_timeout', 'maintenance_mode', 'global_announcement'];
 const form = document.getElementById('settingsForm');
@@ -41,7 +41,21 @@ function show(settings) {
     check();
 }
 
+/** Who changed the options last, and whether this account may ask the others for a second factor. */
+async function explain() {
+    try {
+        const [entries, factor] = await Promise.all([fetchAudit(), fetchOwnFactor()]);
+        const last = entries.find(({ action }) => /^(SETTINGS_UPDATE|LOCKDOWN|ANNOUNCE_)/.test(action));
+        paint('settingsLast', last && html`${t('last_change', { name: last.by, when: last.date ? ago(last.date) : clock(last.time).slice(0, 5) })}
+            ${jump('audit', 'SETTINGS_UPDATE', t('journal'))}`);
+        paint('ownFactorNote', !factor && html`${t('own_factor_first')} <a class="link" href="/settings/security">${t('task_own_factor_do')}</a>`);
+    } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+    }
+}
+
 export async function load() {
+    explain();
     if (Object.keys(changes()).length) return;  // what is being written stays
     if (!saved) paint('settingsState', waiting());
     try {
@@ -58,6 +72,7 @@ async function send(changed) {
     show((await api('/admin/settings', 'POST', changed)).config);
     showToast(t('done_save'));
     fetchSettings().catch(() => {});  // the menu warns while maintenance is on
+    explain();
 }
 
 function saveSettings() {

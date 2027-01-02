@@ -1,9 +1,10 @@
 /* Admin: a table that can be searched, filtered, sorted and turned page by page. */
 import { handleActions } from '../../utils/actions.js';
-import { asking, dismiss } from './prompt.js?v=1';
-import { Refusal, failure, html, nothing, paint, reportFreshness, roomFor, t, waiting } from './shared.js?v=4';
+import { asking, dismiss } from './prompt.js?v=2';
+import { Refusal, failure, html, nothing, paint, reportFreshness, roomFor, t, waiting } from './shared.js?v=5';
 
 const listings = new Map();
+export const listing = name => listings.get(name);
 const ADDRESS = /^\d+\.\d+\.\d+\.\d+$/;
 
 function compare(a, b) {
@@ -25,15 +26,20 @@ export class Listing {
      * A column has a `label`, a `cell` to show and a `value` to sort by. A `right` one holds numbers, a `code` one what
      * a machine wrote, a `wide` one takes the room that the others leave and a `falling` one starts from its
      * highest value, as numbers do. A `minor` one is left out on small screens and a `spare` one on the smallest.
-     * `words` are searched, `filters` map the name of a select to a test, `detail` is shown under an opened row.
+     * `words` are searched, `filters` map the name of a select to a test, `detail` is shown under an opened row and
+     * `opened` may look up more for it. With `bulk` the rows that are `tickable` can be ticked: it says what can be
+     * done with them.
      */
-    constructor(name, { columns, words, filters = {}, sort, down = true, detail, key = item => item.id, empty, ready }) {
-        Object.assign(this, { name, columns, words, filters, sort, down, detail, key, empty, ready });
+    constructor(name, { columns, words, filters = {}, sort, down = true, detail, opened, bulk, tickable = () => true, key = item => item.id, empty, ready }) {
+        Object.assign(this, { name, columns, words, filters, sort, down, detail, opened, bulk, tickable, key, empty, ready });
+        this.ticked = new Set();
         this.items = null;
         this.text = '';
         this.picked = {};
         this.page = 0;
         this.open = null;
+        this.told = null;
+        this.sought = '';
         listings.set(name, this);
     }
 
@@ -45,6 +51,7 @@ export class Listing {
             const items = await fetchItems();
             if (this.request !== request) return;  // a newer request is on its way
             this.items = items;
+            for (const key of this.ticked) if (!this.item(key) || !this.tickable(this.item(key))) this.ticked.delete(key);
         } catch (error) {
             if (!(error instanceof Refusal)) throw error;
             reportFreshness(false);
@@ -60,8 +67,10 @@ export class Listing {
         if (this.items && !asking()) this.draw();
     }
 
+    get width() { return this.columns.length + Boolean(this.bulk); }
+
     say(message) {
-        paint(`${this.name}Rows`, html`<tr class="row-state"><td colspan="${this.columns.length}">${message}</td></tr>`);
+        paint(`${this.name}Rows`, html`<tr class="row-state"><td colspan="${this.width}">${message}</td></tr>`);
     }
 
     found() {
@@ -87,12 +96,16 @@ export class Listing {
         const found = this.found();
         const size = roomFor(document.getElementById(`${name}Scroll`));  // a page is never longer than the screen
         const pages = Math.max(1, Math.ceil(found.length / size));
+        const sought = this.sought && this.detail ? found.filter(item => this.words(item).includes(this.sought)) : [];
+        this.sought = '';
+        if (sought.length === 1) Object.assign(this, { open: String(this.key(sought[0])), page: Math.floor(found.indexOf(sought[0]) / size) });
         this.page = Math.min(Math.max(this.page, 0), pages - 1);
         const first = this.page * size;
         const rows = found.slice(first, first + size);
         if (!rows.some(item => String(this.key(item)) === this.open)) this.open = null;
 
-        paint(`${name}Head`, html`<tr>${columns.map(column => {
+        if (this.bulk) paint(`${name}Bulk`, this.ticked.size > 0 && this.bulk(this.chosen()));
+        paint(`${name}Head`, html`<tr>${this.bulk && html`<th scope="col" class="pick">${this.box(found.filter(this.tickable).map(item => String(this.key(item))))}</th>`}${columns.map(column => {
             const { label } = column;
             const active = label === this.sort;
             return html`<th scope="col" class="${look(column)}" aria-sort="${active ? this.down ? 'descending' : 'ascending' : 'none'}">
@@ -113,7 +126,21 @@ export class Listing {
                     : html`<button type="button" id="${name}Page-${n}" class="page" data-action="turnPage" data-list="${name}" data-page="${n}" ${n === this.page && html`aria-current="page"`}>${n + 1}</button>`)}
                 <button type="button" id="${name}Next" data-action="turnPage" data-list="${name}" data-page="${this.page + 1}" ${this.page === pages - 1 && html`disabled`} aria-label="${t('next_page')}">PgDn ▸</button>`}`);
         this.ready?.(rows);
+        if (this.open !== this.told) {
+            this.told = this.open;
+            if (this.open) this.opened?.(this.item(this.open));
+        }
     }
+
+    /** A box for one row or, in the heading, for all that the search and the filters leave. */
+    box(keys, name) {
+        const ticked = keys.filter(key => this.ticked.has(key)).length;
+        return keys.length > 0 && html`<button type="button" role="checkbox" class="tick" id="${this.name}Tick-${name ? keys[0] : 'all'}"
+            aria-checked="${ticked === 0 ? 'false' : ticked === keys.length ? 'true' : 'mixed'}" aria-label="${name ?? t('tick_all')}"
+            data-action="tickRows" data-list="${this.name}" data-key="${name && keys[0]}"></button>`;
+    }
+
+    chosen() { return this.items.filter(item => this.ticked.has(String(this.key(item)))); }
 
     row(item) {
         const { name, columns } = this;
@@ -122,8 +149,9 @@ export class Listing {
         const cells = columns.map((column, i) => html`<td class="${look(column)}">${i === 0 && this.detail
             ? html`<button type="button" class="row-open" id="${name}Row-${key}" aria-expanded="${open}"><span>${column.cell(item)}</span></button>`
             : column.cell(item)}</td>`);
-        return html`<tr data-key="${key}" class="${open && 'is-open'}" ${this.detail && html`data-action="openRow" data-list="${name}"`}>${cells}</tr>
-            ${open && html`<tr class="row-detail"><td colspan="${columns.length}"><div>${this.detail(item)}<div id="${name}Ask"></div></div></td></tr>`}`;
+        return html`<tr data-key="${key}" class="${open && 'is-open'}" ${this.detail && html`data-action="openRow" data-list="${name}"`}>
+            ${this.bulk && html`<td class="pick">${this.tickable(item) && this.box([key], columns[0].cell(item))}</td>`}${cells}</tr>
+            ${open && html`<tr class="row-detail"><td colspan="${this.width}"><div><div id="${name}Ask"></div>${this.detail(item)}</div></td></tr>`}`;
     }
 
     // ── What the reader does ────────────────────────────────────────────────
@@ -135,7 +163,7 @@ export class Listing {
         if (this.items) this.draw();
     }
 
-    search(text) { this.change({ text, page: 0 }); }
+    search(text) { this.change({ text, page: 0, sought: '' }); }
 
     pick(filter, value) { this.change({ picked: { ...this.picked, [filter]: value }, page: 0 }); }
 
@@ -152,12 +180,25 @@ export class Listing {
         document.querySelector(`#${this.name}Rows .row-detail`)?.scrollIntoView({ block: 'nearest' });
     }
 
-    /** Start again from this search and these filters; without them everything is shown. */
-    reset(text = '', picked = {}) {
+    /** Tick these rows, or untick them if all of them are ticked. */
+    tick(key) {
+        const keys = key ? [key] : this.found().filter(this.tickable).map(item => String(this.key(item)));
+        const all = keys.every(one => this.ticked.has(one));
+        for (const one of keys) this.ticked[all ? 'delete' : 'add'](one);
+        this.change({});
+    }
+
+    untick() {
+        this.ticked.clear();
+        this.change({});
+    }
+
+    /** Start again from this search and these filters; without them everything is shown. The row `sought` is opened. */
+    reset(text = '', picked = {}, sought = '') {
         for (const field of document.querySelectorAll(`[data-list="${this.name}"]:is(input, select)`)) {
             field.value = field.dataset.filter ? picked[field.dataset.filter] ?? '' : text;
         }
-        this.change({ text, picked, page: 0, open: null });
+        this.change({ text, picked, sought, page: 0, open: null });
     }
 
     /** Offer the choices that the loaded rows have. */
@@ -210,6 +251,8 @@ handleActions({
     turnPage: ({ list, page }) => listings.get(list).turn(Number(page)),
     openRow: ({ list, key }) => { if (!String(getSelection())) listings.get(list).toggle(key); },
     clearSearch: ({ list }) => listings.get(list).reset(),
+    tickRows: ({ list, key }) => listings.get(list).tick(key),
+    untickRows: ({ list }) => listings.get(list).untick(),
 });
 
 /** A pane that grows or shrinks holds another number of rows. */

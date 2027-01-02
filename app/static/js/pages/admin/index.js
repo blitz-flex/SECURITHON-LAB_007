@@ -1,18 +1,18 @@
 /* Admin: the console itself: which section is open, what a key does and how fresh the data are. */
 import { handleActions } from '../../utils/actions.js';
-import * as analytics from './analytics.js?v=13';
-import { closeOutput, help } from './commands.js?v=1';
-import { fetchSettings, fetchUsers, known } from './data.js?v=1';
-import * as journal from './journal.js?v=2';
-import * as labs from './labs.js?v=11';
-import { watchSizes } from './listing.js?v=2';
-import * as mentor from './mentor.js?v=2';
-import * as overview from './overview.js?v=3';
-import { asking, dismiss } from './prompt.js?v=1';
-import * as settings from './settings.js?v=1';
-import { Refusal, api, clock, day, html, paint, t } from './shared.js?v=4';
-import * as system from './system.js?v=11';
-import * as users from './users.js?v=11';
+import * as analytics from './analytics.js?v=14';
+import { closeOutput, help } from './commands.js?v=2';
+import { fetchOwnFactor, fetchSettings, fetchUsers, forgetResults, known } from './data.js?v=2';
+import * as journal from './journal.js?v=3';
+import * as labs from './labs.js?v=12';
+import { listing, watchSizes } from './listing.js?v=3';
+import * as mentor from './mentor.js?v=3';
+import * as overview from './overview.js?v=4';
+import { asking, dismiss } from './prompt.js?v=2';
+import * as settings from './settings.js?v=2';
+import { clock, day, html, paint, t } from './shared.js?v=5';
+import * as system from './system.js?v=12';
+import * as users from './users.js?v=12';
 
 /** In the order of the menu and of the keys 1 to 8. */
 const SECTIONS = {
@@ -29,6 +29,12 @@ let loadedAt = 0;
 function refresh() {
     loadedAt = Date.now();
     return SECTIONS[current].load();
+}
+
+/** Whoever asks for it gets new results too, which are otherwise kept for a minute. */
+function refreshAll() {
+    forgetResults();
+    refresh();
 }
 
 function show(name) {
@@ -52,9 +58,14 @@ function open(name) {
     byId(`view-${name}`).querySelector('h1').focus({ preventScroll: true });
 }
 
-function findUsers(text, picked) {
-    users.list.reset(text, picked);
-    open('fleet');
+/** Which section holds the table that a link leads to. */
+const PLACES = { users: 'fleet', hard: 'intelligence', attempts: 'intelligence', chats: 'aimentor', labs: 'curriculum', audit: 'logs' };
+
+/** The table is reset after its section is shown: only then it knows how many rows fit. */
+function jump({ to, text, picked }) {
+    if (PLACES[to] !== current) open(PLACES[to]);
+    listing(to).reset(text, Object.fromEntries(new URLSearchParams(picked)), text);
+    byId(`${to}Scroll`).scrollIntoView({ block: 'nearest' });
 }
 
 document.addEventListener('click', event => {
@@ -66,9 +77,8 @@ document.addEventListener('click', event => {
 window.addEventListener('popstate', () => show(fromAddress()));
 
 handleActions({
-    refresh,
-    showOnline: () => findUsers('', { state: 'online' }),
-    findUsers: ({ text }) => findUsers(text),
+    refresh: refreshAll,
+    jump,
 });
 
 // ── Keys ────────────────────────────────────────────────────────────────────
@@ -116,6 +126,9 @@ const warning = text => html`<span title="${text}">!</span>`;
 document.addEventListener('adminKnown', () => {
     paint('menu-fleet', known.users.length > 0 && String(known.users.length));
     paint('menu-settings', known.settings?.maintenance_mode && warning(t('menu_maintenance')));
+    if (known.factor === null) return;
+    byId('ownFactor').textContent = t(known.factor ? 'own_factor_on' : 'own_factor_off');
+    byId('ownFactor').classList.toggle('is-warning', !known.factor);
 });
 
 document.addEventListener('systemStats', ({ detail: { stats, status } }) => {
@@ -140,24 +153,14 @@ function tick() {
     if (every && !document.hidden && !asking() && now - loadedAt >= every * 1000) refresh();
 }
 
-async function introduce() {
-    const name = localStorage.getItem('username') ?? '';
-    document.querySelectorAll('.whoami').forEach(place => { place.textContent = name || 'admin'; });
-    try {
-        const { method } = await api('/users/me/security');
-        const factor = byId('ownFactor');
-        factor.textContent = t(method ? 'own_factor_on' : 'own_factor_off');
-        factor.classList.toggle('is-warning', !method);
-    } catch (error) {
-        if (!(error instanceof Refusal)) throw error;
-    }
-}
-
+document.querySelectorAll('.whoami').forEach(place => { place.textContent = localStorage.getItem('username') || 'admin'; });
 watchSizes();
 show(current);
 tick();
 setInterval(tick, 1000);
-introduce();
 // The menu counts and warns in every section, also where these are not shown.
-if (current !== 'overview' && current !== 'fleet') fetchUsers().catch(() => {});
-if (current !== 'overview' && current !== 'settings') fetchSettings().catch(() => {});
+if (['infra', 'settings'].includes(current)) fetchUsers().catch(() => {});
+if (current !== 'overview' && current !== 'settings') {
+    fetchSettings().catch(() => {});
+    fetchOwnFactor().catch(() => {});
+}

@@ -19,7 +19,7 @@ const element = () => ({
     clientHeight: 341,
     classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
     querySelectorAll: () => [], querySelector: () => null, contains: () => false,
-    remove() {}, setAttribute() {}, focus() {}, click() {}, scrollIntoView() {},
+    remove() {}, setAttribute() {}, removeAttribute() {}, focus() {}, click() {}, scrollIntoView() {},
     addEventListener(type, handler) { this.listeners[type] = handler; },
     append(...items) { this.children.push(...items); }, appendChild(item) { this.children.push(item); },
     replaceChildren(...items) { this.children = items; },
@@ -77,6 +77,10 @@ EVE = {"id": 1, "username": "eve", "email": PAYLOAD, "full_name": PAYLOAD, "is_s
        "is_mfa_enabled": False, "points": 5, "solved_labs": "[]", "last_active": "2026-01-01T10:00:00", "last_ip": PAYLOAD,
        "user_agent": PAYLOAD}
 PEOPLE = {"users": [EVE], "sessions": [{"id": 1, "activity": "Idle"}]}
+FRICTION = {"challenge_id": PAYLOAD, "title": PAYLOAD, "category": PAYLOAD, "difficulty": "Easy", "attempts": 9, "solves": 0,
+            "friction_score": 100, "friction_level": "HIGH", "avg_time_mins": None}
+RESULTS = {"summary": {"total_events": 9, "total_solved": 0}, "friction": [FRICTION],
+           "events": [{"id": "LAB-1", "user": PAYLOAD, "challenge_id": PAYLOAD, "status": "IN PROGRESS", "date": "2026-01-01 10:00:00"}]}
 JOURNAL = {**PEOPLE, "auditlog 50": {"output": "  [2026-01-01 10:00:00] uid=1"},
            "audit-logs": [{"time": "10:00:00", "user_id": 1, "action": "ANNOUNCE_SET", "detail": f"Announcement set: {PAYLOAD}"}]}
 
@@ -85,12 +89,13 @@ def test_mentor_questions_are_text_in_the_admin_feed():
     query = {"id": 1, "student": PAYLOAD, "category": PAYLOAD, "prompt": PAYLOAD, "used_count": 1, "time": "3h ago",
              "challenge_id": PAYLOAD, "chat_history": [{"role": "user", "content": PAYLOAD}]}
     answer = {"queries": [query], "stats": {"total_prompts": 1}, "topics": [{"name": PAYLOAD, "percent": 100}]}
-    for html in section("mentor", {"ai-analytics": answer}, "chatsRows", "chats-category", "mentorTopics", opened="1"):
+    for html in section("mentor", {**PEOPLE, "intelligence": RESULTS, "ai-analytics": answer}, "chatsRows", "chats-category", "mentorTopics", opened="1"):
         assert_inert(html)
 
 
 def test_what_an_account_says_about_itself_is_text_in_the_user_list():
-    [rows] = section("users", PEOPLE, "usersRows", opened="1")
+    solver = {**EVE, "solved_labs": json.dumps([PAYLOAD])}
+    [rows] = section("users", {**PEOPLE, "users": [solver], "intelligence": RESULTS}, "usersRows", opened="1")
     assert_inert(rows)
     assert rows.count("&lt;img") > 4  # the row and its details
 
@@ -104,15 +109,22 @@ def test_audit_details_are_text():
 def test_the_first_admin_page_shows_text():
     answers = {**JOURNAL, "settings": {"enforce_2fa": True}, "audit-logs": [
         {"time": "10:00:00", "user_id": 1, "action": "USER_DELETE", "detail": "Operative <img (ID: 7) permanently removed."}],
+        "pending-count": {"count": 1}, "security": {"method": None}, "intelligence": RESULTS,
         "labstats": {"output": f"- Session: 0a1b... | Challenge: {PAYLOAD} | Status: online"}}
-    for html in section("overview", answers, "overviewOnline", "overviewEvents", "overviewLabs", "figureLabs"):
+    for html in section("overview", answers, "overviewOnline", "overviewEvents", "figureLabs"):
+        assert_inert(html)
+
+
+def test_answers_of_students_are_text_in_the_analysis():
+    named = {**EVE, "username": PAYLOAD, "solved_labs": json.dumps([PAYLOAD])}
+    for html in section("analytics", {**PEOPLE, "users": [named], "intelligence": RESULTS}, "hardRows", "attemptsRows", opened=PAYLOAD):
         assert_inert(html)
 
 
 def test_labs_of_an_outside_feed_are_text_in_the_catalog():
     lab = {**dict.fromkeys(("title", "category", "track_group", "description", "cwe", "file_context", "difficulty"), PAYLOAD),
            "id": "LIVE_1", "cvss": 9.8, "is_live": True}
-    for html in section("labs", {"curriculum": [lab]}, "labsRows", "labs-category", opened="LIVE_1"):
+    for html in section("labs", {**PEOPLE, "intelligence": RESULTS, "curriculum": [lab]}, "labsRows", "labs-category", opened="LIVE_1"):
         assert_inert(html)
 
 

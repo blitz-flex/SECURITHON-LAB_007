@@ -1,5 +1,5 @@
 /* Admin: a question asked in the page itself, next to what it is about, before anything is changed. */
-import { Refusal, html, t } from './shared.js?v=4';
+import { Refusal, html, t } from './shared.js?v=5';
 
 let open = null;
 
@@ -53,7 +53,7 @@ export function ask(host, { question, effect, word, fields, label, risky = true,
         event.stopPropagation();
         if (event.key === 'Escape') dismiss();
         // A held key must not answer the question that it has just opened.
-        if (event.key === 'Enter' && event.target !== no) {
+        if (event.key === 'Enter' && event.target !== no && event.target.type !== 'textarea') {
             event.preventDefault();
             if (!event.repeat && !yes.disabled) form.requestSubmit(yes);
         }
@@ -72,6 +72,7 @@ export function ask(host, { question, effect, word, fields, label, risky = true,
             if (!(error instanceof Refusal)) throw error;
             refusal.textContent = error.message;
             refusal.hidden = false;
+            refusal.scrollIntoView({ block: 'nearest' });
         } finally {
             yes.disabled = no.disabled = false;
             form.removeAttribute('aria-busy');

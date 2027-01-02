@@ -1,5 +1,6 @@
 <section class="view" id="view-curriculum" {% if active_admin_tab != 'curriculum' %}hidden{% endif %}>
     {% call heading('curriculum', tr.console.labs) %}
+    <button type="button" class="key" data-action="addLab" data-press="n"><kbd>n</kbd>{{ tr.console.add_lab }}</button>
     <button type="button" class="key" data-action="refresh" data-press="r"><kbd>r</kbd>{{ tr.console.refresh }}</button>
     {% endcall %}
     <div class="view-body one-list">
@@ -8,6 +9,8 @@
         {{ filter('labs', 'difficulty', tr.console.difficulty, tr.console.any) }}
         {{ filter('labs', 'state', tr.console.state, tr.console.any, [
             ('open', tr.console.lab_open), ('suspended', tr.console.lab_suspended), ('outside', tr.console.lab_outside)]) }}
+        {{ filter('labs', 'progress', tr.console.results, tr.console.any, [
+            ('solved', tr.console.solved_by_some), ('unsolved', tr.console.solved_by_nobody), ('untried', tr.console.untried)]) }}
         {% endcall %}
         {{ listing('labs', tr.console.labs, tr.console.list_hint) }}
     </div>

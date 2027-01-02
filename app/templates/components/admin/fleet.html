@@ -12,7 +12,12 @@
             ('away', tr.console.state_away), ('blocked', tr.console.state_blocked)]) }}
         {{ filter('users', 'role', tr.console.role, tr.console.any, [
             ('admin', tr.console.role_admin), ('student', tr.console.role_student)]) }}
+        {{ filter('users', 'seen', tr.console.last_activity, tr.console.any, [
+            ('day', tr.console.seen_day), ('week', tr.console.unseen_week), ('month', tr.console.unseen_month),
+            ('out', tr.console.signed_out)]) }}
+        {{ filter('users', 'progress', tr.console.solved_labs, tr.console.any, [
+            ('some', tr.console.solved_some), ('none', tr.console.solved_none)]) }}
         {% endcall %}
-        {{ listing('users', tr.console.users, tr.console.list_hint) }}
+        {{ listing('users', tr.console.users, tr.console.list_hint, bulk=true) }}
     </div>
 </section>

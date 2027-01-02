@@ -5,6 +5,7 @@
     {% endcall %}
     <div class="view-body settings">
         <div id="settingsState"></div>
+        <p class="settings-last" id="settingsLast"></p>
         <form id="settingsForm" hidden novalidate>
             <fieldset class="pane">
                 <legend>{{ tr.console.access }}</legend>
@@ -13,7 +14,7 @@
                     <input type="checkbox" role="switch" name="allow_registration">
                 </label>
                 <label class="setting">
-                    <span><b>{{ tr.console.set_two_factor }}</b><small>{{ tr.console.set_two_factor_note }}</small></span>
+                    <span><b>{{ tr.console.set_two_factor }}</b><small>{{ tr.console.set_two_factor_note }}</small><small class="is-warning" id="ownFactorNote"></small></span>
                     <input type="checkbox" role="switch" name="enforce_2fa">
                 </label>
                 <label class="setting">

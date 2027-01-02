@@ -25,10 +25,12 @@
 </select></label>
 {% endmacro %}
 
-{% macro listing(name, title, hint='') %}
+{# With `bulk` its rows can be ticked: what can be done with them stands above the table. #}
+{% macro listing(name, title, hint='', bulk=false) %}
 <div class="pane list">
     <h2>{{ title }}</h2>
     {% if hint %}<p class="aside">{{ hint }}</p>{% endif %}
+    {% if bulk %}<div class="list-bulk" id="{{ name }}Bulk"></div>{% endif %}
     <div class="list-scroll" id="{{ name }}Scroll" data-scroll="{{ name }}">
         <table aria-label="{{ title }}"><thead id="{{ name }}Head"></thead><tbody id="{{ name }}Rows"></tbody></table>
     </div>

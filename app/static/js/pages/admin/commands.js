@@ -1,8 +1,8 @@
 /* Admin: the command line under every section and what it prints. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchUsers, known } from './data.js?v=1';
-import { ask, dismiss } from './prompt.js?v=1';
-import { Refusal, clock, html, moment, shell, t } from './shared.js?v=4';
+import { fetchUsers, known } from './data.js?v=2';
+import { ask, dismiss } from './prompt.js?v=2';
+import { Refusal, clock, html, moment, shell, t } from './shared.js?v=5';
 
 /** What each command takes. `ask` ones shut someone out, so they are confirmed first; `writes` ones change the data. */
 const COMMANDS = {

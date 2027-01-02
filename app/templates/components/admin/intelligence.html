@@ -1,5 +1,7 @@
 <section class="view" id="view-intelligence" {% if active_admin_tab != 'intelligence' %}hidden{% endif %}>
     {% call heading('intelligence', tr.console.analysis) %}
+    <button type="button" class="key" data-action="exportGrades" data-press="g"><kbd>g</kbd>{{ tr.console.export_grades }}</button>
+    <button type="button" class="key" data-action="exportResults" data-press="e"><kbd>e</kbd>{{ tr.console.export_labs }}</button>
     <button type="button" class="key" data-action="refresh" data-press="r"><kbd>r</kbd>{{ tr.console.refresh }}</button>
     {% endcall %}
     <div class="view-body analysis">
@@ -9,9 +11,10 @@
         <div class="with-search">
             {% call search('hard', tr.console.search_and_filter, tr.console.search_labs) %}
             {{ filter('hard', 'level', tr.console.failed_share, tr.console.any, [
-                ('HIGH', tr.console.share_high), ('MEDIUM', tr.console.share_medium), ('LOW', tr.console.share_low)]) }}
+                ('HIGH', tr.console.share_high), ('MEDIUM', tr.console.share_medium), ('LOW', tr.console.share_low),
+                ('NONE', tr.console.solved_by_nobody)]) }}
             {% endcall %}
-            {{ listing('hard', tr.console.hardest_labs) }}
+            {{ listing('hard', tr.console.hardest_labs, tr.console.list_hint) }}
         </div>
         <div class="with-search">
             {% call search('attempts', tr.console.search_and_filter, tr.console.search_attempts) %}
