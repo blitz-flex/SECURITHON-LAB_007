@@ -1,8 +1,9 @@
 /* Admin: how the labs go, from the answers that students have sent in. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchResults, fetchUsers, forgetResults, known, labLink, labTitle, person, progress } from './data.js?v=2';
-import { Listing } from './listing.js?v=3';
-import { ago, facts, figure, fill, html, jump, moment, number, paint, saveTable, stamp, t } from './shared.js?v=5';
+import { attemptsTable, fetchAttempts, ofLab } from './attempts.js?v=1';
+import { fetchResults, fetchUsers, forgetResults, known, labLink, labTitle, person } from './data.js?v=3';
+import { Listing } from './listing.js?v=4';
+import { ago, facts, figure, fill, html, jump, moment, number, paint, saveTable, stamp, t } from './shared.js?v=6';
 
 export const every = 60;
 
@@ -23,8 +24,10 @@ const hard = new Listing('hard', {
     filters: { level: (item, level) => level === 'NONE' ? !item.solves : item.friction_level === level },
     sort: 'failed_share', key: item => item.challenge_id,
     empty: () => t('no_attempts'),
+    opened: item => fetchAttempts(ofLab(item.challenge_id), hard),
     detail: item => html`
-        ${facts([[t('lab'), labLink(item.challenge_id)], [t('difficulty'), difficulty(item)], [t('time_to_solve'), pace(item)], ...progress(item.challenge_id)])}
+        ${facts([[t('lab'), labLink(item.challenge_id)], [t('difficulty'), difficulty(item)], [t('time_to_solve'), pace(item)]])}
+        ${attemptsTable(ofLab(item.challenge_id))}
         <p class="row-links">${t('see_also')}
             ${jump('attempts', item.challenge_id, t('latest_attempts'))}${jump('chats', item.challenge_id, t('latest_chats'))}</p>`,
 });

@@ -1,7 +1,7 @@
 /* Admin: a table that can be searched, filtered, sorted and turned page by page. */
 import { handleActions } from '../../utils/actions.js';
-import { asking, dismiss } from './prompt.js?v=2';
-import { Refusal, failure, html, nothing, paint, reportFreshness, roomFor, t, waiting } from './shared.js?v=5';
+import { asking, dismiss } from './prompt.js?v=3';
+import { Refusal, failure, html, nothing, paint, reportFreshness, roomFor, t, waiting } from './shared.js?v=6';
 
 const listings = new Map();
 export const listing = name => listings.get(name);
@@ -62,9 +62,9 @@ export class Listing {
         this.refresh();
     }
 
-    /** Draw again unless that would take away a question or a form that is being answered. */
+    /** Draw again unless nobody sees it or that would take away a question or a form that is being answered. */
     refresh() {
-        if (this.items && !asking()) this.draw();
+        if (this.items && !asking() && document.getElementById(`${this.name}Scroll`).clientHeight) this.draw();
     }
 
     get width() { return this.columns.length + Boolean(this.bulk); }
@@ -245,6 +245,9 @@ document.addEventListener('input', ({ target }) => {
     if (target.dataset.filter) list?.pick(target.dataset.filter, target.value);
     else list?.search(target.value);
 });
+
+// What was loaded while a question was open is shown after it.
+document.addEventListener('adminAnswered', () => listings.forEach(list => list.refresh()));
 
 handleActions({
     sortRows: ({ list, column }) => listings.get(list).sortBy(column),

@@ -11,6 +11,7 @@ from app.crud import user as user_crud
 from app.models.user import AIMentorQuota
 from app.schemas.user import UserCreate
 from app.services.ai_mentor_quota_service import get_quota_limit, _get_start_of_week
+from app.services.platform_config import PLATFORM_CONFIG
 
 
 def _chat_payload(challenge_id="APPSEC_NVD_001"):
@@ -19,6 +20,18 @@ def _chat_payload(challenge_id="APPSEC_NVD_001"):
         "user_code": "def login(username, password): pass",
         "messages": [{"role": "user", "content": "What should I inspect?"}],
     }
+
+
+def _mock_gemini(monkeypatch):
+    async def answer(*_args, **_kwargs):
+        return "Look at the query."
+
+    monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "server-key")
+    monkeypatch.setattr(ai, "_call_gemini", answer)
+
+
+def _ask(client, headers):
+    return client.post("/api/v1/ai/chat", json=_chat_payload(), headers=headers)
 
 
 def _create_user(db, username, email):
@@ -274,24 +287,57 @@ def test_quota_is_scoped_per_user_and_challenge(client, normal_user, db, monkeyp
     assert other_quota is None
 
 
-def test_promo_quota_expiration():
-    before_expiry = datetime(2026, 12, 31, 19, 59, 59, tzinfo=timezone.utc)
-    expiry = datetime(2026, 12, 31, 20, tzinfo=timezone.utc)
+def test_the_limit_of_the_platform_is_a_setting(client, normal_user, admin_user, monkeypatch):
+    monkeypatch.setitem(PLATFORM_CONFIG, "mentor_weekly_limit", 30)
+    for wrong in (-1, 1001, 12.5, True, "40"):
+        assert client.post("/api/v1/admin/settings", headers=admin_user["headers"], json={"mentor_weekly_limit": wrong}).status_code == 400
+    assert client.post("/api/v1/admin/settings", headers=admin_user["headers"], json={"mentor_weekly_limit": 45}).status_code == 200
+    quota = client.get("/api/v1/ai/quota/APPSEC_NVD_001", headers=normal_user["headers"]).json()
+    assert (quota["limit"], quota["remaining"]) == (45, 45)
+    for page in ("/appsec", "/arena"):
+        assert 'data-quota-limit="45"' in client.get(page).text
 
-    assert get_quota_limit(now=before_expiry) == 1000
-    assert get_quota_limit(now=expiry) == 30
+
+def test_an_account_can_have_a_limit_of_its_own(client, normal_user, admin_user, db, monkeypatch):
+    student, staff = normal_user["headers"], admin_user["headers"]
+    person = normal_user["user"].id
+
+    def give(limit):
+        return client.put("/api/v1/admin/mentor-limit", headers=staff, json={"user_ids": [person], "limit": limit})
+
+    def asked():
+        return client.get("/api/v1/ai/quota/APPSEC_NVD_001", headers=student).json()
+
+    assert client.put("/api/v1/admin/mentor-limit", headers=student, json={"user_ids": [person], "limit": 5}).status_code == 403
+    for wrong in (-1, 1001, 2.5, True, "5"):
+        assert give(wrong).status_code == 422, wrong
+    assert client.put("/api/v1/admin/mentor-limit", headers=staff, json={"user_ids": [0], "limit": 5}).status_code == 404
+
+    _mock_gemini(monkeypatch)
+    assert give(1).json()["affected"] == 1
+    assert _ask(client, student).json()["quota"] == {**asked(), "used": 1, "limit": 1, "remaining": 0}
+    assert _ask(client, student).status_code == 429
+    assert client.get(f"/api/v1/admin/users/{person}", headers=staff).json()["mentor"] == {"limit": 1, "own_limit": 1, "used": 1}
+
+    give(2)  # one more question, without waiting for Monday
+    assert _ask(client, student).status_code == 200
+    give(0)
+    assert asked()["remaining"] == 0 and _ask(client, student).status_code == 429
+    give(None)
+    assert asked()["limit"] == get_quota_limit()
+    # The administrator's own limit is still that of the platform.
+    assert client.get("/api/v1/ai/quota/APPSEC_NVD_001", headers=staff).json()["limit"] == get_quota_limit()
 
 
-def test_mentor_quota_matches_arena_at_expiry(client, normal_user, monkeypatch):
-    from app.services import ai_mentor_quota_service as quotas
+def test_a_limit_lowered_while_the_mentor_answers_counts(client, normal_user, db, monkeypatch):
+    async def answer(*_args, **_kwargs):
+        normal_user["user"].mentor_limit = 0
+        db.commit()
+        return "Look at the query."
 
-    expiry = datetime(2026, 12, 31, 20, tzinfo=timezone.utc)
-    for instant, limit in [(expiry - timedelta(seconds=1), 1000), (expiry, 30)]:
-        monkeypatch.setattr(quotas, "_utcnow", lambda: instant)
-        response = client.get("/api/v1/ai/quota/APPSEC_NVD_001", headers=normal_user["headers"])
-        assert response.json()["limit"] == limit
-        for page in ("/appsec", "/arena"):
-            assert f'data-quota-limit="{limit}"' in client.get(page).text
+    monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "key")
+    monkeypatch.setattr(ai, "_call_gemini", answer)
+    assert _ask(client, normal_user["headers"]).status_code == 429
 
 
 def test_invalid_conversation_rejected_before_provider(client, normal_user):

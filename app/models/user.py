@@ -45,6 +45,7 @@ class User(Base):
     public_links_visible = Column(Boolean, nullable=False, default=True, server_default=true())
     leaderboard_alias = Column(String(32), nullable=True)
     mentor_history_revision = Column(Integer, nullable=False, default=0, server_default="0")
+    mentor_limit = Column(Integer, nullable=True)  # questions a week for each lab; empty: the limit of the platform
 
     ai_mentor_quotas = relationship("AIMentorQuota", back_populates="user", cascade="all, delete-orphan")
     challenge_attempts = relationship("ChallengeAttempt", back_populates="user", cascade="all, delete-orphan")
@@ -56,6 +57,7 @@ class User(Base):
     notification_events = relationship("AccountNotification", cascade="all, delete-orphan")
     support_tickets = relationship("SupportTicket", cascade="all, delete-orphan")
     security_events = relationship("UserSecurityEvent", cascade="all, delete-orphan")
+    failed_sign_ins = relationship("FailedSignIn", cascade="all, delete-orphan")
 
     @property
     def has_password(self) -> bool:
@@ -80,6 +82,17 @@ class UserSecurityEvent(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     action = Column(String(32), nullable=False)
     occurred_at = Column(DateTime, default=utc_now, nullable=False)
+
+
+class FailedSignIn(Base):
+    __tablename__ = "failed_sign_ins"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)  # empty: no such account
+    reason = Column(String(16), nullable=False)
+    address = Column(String(64), nullable=False)
+    user_agent = Column(String(240), nullable=False)
+    occurred_at = Column(DateTime, nullable=False, default=utc_now, index=True)
 
 
 class AIMentorQuota(Base):

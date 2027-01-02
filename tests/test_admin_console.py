@@ -54,7 +54,7 @@ def test_pages_of_a_table_hold_what_fits():
 
 def test_a_table_waits_while_a_question_is_open():
     before, during, after = run(LISTING + f"""
-        const {{ ask, dismiss }} = await import('{PAGE}/prompt.js?v=2');
+        const {{ ask, dismiss }} = await import('{PAGE}/prompt.js?v=3');
         const shown = () => elements.peopleRows.innerHTML.includes('new');
         list.items = [{{ name: 'old' }}];
         list.draw();
@@ -122,6 +122,7 @@ def test_a_crowd_behind_one_address_is_noticed():
     ({"settings": {"enforce_2fa": True, "maintenance_mode": True}, "waiting": 3}, [{"kind": "closed"}, {"kind": "support", "n": 3}]),
     ({"copied": 9}, [{"kind": "copy_old", "n": 9}]),
     ({"copied": None}, [{"kind": "copy_missing"}]),
+    ({"copied": "elsewhere"}, []),  # another database is copied with its own tools
     ({"settings": {"enforce_2fa": False}}, [{"kind": "two_factor_optional"}]),
     ({"settings": {"enforce_2fa": False}, "factor": ""}, [{"kind": "own_factor"}]),
     ({"results": {"friction": [{"attempts": 5, "solves": 0}, {"attempts": 4, "solves": 0}, {"attempts": 9, "solves": 1}]}},
@@ -133,8 +134,8 @@ def test_what_waits_for_an_administrator(facts, tasks):
         const {{ findTasks }} = await import('{PAGE}/data.js');
         const {{ copied, ...facts }} = {json.dumps({**quiet, **facts})};
         const date = new Date(Date.now() - copied * 24 * 3600e3 - 1000);
-        const entries = [{{ action: 'USER_BAN', date: new Date() }}, ...copied === null ? [] : [{{ action: 'DB_BACKUP', date }}]];
-        console.log(JSON.stringify(findTasks({{ ...facts, entries }})));
+        const copies = {{ supported: copied !== 'elsewhere', copies: typeof copied === 'number' ? [{{ date }}, {{ date: new Date(0) }}] : [] }};
+        console.log(JSON.stringify(findTasks({{ ...facts, copies }})));
         process.exit(0);
     """) == tasks
 
@@ -244,3 +245,112 @@ def test_the_exported_journal_does_not_guess_a_date():
     """)
     assert [line.split(",")[:4] for line in table.split("\r\n")[1:]] == [
         ['"2026-01-01T10:00:00.000Z"', '"eve"', '"USER_DELETE"', '"mallory"'], ['"09:00:00 UTC"', '"eve"', '"USER_RESET_XP"', '"eve"']]
+
+
+SENDING = """
+    const sent = [];
+    const answer = fetch;
+    globalThis.fetch = async (url, options) => {
+        if (options.method !== 'GET' && !url.endsWith('/shell')) sent.push([options.method, url, JSON.parse(options.body ?? 'null')]);
+        return answer(url, url.endsWith('/shell') ? options : {});
+    };
+    const create = document.createElement;
+    document.createElement = () => ({ ...create(), querySelector: () => element() });
+    const fill = async (place, answers) => {
+        globalThis.FormData = class { get(name) { return answers[name] ?? null; } };
+        await elements[place].children[0].listeners.submit({ preventDefault() {} });
+    };
+"""
+
+
+def test_a_message_goes_to_those_who_can_read_it():
+    people = [{**EVE, "id": n, "username": name, "is_active": name != "nia"} for n, name in enumerate(["ana", "beka", "nia"], 1)]
+    sent, question = run(server({**PEOPLE, "users": people, "messages": {"sent": 2}}) + SENDING + f"""
+        const page = await import('{PAGE}/users.js');
+        await page.load();
+        page.list.tick();
+        press('askMessage', {{}});
+        const question = elements.fleetHeadAsk.children[0].innerHTML;
+        await fill('fleetHeadAsk', {{ subject: ' ', body: 'text' }});
+        const empty = sent.length;
+        await fill('fleetHeadAsk', {{ subject: ' Exam ', body: 'On Monday' }});
+        console.log(JSON.stringify([[empty, sent[0]], question]));
+        process.exit(0);
+    """)
+    assert sent == [0, ["POST", "/api/v1/admin/messages", {"user_ids": [1, 2], "subject": "Exam", "body": "On Monday"}]]
+    assert "ana, beka." in question and "nia" not in question and "Blocked accounts do not get it: 1" in question
+
+
+@pytest.mark.parametrize("typed, limit", [("", None), ("0", 0), ("45", 45)])
+def test_an_empty_field_gives_back_the_common_limit(typed, limit):
+    about = {"registered_at": None, "failed_sign_ins": 0, "mentor": {"limit": 7, "own_limit": 7, "used": 0}}
+    sent, question = run(server({**PEOPLE, "intelligence": RESULTS, "1": about, "attempts?user_id": [], "mentor-limit": {"affected": 1}}) + SENDING + f"""
+        const page = await import('{PAGE}/users.js');
+        await page.load();
+        page.list.toggle('1');
+        await new Promise(done => setTimeout(done, 20));
+        press('askLimit', {{ key: '1' }});
+        const question = elements.usersAsk.children[0].innerHTML;
+        await fill('usersAsk', {{ limit: {json.dumps(typed)} }});
+        console.log(JSON.stringify([sent, question]));
+        process.exit(0);
+    """)
+    assert sent == [["PUT", "/api/v1/admin/mentor-limit", {"user_ids": [1], "limit": limit}]]
+    assert 'value="7"' in question
+
+
+COPY = {"name": "SEC_LAB_SNAP_20260102_101500.db", "automatic": False, "size": 3 * 2**20, "created_at": "2026-01-02T10:15:00Z"}
+
+
+@pytest.mark.parametrize("account, fields", [
+    ({"has_password": True, "method": None}, {"password"}), ({"has_password": True, "method": "email"}, {"password", "code", "mailCode"}),
+    ({"has_password": False, "method": "totp"}, {"confirmByGoogle", "code"})])
+def test_restoring_shows_what_changes_and_asks_who_is_asking(account, fields):
+    compared = {**COPY, "users": 3, "users_now": 1204, "attempts": 5, "attempts_now": 9, "lost": ["newcomer"], "returned": [], "you_administer": False}
+    answers = {**PEOPLE, "backups": {"supported": True, "copies": [COPY]}, "sysinfo": {"output": ""}, "dbstats": {"output": ""}, "labstats": {"output": ""},
+               COPY["name"]: compared, "security": account, "reauth": {"confirmed": False}, "restore": {"before": "SEC_LAB_SAFE_20260103_000000.db"}}
+    sent, question, afterwards = run(server(answers) + SENDING + f"""
+        localStorage.clear = () => {{}};
+        const page = await import('{PAGE}/system.js');
+        await page.load();
+        press('askCopy', {{ name: '{COPY["name"]}', step: 'restore' }});
+        await new Promise(done => setTimeout(done, 20));
+        const question = elements.infraHeadAsk.children[0].innerHTML;
+        await fill('infraHeadAsk', {{ password: 'pw', code: ' 123456 ' }});
+        console.log(JSON.stringify([sent, question, elements.infraHeadAsk.innerHTML]));
+        process.exit(0);
+    """)
+    assert sent == [["POST", f"/api/v1/admin/system/backups/{COPY['name']}/restore", {"password": "pw", "code": "123456"}]]
+    assert "now 1,204, in the copy 3" in question and "newcomer" in question
+    assert "your account is not an active administrator" in question and 'name="word"' in question
+    assert {field for field in ("password", "code", "mailCode", "confirmByGoogle") if f'"{field}"' in question} == fields
+    assert "SEC_LAB_SAFE_20260103_000000.db" in afterwards and 'href="/login"' in afterwards
+
+
+def test_guessing_is_among_the_suspicious_events():
+    found = [{"address": "192.0.2.7", "user": None, "count": 14, "last": "2026-01-01T10:00:00Z"},
+             {"address": None, "user": "eve", "count": 6, "last": "2026-01-01T10:00:00Z"}]
+    answers = {**JOURNAL, "audit-logs": [], "failed-sign-ins": {"guessing": found, "entries": []}, "settings": {"enforce_2fa": True},
+               "pending-count": {"count": 0}, "security": {"method": "totp"}, "intelligence": RESULTS, "labstats": {"output": ""}}
+    number, events = run(server(answers) + f"""
+        const page = await import('{PAGE}/overview.js');
+        await page.load();
+        console.log(JSON.stringify([elements.figureEvents.innerHTML, elements.overviewEvents.innerHTML]));
+        process.exit(0);
+    """)
+    assert 'aria-label="2"' in number
+    assert "14 failed sign-ins from one IP" in events and "6 failed sign-ins to one account" in events
+    assert 'data-to="failures" data-text="192.0.2.7"' in events
+
+
+@pytest.mark.parametrize("action, detail, subject", [
+    ("MENTOR_LIMIT", "Mentor limit default for eve (ID: 1)", "eve"), ("MESSAGE_SEND", "Message 'to x (ID: 9)' to eve (ID: 1)", "eve"),
+    ("MESSAGE_SEND", "Message 'Exam' to 2 operatives: ana, beka", "ana, beka"), ("DB_BACKUP_DOWNLOAD", "Downloaded snapshot A.db", "A.db"),
+    ("DB_RESTORE", "Restored snapshot A.db; the state before it is in B.db", "A.db")])
+def test_the_journal_says_what_an_entry_is_about(action, detail, subject):
+    entries = [{"time": "10:00:00", "user_id": 1, "action": action, "detail": detail}]
+    assert run(server({**JOURNAL, "audit-logs": entries}) + f"""
+        const {{ fetchAudit }} = await import('{PAGE}/data.js');
+        console.log(JSON.stringify((await fetchAudit())[0].subject));
+        process.exit(0);
+    """) == subject

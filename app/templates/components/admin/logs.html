@@ -1,9 +1,13 @@
 <section class="view" id="view-logs" {% if active_admin_tab != 'logs' %}hidden{% endif %}>
     {% call heading('logs', tr.console.journal) %}
+    <span class="choice" role="group" aria-label="{{ tr.console.journal }}">
+        <button type="button" class="key" id="show-audit" data-action="showJournal" data-name="audit" data-press="a" aria-pressed="true"><kbd>a</kbd>{{ tr.console.journal_title }}</button>
+        <button type="button" class="key" id="show-failures" data-action="showJournal" data-name="failures" data-press="f" aria-pressed="false"><kbd>f</kbd>{{ tr.console.failed_sign_ins }}<b id="failuresCount" title="{{ tr.console.last_day }}"></b></button>
+    </span>
     <button type="button" class="key" data-action="exportJournal" data-press="e"><kbd>e</kbd>CSV</button>
     <button type="button" class="key" data-action="refresh" data-press="r"><kbd>r</kbd>{{ tr.console.refresh }}</button>
     {% endcall %}
-    <div class="view-body one-list">
+    <div class="view-body one-list" id="journal-audit">
         {% call search('audit', tr.console.search_and_filter, tr.console.search_journal) %}
         {{ filter('audit', 'scope', tr.console.show, tr.console.any, [
             ('sensitive', tr.console.sensitive_only), ('today', tr.console.today_only)]) }}
@@ -11,5 +15,13 @@
         {{ filter('audit', 'by', tr.console.administrator, tr.console.any) }}
         {% endcall %}
         {{ listing('audit', tr.console.journal_title, tr.console.journal_hint) }}
+    </div>
+    <div class="view-body one-list" id="journal-failures" hidden>
+        {% call search('failures', tr.console.search_and_filter, tr.console.search_failures, notice='failuresGuessing') %}
+        {{ filter('failures', 'period', tr.console.period, tr.console.any, [
+            ('1', tr.console.last_day), ('7', tr.console.last_week)]) }}
+        {{ filter('failures', 'reason', tr.console.reason, tr.console.any) }}
+        {% endcall %}
+        {{ listing('failures', tr.console.failed_sign_ins, tr.console.failures_hint) }}
     </div>
 </section>

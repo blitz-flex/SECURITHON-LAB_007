@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
@@ -46,6 +46,7 @@ class NotificationPreferences(BaseModel):
     email_ai_quota: bool
     in_app_alerts: bool
     email_maintenance: bool = notifications.DEFAULT_PREFERENCES["email_maintenance"]
+    email_messages: bool = notifications.DEFAULT_PREFERENCES["email_messages"]
 
 
 class LabProgressSync(BaseModel):
@@ -368,10 +369,10 @@ def read_notices(
         db.commit()
     if not notifications.preferences(current_user)["in_app_alerts"]:
         return []
-    # Only the newest one: what is older may already be out of date.
+    # A message from an administrator first. Of the others only the newest: what is older may be out of date.
     items = db.scalars(select(AccountNotification).where(
         AccountNotification.user_id == current_user.id, AccountNotification.unread.is_(True),
-    ).order_by(AccountNotification.id.desc()).limit(1))
+    ).order_by((AccountNotification.kind == "message").desc(), AccountNotification.id.desc()).limit(1))
     return [notifications.notification_text(item, language) for item in items]
 
 
@@ -381,9 +382,10 @@ def mark_notice_read(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ):
-    """Dismiss the notice on screen together with the older ones waiting behind it."""
+    """Dismiss the notice on screen together with the older ones waiting behind it, but no unseen message."""
     db.execute(update(AccountNotification).where(
         AccountNotification.user_id == current_user.id, AccountNotification.id <= notification_id,
+        or_(AccountNotification.id == notification_id, AccountNotification.kind != "message"),
     ).values(unread=False))
     db.commit()
     return Response(status_code=204)

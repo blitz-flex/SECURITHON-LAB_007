@@ -1,10 +1,11 @@
 /* Admin: the labs of the catalog, and those that arrive from the public feed. */
 import { handleActions } from '../../utils/actions.js';
 import { localizeLab } from '../../utils/labLocale.js';
-import { fetchResults, fetchUsers, forgetResults, known, nameLabs, progress } from './data.js?v=2';
-import { Listing } from './listing.js?v=3';
-import { ask } from './prompt.js?v=2';
-import { Refusal, api, facts, html, jump, number, showToast, t } from './shared.js?v=5';
+import { attemptsTable, fetchAttempts, ofLab } from './attempts.js?v=1';
+import { fetchResults, fetchUsers, forgetResults, known, nameLabs } from './data.js?v=3';
+import { Listing } from './listing.js?v=4';
+import { ask } from './prompt.js?v=3';
+import { Refusal, api, facts, html, jump, number, showToast, t } from './shared.js?v=6';
 
 const LEVELS = ['Easy', 'Medium', 'High', 'Hard', 'Critical'];
 const category = name => ui.categories?.[name] ?? name;
@@ -39,6 +40,7 @@ export const list = new Listing('labs', {
     },
     sort: 'state', down: false,
     empty: () => t('no_labs'),
+    opened: lab => fetchAttempts(ofLab(lab.id), list),
     detail: lab => html`
         <p class="about">${lab.about}</p>
         ${facts([['ID', lab.id], ['CWE', lab.cwe], [t('category'), category(lab.group)], [t('difficulty'), difficulty(lab)], [t('code_file'), lab.file_context],
@@ -48,7 +50,7 @@ export const list = new Listing('labs', {
             <button type="button" class="key" data-action="turnLab" data-key="${lab.id}" data-press="t"><kbd>t</kbd>${t(lab.disabled ? 'open_lab' : 'suspend_lab')}</button>
             <button type="button" class="key is-risky" data-action="deleteLab" data-key="${lab.id}" data-press="d"><kbd>d</kbd>${t('delete')}</button>`}
         </div>
-        ${facts(progress(lab.id))}
+        ${attemptsTable(ofLab(lab.id))}
         <p class="row-links">${t('see_also')}
             ${jump('attempts', lab.id, t('latest_attempts'))}${jump('chats', lab.id, t('latest_chats'))}</p>`,
 });

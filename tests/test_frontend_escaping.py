@@ -55,7 +55,7 @@ def server(answers: dict) -> str:
     return f"""
         const answers = {json.dumps(answers)}, asked = [];
         globalThis.fetch = async (url, {{ body }}) => {{
-            const name = body ? JSON.parse(body).command : url.split('/').pop();
+            const name = body ? JSON.parse(body).command : url.split('/').pop().replace(/=.*/, '');
             asked.push(name);
             return {{ ok: true, status: 200, json: async () => answers[name] }};
         }};
@@ -68,6 +68,7 @@ def section(module: str, answers: dict, *ids: str, opened: str = "") -> list[str
         const page = await import('file://{JS}/pages/admin/{module}.js');
         await page.load();
         if ({json.dumps(opened)}) page.list.toggle({json.dumps(opened)});
+        await new Promise(done => setTimeout(done, 20));
         console.log(JSON.stringify({json.dumps(ids)}.map(id => elements[id].innerHTML)));
         process.exit(0);
     """)
@@ -81,7 +82,11 @@ FRICTION = {"challenge_id": PAYLOAD, "title": PAYLOAD, "category": PAYLOAD, "dif
             "friction_score": 100, "friction_level": "HIGH", "avg_time_mins": None}
 RESULTS = {"summary": {"total_events": 9, "total_solved": 0}, "friction": [FRICTION],
            "events": [{"id": "LAB-1", "user": PAYLOAD, "challenge_id": PAYLOAD, "status": "IN PROGRESS", "date": "2026-01-01 10:00:00"}]}
-JOURNAL = {**PEOPLE, "auditlog 50": {"output": "  [2026-01-01 10:00:00] uid=1"},
+REFUSED = {"days": 30, "last_day": 1, "guessing": [{"address": PAYLOAD, "user": None, "count": 9, "last": "2026-01-01T10:00:00Z"}],
+           "entries": [{"id": 7, "time": "2026-01-01T10:00:00Z", "user": PAYLOAD, "reason": "password", "address": PAYLOAD, "user_agent": PAYLOAD}]}
+TRIED = [{"id": 3, "user": PAYLOAD, "challenge_id": PAYLOAD, "title": PAYLOAD, "attempts": 4, "solved": True, "score": 80, "seconds": 90,
+          "has_code": True, "opened_at": "2026-01-01T10:00:00Z", "updated_at": "2026-01-01T11:00:00Z"}]
+JOURNAL = {**PEOPLE, "failed-sign-ins": REFUSED, "backups": {"supported": True, "copies": []}, "auditlog 50": {"output": "  [2026-01-01 10:00:00] uid=1"},
            "audit-logs": [{"time": "10:00:00", "user_id": 1, "action": "ANNOUNCE_SET", "detail": f"Announcement set: {PAYLOAD}"}]}
 
 
@@ -89,21 +94,52 @@ def test_mentor_questions_are_text_in_the_admin_feed():
     query = {"id": 1, "student": PAYLOAD, "category": PAYLOAD, "prompt": PAYLOAD, "used_count": 1, "time": "3h ago",
              "challenge_id": PAYLOAD, "chat_history": [{"role": "user", "content": PAYLOAD}]}
     answer = {"queries": [query], "stats": {"total_prompts": 1}, "topics": [{"name": PAYLOAD, "percent": 100}]}
-    for html in section("mentor", {**PEOPLE, "intelligence": RESULTS, "ai-analytics": answer}, "chatsRows", "chats-category", "mentorTopics", opened="1"):
+    for html in section("mentor", {**PEOPLE, "intelligence": RESULTS, "ai-analytics": answer, "settings": {"mentor_weekly_limit": 30}}, "chatsRows", "chats-category", "mentorTopics", opened="1"):
         assert_inert(html)
 
 
 def test_what_an_account_says_about_itself_is_text_in_the_user_list():
     solver = {**EVE, "solved_labs": json.dumps([PAYLOAD])}
-    [rows] = section("users", {**PEOPLE, "users": [solver], "intelligence": RESULTS}, "usersRows", opened="1")
+    about = {"registered_at": "2025-01-01T10:00:00Z", "failed_sign_ins": 2, "mentor": {"limit": 5, "own_limit": 5, "used": 1}}
+    [rows] = section("users", {**PEOPLE, "users": [solver], "intelligence": RESULTS, "1": about, "attempts?user_id": TRIED}, "usersRows", opened="1")
     assert_inert(rows)
     assert rows.count("&lt;img") > 4  # the row and its details
+    assert "1 Jan 2025" in rows and "5 a week per lab · own limit. Asked this week: 1" in rows
+    assert 'data-action="showCode"' in rows
 
 
 def test_audit_details_are_text():
     unknown = {"time": "10:00:00", "user_id": 1, "action": PAYLOAD, "detail": PAYLOAD}
     for html in section("journal", {**JOURNAL, "audit-logs": [unknown]}, "auditRows", "audit-kind", opened="0"):
         assert_inert(html)
+
+
+def test_refused_sign_ins_are_text():
+    shown = run(server({**JOURNAL, "audit-logs": []}) + f"""
+        const page = await import('file://{JS}/pages/admin/journal.js');
+        await page.load();
+        page.reveal('failures');
+        page.list.toggle('7');
+        console.log(JSON.stringify([elements.failuresRows.innerHTML, elements.failuresGuessing.innerHTML]));
+        process.exit(0);
+    """)
+    for html in shown:
+        assert_inert(html)
+
+
+def test_an_accepted_solution_is_text():
+    rows = run(server({**PEOPLE, "intelligence": RESULTS, "1": {"mentor": None}, "attempts?user_id": TRIED, "code": {"code": PAYLOAD * 2}}) + f"""
+        const page = await import('file://{JS}/pages/admin/users.js');
+        await page.load();
+        page.list.toggle('1');
+        await new Promise(done => setTimeout(done, 20));
+        press('showCode', {{ question: 'user_id=1', id: '3' }});
+        await new Promise(done => setTimeout(done, 20));
+        console.log(JSON.stringify(elements.usersRows.innerHTML));
+        process.exit(0);
+    """)
+    assert_inert(rows)
+    assert "<pre" in rows
 
 
 def test_the_first_admin_page_shows_text():
@@ -117,14 +153,14 @@ def test_the_first_admin_page_shows_text():
 
 def test_answers_of_students_are_text_in_the_analysis():
     named = {**EVE, "username": PAYLOAD, "solved_labs": json.dumps([PAYLOAD])}
-    for html in section("analytics", {**PEOPLE, "users": [named], "intelligence": RESULTS}, "hardRows", "attemptsRows", opened=PAYLOAD):
+    for html in section("analytics", {**PEOPLE, "users": [named], "intelligence": RESULTS, "attempts?challenge_id": TRIED}, "hardRows", "attemptsRows", opened=PAYLOAD):
         assert_inert(html)
 
 
 def test_labs_of_an_outside_feed_are_text_in_the_catalog():
     lab = {**dict.fromkeys(("title", "category", "track_group", "description", "cwe", "file_context", "difficulty"), PAYLOAD),
            "id": "LIVE_1", "cvss": 9.8, "is_live": True}
-    for html in section("labs", {**PEOPLE, "intelligence": RESULTS, "curriculum": [lab]}, "labsRows", "labs-category", opened="LIVE_1"):
+    for html in section("labs", {**PEOPLE, "intelligence": RESULTS, "curriculum": [lab], "attempts?challenge_id": TRIED}, "labsRows", "labs-category", opened="LIVE_1"):
         assert_inert(html)
 
 

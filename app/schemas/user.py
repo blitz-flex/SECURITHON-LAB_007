@@ -144,6 +144,12 @@ class CurrentUserProfile(User):
         return PLATFORM_CONFIG["session_timeout"] if self.is_superuser else None
 
 
+class Confirmation(BaseModel):
+    """What a signed-in person gives again before a sensitive step."""
+    password: str = Field(default="", max_length=100)  # empty for an account that has none
+    code: str = Field(default="", max_length=60)
+
+
 class SecurityEvent(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

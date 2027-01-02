@@ -1,7 +1,9 @@
 /* Admin: the machine, the database and the labs that run on it. Every figure is measured or counted. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchAudit, fetchRunningLabs, isStale, lastCopy } from './data.js?v=2';
-import { ago, api, attempt, clock, facts, failure, fill, html, nothing, number, paint, reason, shell, showToast, stamp, t, waiting } from './shared.js?v=5';
+import { fetchCopies, fetchRunningLabs, isStale } from './data.js?v=3';
+import { identity, identityFields } from './identity.js?v=1';
+import { ask } from './prompt.js?v=3';
+import { ago, api, attempt, clock, facts, failure, fetchFile, fill, html, nothing, number, paint, reason, saveFile, shell, showToast, stamp, t, waiting } from './shared.js?v=6';
 
 export const every = 30;
 
@@ -95,18 +97,71 @@ export function load() {
             ]));
         }),
         fill(['systemLabs'], fetchRunningLabs, labs => paint('systemLabs', runningLabs(labs))),
-        fill(['systemCopies'], fetchAudit, entries => {
-            const copies = entries.filter(({ action }) => action === 'DB_BACKUP').slice(0, 8);
-            const last = lastCopy(entries);
+        fill(['systemCopies'], fetchCopies, ({ supported, copies: found }) => {
+            copies = found;
+            const last = copies[0]?.date;
             paint('systemCopyAge', last && html`<span class="${isStale(last) && 'is-warning'}">${t('last_copy', { when: ago(last) })}</span>`);
-            paint('systemCopies', copies.length ? html`<ul class="lines">${copies.map(copy =>
-                html`<li><time>${copy.date ? stamp(copy.date) : clock(copy.time)}</time><b class="code">${copy.subject}</b><span>${copy.by}</span></li>`)}</ul>`
-                : nothing(t('no_copies'), t('no_copies_note')));
+            paint('systemCopies', !supported ? nothing(t('copies_unsupported'), t('copies_unsupported_note'))
+                : copies.length ? html`<ul class="lines">${copies.map(copyLine)}</ul>` : nothing(t('no_copies'), t('no_copies_note')));
         }),
     ]);
 }
 
+// ── Copies of the database ──────────────────────────────────────────────────
+
+let copies = [];
+
+const copyLine = ({ name, date, automatic, size: bytes }) => html`<li>
+    <time>${stamp(date)}</time><b class="code" title="${name}">${name}</b><span>${automatic && t('copy_automatic')}</span><span class="code">${size(bytes)}</span>
+    <span class="line-keys">${['download', 'restore', 'delete'].map(step => html`
+        <button type="button" class="link ${step !== 'download' && 'is-critical'}" data-action="askCopy" data-name="${name}" data-step="${step}" aria-label="${t(step)}: ${stamp(date)}">${t(step)}</button>`)}</span></li>`;
+
+const NAMED = 12;
+const names = list => `${list.slice(0, NAMED).join(', ')}${list.length > NAMED ? ` ${t('and_more', { n: list.length - NAMED })}` : ''}`;
+const change = (now, then) => t('now_then', { now: number(now), then: number(then) });
+
+/** How the database would differ afterwards, as the server has counted it. */
+const difference = copy => html`<div class="is-wide">${facts([
+    [t('users'), change(copy.users_now, copy.users)], [t('submissions'), change(copy.attempts_now, copy.attempts)],
+    ...copy.lost.length ? [[`${t('copy_lost')} · ${copy.lost.length}`, names(copy.lost), true]] : [],
+    ...copy.returned.length ? [[`${t('copy_returned')} · ${copy.returned.length}`, names(copy.returned), true]] : [],
+])}${!copy.you_administer && html`<p class="is-critical">${t('copy_without_you')}</p>`}</div>`;
+
+const COPY_STEPS = {
+    download: async (path, name, proof) => {
+        saveFile(name, await fetchFile(`${path}/download`, proof));
+        showToast(t('done_download', { name }));
+    },
+    restore: async (path, name, proof) => {
+        const { before } = await api(`${path}/restore`, 'POST', proof);
+        localStorage.clear();  // the server has ended every session, this one too
+        return before;
+    },
+    delete: async (path, name, proof) => {
+        await api(`${path}/delete`, 'POST', proof);
+        showToast(t('done_delete_copy', { name }));
+    },
+};
+
+const askCopy = ({ name, step }) => attempt('ask', async () => {
+    const path = `/admin/system/backups/${name}`;
+    const host = document.getElementById('infraHeadAsk');
+    const [fields, copy] = await Promise.all([identityFields(), step === 'restore' && api(path)]);
+    let before;
+    ask(host, {
+        question: t(`ask_copy_${step}`, { when: stamp(copies.find(copy => copy.name === name).date) }), effect: t(`ask_copy_${step}_effect`), label: t(step),
+        fields: html`${copy && difference(copy)}${fields}`, word: step === 'restore' && t('restore_word'), risky: step !== 'download',
+        act: async answers => { before = await COPY_STEPS[step](path, name, identity(answers)); },
+        done: () => before ? paint('infraHeadAsk', restored(before)) : load(),
+    });
+});
+
+const restored = before => html`<div class="prompt" role="status">
+    <p class="prompt-question">${t('done_restore')}</p><p class="prompt-effect">${t('done_restore_note', { name: before })}</p>
+    <div class="prompt-answer"><div class="prompt-keys"><a class="key is-main" href="/login">${t('sign_in')}</a></div></div></div>`;
+
 handleActions({
+    askCopy,
     checkDatabase: () => attempt('check', async () => {
         const { message } = await api('/admin/db-check', 'POST');
         showToast(t('done_check', { n: message.match(/(\d+) records/)?.[1] ?? '?' }));

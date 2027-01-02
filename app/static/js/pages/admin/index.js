@@ -1,18 +1,18 @@
 /* Admin: the console itself: which section is open, what a key does and how fresh the data are. */
 import { handleActions } from '../../utils/actions.js';
-import * as analytics from './analytics.js?v=14';
-import { closeOutput, help } from './commands.js?v=2';
-import { fetchOwnFactor, fetchSettings, fetchUsers, forgetResults, known } from './data.js?v=2';
-import * as journal from './journal.js?v=3';
-import * as labs from './labs.js?v=12';
-import { listing, watchSizes } from './listing.js?v=3';
-import * as mentor from './mentor.js?v=3';
-import * as overview from './overview.js?v=4';
-import { asking, dismiss } from './prompt.js?v=2';
-import * as settings from './settings.js?v=2';
-import { clock, day, html, paint, t } from './shared.js?v=5';
-import * as system from './system.js?v=12';
-import * as users from './users.js?v=12';
+import * as analytics from './analytics.js?v=15';
+import { closeOutput, help } from './commands.js?v=3';
+import { fetchOwnFactor, fetchSettings, fetchUsers, forgetResults, known } from './data.js?v=3';
+import * as journal from './journal.js?v=4';
+import * as labs from './labs.js?v=13';
+import { listing, watchSizes } from './listing.js?v=4';
+import * as mentor from './mentor.js?v=4';
+import * as overview from './overview.js?v=5';
+import { asking, dismiss } from './prompt.js?v=3';
+import * as settings from './settings.js?v=3';
+import { clock, day, html, paint, t } from './shared.js?v=6';
+import * as system from './system.js?v=13';
+import * as users from './users.js?v=13';
 
 /** In the order of the menu and of the keys 1 to 8. */
 const SECTIONS = {
@@ -59,11 +59,12 @@ function open(name) {
 }
 
 /** Which section holds the table that a link leads to. */
-const PLACES = { users: 'fleet', hard: 'intelligence', attempts: 'intelligence', chats: 'aimentor', labs: 'curriculum', audit: 'logs' };
+const PLACES = { users: 'fleet', hard: 'intelligence', attempts: 'intelligence', chats: 'aimentor', labs: 'curriculum', audit: 'logs', failures: 'logs' };
 
 /** The table is reset after its section is shown: only then it knows how many rows fit. */
 function jump({ to, text, picked }) {
     if (PLACES[to] !== current) open(PLACES[to]);
+    SECTIONS[current].reveal?.(to);
     listing(to).reset(text, Object.fromEntries(new URLSearchParams(picked)), text);
     byId(`${to}Scroll`).scrollIntoView({ block: 'nearest' });
 }
@@ -93,7 +94,7 @@ function pressed({ key, code, shiftKey }) {
 function handleKey(key) {
     const view = byId(`view-${current}`);
     const { list } = SECTIONS[current];
-    const search = view.querySelector('input[type=search]');
+    const search = view.querySelector('.view-body:not([hidden]) input[type=search]');
     if (names[key - 1]) open(names[key - 1]);
     else if (key === '/' && search) search.select();
     else if (key === ':') byId('commandLine').focus();

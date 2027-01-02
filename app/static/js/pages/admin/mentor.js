@@ -1,7 +1,7 @@
 /* Admin: what students ask the AI mentor. */
-import { fetchResults, fetchUsers, labLink, labTitle, person } from './data.js?v=2';
-import { Listing } from './listing.js?v=3';
-import { api, facts, figure, fill, html, jump, nothing, number, paint, t } from './shared.js?v=5';
+import { fetchResults, fetchSettings, fetchUsers, known, labLink, labTitle, person } from './data.js?v=3';
+import { Listing } from './listing.js?v=4';
+import { api, facts, figure, fill, html, jump, nothing, number, paint, t } from './shared.js?v=6';
 
 export const every = 60;
 
@@ -40,8 +40,9 @@ export const list = new Listing('chats', {
 export function load() {
     const request = api('/admin/ai-analytics');
     return Promise.all([
-        fill(['figureQuestions', 'mentorTopics'], () => request, ({ stats, topics = [] }) => {
-            paint('figureQuestions', figure(stats?.total_prompts ?? 0, [[number(topics.length), t('count_topics')], ['', t('all_time')]]));
+        fill(['figureQuestions', 'mentorTopics'], () => Promise.all([request, known.settings ?? fetchSettings()]), ([{ stats, topics = [] }]) => {
+            paint('figureQuestions', figure(stats?.total_prompts ?? 0, [[number(topics.length), t('count_topics')], ['', t('all_time')],
+                [known.settings?.mentor_weekly_limit ?? '—', t('count_limit')]]));
             paint('mentorTopics', topics.length ? topics.map(({ name, percent }) => html`
                 <div class="meter"><span title="${category(name)}">${category(name)}</span><u style="--value:${percent}%"></u><b>${percent}%</b></div>`).join('') : nothing(t('no_chats')));
         }),

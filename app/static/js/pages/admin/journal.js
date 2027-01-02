@@ -1,8 +1,9 @@
-/* Admin: what administrators have done, as the audit log has it. */
+/* Admin: what administrators have done, as the audit log has it, and who was refused at sign-in. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchAudit, person } from './data.js?v=2';
-import { Listing } from './listing.js?v=3';
-import { clock, facts, html, saveTable, stamp, t } from './shared.js?v=5';
+import { fetchAudit, fetchFailures, person } from './data.js?v=3';
+import { Listing } from './listing.js?v=4';
+import { dismiss } from './prompt.js?v=3';
+import { ago, clock, facts, html, jump, paint, saveTable, stamp, t } from './shared.js?v=6';
 
 export const every = 15;
 
@@ -16,7 +17,7 @@ const SCOPES = {
     today: ({ date }) => date?.toDateString() === new Date().toDateString(),
 };
 
-export const list = new Listing('audit', {
+const audit = new Listing('audit', {
     columns: [
         { label: 'time', value: entry => -entry.id, falling: true,
           cell: entry => entry.date ? stamp(entry.date) : html`<span title="${t('no_date')}">—, ${clock(entry.time).slice(0, 5)}</span>` },
@@ -37,21 +38,83 @@ export const list = new Listing('audit', {
     ]),
 });
 
-export const load = () => list.load(async () => {
-    const entries = await fetchAudit();
-    const kinds = [...new Set(entries.map(({ kind }) => kind))].map(kind => [kind, named(kind)]);
-    list.choices('kind', kinds.sort(([, a], [, b]) => a.localeCompare(b, document.documentElement.lang)));
-    list.choices('by', [...new Set(entries.map(({ by }) => by))].sort().map(name => [name, name]));
+// ── Refused sign-ins ────────────────────────────────────────────────────────
+
+const REASONS = ['password', 'second_factor', 'unknown', 'blocked', 'passkey'];
+const DAY = 24 * 60 * 60 * 1000;
+const account = entry => entry.user ? person(entry.user) : html`<span class="is-quiet">${t('no_account')}</span>`;
+
+const failures = new Listing('failures', {
+    columns: [
+        { label: 'time', value: entry => entry.id, cell: entry => html`<span title="${ago(entry.date)}">${stamp(entry.date)}</span>`, falling: true },
+        { label: 'account', value: entry => entry.user, cell: entry => entry.user ?? html`<span class="is-quiet">${t('no_account')}</span>` },
+        // A wrong code after the right password: somebody may know the password.
+        { label: 'reason', value: entry => t(`reason_${entry.reason}`),
+          cell: entry => html`<span class="${entry.reason === 'second_factor' && 'is-warning'}">${t(`reason_${entry.reason}`)}</span>`, wide: true },
+        { label: 'ip', value: entry => entry.address, cell: entry => entry.address, code: true },
+        { label: 'browser', value: entry => entry.device || null, cell: entry => entry.device || '—', minor: true },
+    ],
+    words: entry => [entry.user, entry.address, entry.device, t(`reason_${entry.reason}`)],
+    filters: {
+        reason: (entry, reason) => entry.reason === reason,
+        period: ({ date }, days) => Date.now() - date <= days * DAY,
+    },
+    sort: 'time',
+    empty: () => t('no_failures'),
+    detail: entry => html`
+        <p class="about">${t(`reason_${entry.reason}_note`)}</p>
+        ${facts([[t('time'), `${stamp(entry.date)} · ${ago(entry.date)}`], [t('account'), account(entry)], [t('ip'), entry.address],
+            [t('browser'), entry.device], [t('browser_says'), entry.user_agent, true]])}
+        <p class="row-links">${t('see_also')}
+            ${jump('failures', entry.address, t('failures_from_ip'))}${jump('users', entry.address, t('accounts_from_ip'))}</p>`,
+});
+
+const loadFailures = () => failures.load(async () => {
+    const { entries, guessing, last_day: n } = await fetchFailures();
+    paint('failuresCount', n > 0 && String(n));
+    paint('failuresGuessing', guessing.length > 0 && html`<b>${t('guessing')}</b>
+        ${guessing.map(({ address, user, count }) => html`<span>${jump('failures', address ?? user, address ?? user, 'tag')} ×${count}</span>`)}`);
+    failures.choices('reason', REASONS.map(reason => [reason, t(`reason_${reason}`)]));
     return entries;
 });
 
+const loadAudit = () => audit.load(async () => {
+    const entries = await fetchAudit();
+    const kinds = [...new Set(entries.map(({ kind }) => kind))].map(kind => [kind, named(kind)]);
+    audit.choices('kind', kinds.sort(([, a], [, b]) => a.localeCompare(b, document.documentElement.lang)));
+    audit.choices('by', [...new Set(entries.map(({ by }) => by))].sort().map(name => [name, name]));
+    return entries;
+});
+
+export const load = () => Promise.all([loadAudit(), loadFailures()]);
+
+/** The table on the screen: the keys, the search and the export belong to it. */
+export let list = audit;
+
+export function reveal(name) {
+    dismiss();
+    list = name === 'failures' ? failures : audit;
+    for (const one of [audit, failures]) {
+        document.getElementById(`journal-${one.name}`).hidden = one !== list;
+        document.getElementById(`show-${one.name}`).setAttribute('aria-pressed', String(one === list));
+    }
+    list.refresh();
+}
+
 function exportJournal() {
-    saveTable('journal', (list.items ? list.found() : []).map(entry => ({
+    const found = list.items ? list.found() : [];
+    if (list === failures) return saveTable('failed-sign-ins', found.map(entry => ({
+        time: entry.date.toISOString(), account: entry.user ?? '', reason: entry.reason, ip: entry.address, browser: entry.user_agent,
+    })));
+    return saveTable('journal', found.map(entry => ({
         time: entry.date?.toISOString() ?? `${entry.time.toISOString().slice(11, 19)} UTC`,  // of older ones only the hour is known
         administrator: entry.by, action: entry.action, subject: entry.subject, detail: entry.detail,
     })));
 }
 
+const showJournal = ({ name }) => reveal(name);
+
 handleActions({
+    showJournal,
     exportJournal,
 });

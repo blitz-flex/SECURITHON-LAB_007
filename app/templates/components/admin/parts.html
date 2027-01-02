@@ -8,13 +8,14 @@
 <div class="view-ask" id="{{ name }}HeadAsk"></div>
 {% endmacro %}
 
-{# A search over the listing called `name`; the caller adds its filters. #}
-{% macro search(name, title, placeholder) %}
+{# A search over the listing called `name`; the caller adds its filters. What stands out in it goes into `notice`. #}
+{% macro search(name, title, placeholder, notice='') %}
 <div class="pane query" role="search" aria-label="{{ title }}">
     <h2>{{ title }}</h2>
     <output class="aside" id="{{ name }}Found"></output>
     <label class="query-text"><kbd aria-hidden="true">/</kbd><input type="search" data-list="{{ name }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}" autocomplete="off" spellcheck="false"></label>
     <div class="query-filters">{{ caller() }}</div>
+    {% if notice %}<div class="query-notice" id="{{ notice }}"></div>{% endif %}
 </div>
 {% endmacro %}
 

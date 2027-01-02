@@ -224,14 +224,14 @@ body {
 
 .key:disabled kbd { opacity: .6; }
 
-.console .key.is-main:enabled {
+.console .key.is-main:not(:disabled) {
     border-color: var(--hi);
     background: var(--hi);
     color: var(--on-hi);
     font-weight: 600;
 }
 
-.key.is-main:enabled kbd {
+.key.is-main:not(:disabled) kbd {
     border-color: rgba(4, 20, 10, .35);
     color: inherit;
 }
@@ -423,6 +423,29 @@ body {
     flex-wrap: wrap;
     gap: 8px 10px;
 }
+
+.view-body[hidden] { display: none; }
+
+/* Which of two tables is on the screen. */
+.choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-right: 8px;
+}
+
+.console .choice [aria-pressed=true] {
+    border-color: rgba(116, 240, 162, .55);
+    background: var(--tint);
+    color: var(--hi);
+}
+
+.choice b {
+    color: var(--warn);
+    font: 700 13px var(--terminal);
+}
+
+.choice b:empty { display: none; }
 
 .view-ask:not(:empty) {
     margin-bottom: 14px;
@@ -811,6 +834,25 @@ body {
 
 .query-filters { order: 2; }  /* they are what moves to a second line */
 
+.query-notice {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    order: 3;
+    margin-top: 4px;
+    padding-block: 9px;
+    border-top: 1px solid var(--faint);
+    color: var(--mute);
+    font-size: 13.5px;
+}
+
+.query-notice:empty { display: none; }
+.query-notice b { color: var(--warn); font-weight: 500; }
+.query-notice span { font-family: var(--terminal); }
+.console .query-notice .tag { color: var(--ink); font-size: 13px; }
+
 .query-text {
     display: flex;
     flex: 1 1 220px;
@@ -1041,8 +1083,10 @@ body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 }
+
+.row-keys .key { gap: 8px; padding-inline: 11px; }
 
 .row-keys p,
 .row-links,
@@ -1113,6 +1157,63 @@ body {
     font-weight: 700;
 }
 
+/* ── What was tried, in the details of a student or a lab ──────────────── */
+
+.tries {
+    display: grid;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--raised);
+}
+
+.tries header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 9px 12px 9px 18px;
+}
+
+.tries h3 { font-size: 14.5px; font-weight: 600; }
+
+.tries p {
+    flex: 1;
+    min-width: 180px;
+    color: var(--mute);
+    font-size: 13px;
+}
+
+.tries .key { min-height: 30px; padding-block: 2px; }
+
+.tries-scroll {
+    --row: 34px;
+    max-height: calc(var(--row) * 9.5);
+    overflow: auto;
+    border-radius: 0 0 9px 9px;
+}
+
+.list .tries td.wide { max-width: 0; }
+
+.answer { border-top: 1px solid var(--line); }
+
+.answer figcaption {
+    padding: 10px 18px;
+    color: var(--soft);
+}
+
+.answer b { color: var(--ink); font-weight: 500; }
+.console .answer .link { margin-left: 12px; color: var(--hi); }
+
+.answer pre {
+    max-height: 340px;
+    padding: 4px 18px 16px;
+    overflow: auto;
+    color: var(--ink);
+    font: 400 13px/1.6 var(--terminal);
+    tab-size: 4;
+}
+
 .questions {
     display: grid;
     gap: 8px;
@@ -1142,6 +1243,15 @@ body {
 @container (max-width: 1000px) {
     .minor { display: none; }
     .console :is(th, td):not([colspan]):nth-last-child(1 of :not(.minor)) { padding-right: 18px; }
+
+    /* The steps scroll sideways, the way out of them comes first and stays. */
+    .list > .list-bulk { gap: 8px; padding-inline: 12px; scrollbar-width: thin; }
+    .list-bulk .key:last-child {
+        position: sticky;
+        left: 0;
+        order: -1;
+        background: #15241c;
+    }
 }
 
 @container (max-width: 640px) {
@@ -1152,6 +1262,7 @@ body {
     .share { grid-template-columns: 46px 4ch; }
     .list-scroll { --pick: 38px; }
     .console .list:has(.list-bulk) :is(th, td):not([colspan], :last-child) { padding-inline: 4px; }
+    .console .list:has(.list-bulk) :is(th, td):not([colspan]):nth-last-child(1 of :not(.minor)) { padding-right: 14px; }
 }
 
 @container (max-width: 560px) {
@@ -1162,6 +1273,7 @@ body {
 
 .prompt {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     padding: 20px 22px;
     border: 1px solid rgba(116, 240, 162, .4);
@@ -1215,6 +1327,19 @@ body {
 
 .prompt-fields :is(label, .is-double) { align-content: start; }
 
+/* A field or a sentence with a button that belongs to it. */
+.prompt-fields > .prompt-proof {
+    align-content: start;
+    justify-items: start;
+    gap: 10px;
+}
+
+.prompt-proof label { width: 100%; }
+.prompt-proof .key { min-height: 34px; }
+
+.prompt-proof :is(span, output) { color: var(--soft); }
+.prompt-proof output:empty { display: none; }
+
 .prompt-fields:has(.is-double) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     max-width: 1240px;
@@ -1222,7 +1347,9 @@ body {
 
 .prompt-fields .is-double { grid-column: span 2; }
 
-.prompt-fields div {
+.prompt-fields > label:only-child > input[type=number] { width: 220px; }
+
+.prompt-fields > div {
     display: grid;
     gap: 18px;
 }
@@ -1322,6 +1449,25 @@ body {
 .system > .pane > div:not(.scroll) { padding: 2px 18px 14px; }
 .system .copies { grid-column: 1 / -1; }
 
+.copies .lines { grid-template-columns: auto minmax(0, 1fr) repeat(3, auto); }
+.copies li { min-height: 34px; }
+.copies b { color: var(--soft); }
+.copies li > span.code { text-align: right; }
+
+.line-keys {
+    display: flex;
+    gap: 6px;
+    justify-content: end;
+}
+
+.line-keys .link { padding: 5px 8px; }
+.console .line-keys .is-critical { color: #ffb8b0; }
+
+@container (max-width: 860px) {
+    .copies .lines { grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: 12px; }
+    .copies .lines b { display: none; }
+}
+
 .system .facts {
     grid-template-columns: minmax(0, 1fr);
     gap: 5px;
@@ -1391,7 +1537,7 @@ body {
 
 .settings form:not([hidden]) {
     display: grid;
-    grid-template: auto 1fr / repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+    grid-template: auto auto 1fr / repeat(auto-fit, minmax(min(100%, 440px), 1fr));
     align-items: start;
     gap: 14px;
     max-width: 1240px;
@@ -1405,7 +1551,7 @@ body {
 .settings-last:empty,
 .setting small:empty { display: none; }
 
-.settings fieldset:first-child { grid-row: span 2; }
+.settings fieldset:first-child { grid-row: span 3; }
 .settings fieldset { display: block; }
 .settings fieldset.is-risky { border-color: rgba(255, 191, 105, .4); }
 
@@ -1696,6 +1842,10 @@ body {
 }
 
 @media (max-width: 1160px) {
+    .choice { margin-right: 0; }
+    .view-keys:has(.choice) { gap: 8px; }
+    .view-keys:has(.choice) .key { padding-inline: 11px; }
+
     .prompt-fields:has(.is-double) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
     .system {
@@ -1708,6 +1858,7 @@ body {
     .toasts { bottom: 156px; }
     .account-notice { inset-block-end: 156px; }
     .command span { display: none; }
+    .choice { flex-basis: 100%; }
 
     .overview {
         grid-template: max-content max-content minmax(max-content, 1fr) minmax(210px, 1fr) 214px max-content / repeat(2, minmax(0, 1fr));
@@ -1806,6 +1957,9 @@ body {
     .console .tag { padding-block: 7px; }
     :is(.row-links, .settings) .link { display: inline-block; padding-block: 11px; }
     .tasks .key { min-height: 42px; }
+    .copies li { min-height: 44px; }
+    .line-keys .link { padding-block: 11px; }
+    .tries-scroll { --row: 44px; }
     .list:has(.list-bulk) > :is(h2, .aside) { padding-block: 13px; }
     .list-bulk .key { min-height: 40px; }
     .query select { height: 40px; }

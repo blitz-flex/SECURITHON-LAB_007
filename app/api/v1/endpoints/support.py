@@ -9,7 +9,7 @@ from app.api import deps
 from app.db.session import utc_now
 from app.models.user import SupportMessage, SupportTicket, User
 from app.services.account_security import require_admin
-from app.services.support import ARCHIVE_RETENTION
+from app.services.support import ARCHIVE_RETENTION, NOTICE
 
 router = APIRouter()
 CurrentUser = Annotated[User, Depends(deps.get_current_user)]
@@ -67,6 +67,7 @@ def list_tickets(response: Response, db: Database, user: CurrentUser, staff: boo
     query = _scope(db, select(SupportTicket), user, staff)
     if staff:
         query = query.where(SupportTicket.archived_at.is_not(None) if archived else SupportTicket.archived_at.is_(None))
+        query = query.where(SupportTicket.status != NOTICE)  # nobody waits for an answer to it
     if before is not None:
         query = query.where(SupportTicket.id < before)
     tickets = db.scalars(query.order_by(SupportTicket.id.desc()).limit(PAGE_SIZE + 1)).all()

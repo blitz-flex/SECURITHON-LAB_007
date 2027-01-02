@@ -1,5 +1,5 @@
 /* Admin: a question asked in the page itself, next to what it is about, before anything is changed. */
-import { Refusal, html, t } from './shared.js?v=5';
+import { Refusal, html, t } from './shared.js?v=6';
 
 let open = null;
 
@@ -14,6 +14,7 @@ export function dismiss() {
     open = null;
     form.remove();
     if (inside && opener?.isConnected) opener.focus({ preventScroll: true });
+    setTimeout(() => document.dispatchEvent(new CustomEvent('adminAnswered')));
 }
 
 /**

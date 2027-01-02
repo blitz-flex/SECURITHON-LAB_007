@@ -1,10 +1,10 @@
 /* Admin: the options of the platform. Nothing changes before it is saved. */
 import { handleActions } from '../../utils/actions.js';
-import { fetchAudit, fetchOwnFactor, fetchSettings, known } from './data.js?v=2';
-import { ask } from './prompt.js?v=2';
-import { Refusal, ago, api, attempt, clock, failure, html, jump, paint, showToast, t, waiting } from './shared.js?v=5';
+import { fetchAudit, fetchOwnFactor, fetchSettings, known } from './data.js?v=3';
+import { ask } from './prompt.js?v=3';
+import { Refusal, ago, api, attempt, clock, failure, html, jump, paint, showToast, t, waiting } from './shared.js?v=6';
 
-const NAMES = ['allow_registration', 'enforce_2fa', 'max_login_attempts', 'session_timeout', 'maintenance_mode', 'global_announcement'];
+const NAMES = ['allow_registration', 'enforce_2fa', 'max_login_attempts', 'session_timeout', 'mentor_weekly_limit', 'maintenance_mode', 'global_announcement'];
 const form = document.getElementById('settingsForm');
 const field = name => form.elements[name];
 let saved = null;

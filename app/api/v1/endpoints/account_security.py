@@ -23,7 +23,7 @@ from webauthn.helpers.structs import (
 
 from app import schemas
 from app.api import deps
-from app.api.v1.endpoints.auth import start_account_session
+from app.api.v1.endpoints.auth import note_refusal, start_account_session
 from app.api.v1.endpoints.google import begin_flow
 from app.core.config import settings
 from app.core.email import consume_code, issue_code
@@ -32,17 +32,13 @@ from app.crud import user as user_crud
 from app.db.session import get_db
 from app.models.audit import AuditLog
 from app.models.user import AccountAuthenticator, AccountPasskey, AccountRecoveryCode, AccountSession, User
+from app.schemas.user import Confirmation
 from app.services import account_security as security, account_sessions as sessions, google_oidc
 from app.services.notifications import email_confirmation_letter
 
 router = APIRouter()
 passkey_login_router = APIRouter()
 NO_STORE = {"Cache-Control": "private, no-store"}
-
-
-class Confirmation(BaseModel):
-    password: str = Field(default="", max_length=100)  # empty for an account that has none
-    code: str = Field(default="", max_length=60)
 
 
 class EmailChange(Confirmation):
@@ -388,6 +384,7 @@ def confirm_passkey_login(data: CredentialChallenge, request: Request, response:
     saved_origin, challenge = json.loads(security.consume_challenge(db, data.challenge_id, "passkey-login"))
     if origin != saved_origin:
         raise HTTPException(400, "PASSKEY_INVALID")
+    user = None
     try:
         credential = parse_authentication_credential_json(data.credential)
         key = db.scalar(select(AccountPasskey).where(
@@ -403,6 +400,7 @@ def confirm_passkey_login(data: CredentialChallenge, request: Request, response:
         )
         key.sign_count = verification.new_sign_count
     except (WebAuthnException, ValueError):
+        note_refusal(db, request, user, "passkey" if user is None or user.is_active else "blocked")
         raise HTTPException(400, "PASSKEY_INVALID")
     return start_account_session(db, request, response, user)
 

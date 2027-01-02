@@ -26,6 +26,13 @@
                     <input type="number" name="session_timeout" min="1" max="1440" step="1" required inputmode="numeric">
                 </label>
             </fieldset>
+            <fieldset class="pane">
+                <legend>{{ tr.console.mentor }}</legend>
+                <label class="setting">
+                    <span><b>{{ tr.console.set_mentor_limit }}</b><small>{{ tr.console.set_mentor_limit_note }}</small></span>
+                    <input type="number" name="mentor_weekly_limit" min="0" max="1000" step="1" required inputmode="numeric">
+                </label>
+            </fieldset>
             <fieldset class="pane is-risky">
                 <legend>{{ tr.console.maintenance }}</legend>
                 <label class="setting">

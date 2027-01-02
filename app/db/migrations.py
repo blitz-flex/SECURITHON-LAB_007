@@ -38,6 +38,7 @@ USER_COLUMN_MIGRATIONS: dict[str, str] = {
     "portfolio_url": "ALTER TABLE users ADD COLUMN portfolio_url TEXT",
     "notification_preferences": "ALTER TABLE users ADD COLUMN notification_preferences TEXT DEFAULT '{}'",
     "google_sub": "ALTER TABLE users ADD COLUMN google_sub VARCHAR(255)",
+    "mentor_limit": "ALTER TABLE users ADD COLUMN mentor_limit INTEGER",
 }
 
 CHALLENGE_ATTEMPT_COLUMN_MIGRATIONS: dict[str, str] = {

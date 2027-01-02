@@ -1,5 +1,5 @@
 /* Admin: the facts that more than one section shows, brought into one shape. */
-import { Refusal, api, html, jump, moment, shell, t, tags } from './shared.js?v=5';
+import { Refusal, api, html, jump, moment, shell, t } from './shared.js?v=6';
 
 /** What was loaded last, for the menu, the names in other sections and the completion of commands. */
 export const known = { users: [], settings: null, results: null, factor: null };
@@ -103,16 +103,6 @@ export async function fetchResults() {
     }
 }
 
-/** Among the newest 50 answers: those that have not solved their lab. */
-export const unsolved = test => (known.results?.events ?? []).filter(event => event.status !== 'SOLVED' && test(event));
-
-/** For the details of a lab: who has solved it and who still tries. */
-export function progress(lab) {
-    const solved = known.users.filter(({ labs }) => labs.includes(lab)).map(({ name }) => person(name, 'tag'));
-    const trying = unsolved(event => event.challenge_id === lab).map(({ user }) => person(user, 'tag'));
-    return [[`${t('solved_by')} · ${solved.length}`, tags(solved), true], ...trying.length ? [[t('still_trying'), tags(trying), true]] : []];
-}
-
 /** Several people behind one address is common, three accounts in a day is where it is worth a look. */
 const CROWD = 3;
 
@@ -122,17 +112,22 @@ export const findCrowds = users =>
 const STALE = 7;  // days
 const TRIES = 5;
 
-export const lastCopy = entries => entries.find(({ action }) => action === 'DB_BACKUP')?.date ?? null;
+/** The copies of the database on the server, the newest first. Only an SQLite database is copied here. */
+export async function fetchCopies() {
+    const { supported, copies } = await api('/admin/system/backups');
+    return { supported, copies: copies.map(copy => ({ ...copy, date: moment(copy.created_at) })) };
+}
+
 export const isStale = copy => !copy || Date.now() - copy > STALE * DAY;
 
 /** What waits for an administrator, the most pressing first. */
-export function findTasks({ settings, waiting, factor, entries, results: { friction } }) {
-    const copy = lastCopy(entries);
+export function findTasks({ settings, waiting, factor, copies: { supported, copies: [last] }, results: { friction } }) {
+    const copy = last?.date;
     const hopeless = friction.filter(({ attempts, solves }) => attempts >= TRIES && !solves).length;
     return [
         settings.maintenance_mode && { kind: 'closed' },
         waiting && { kind: 'support', n: waiting },
-        isStale(copy) && (copy ? { kind: 'copy_old', n: Math.floor((Date.now() - copy) / DAY) } : { kind: 'copy_missing' }),
+        supported && isStale(copy) && (copy ? { kind: 'copy_old', n: Math.floor((Date.now() - copy) / DAY) } : { kind: 'copy_missing' }),
         // The server lets only a protected administrator ask the others for a second factor.
         !factor ? { kind: 'own_factor' } : !settings.enforce_2fa && { kind: 'two_factor_optional' },
         hopeless && { kind: 'unsolved', n: hopeless, tries: TRIES },
@@ -147,13 +142,23 @@ export async function fetchRunningLabs() {
         .map(([, id, challenge, status]) => ({ id, challenge, status }));
 }
 
+/** Sign-ins that the server refused, the newest first, and what looks like guessing among those of the last day. */
+export async function fetchFailures() {
+    const { guessing, entries, ...rest } = await api('/admin/failed-sign-ins');
+    return {
+        ...rest, guessing: guessing.map(found => ({ ...found, last: moment(found.last) })),
+        entries: entries.map(entry => ({ ...entry, date: moment(entry.time), device: device(entry.user_agent) })),
+    };
+}
+
 // ── The audit log ───────────────────────────────────────────────────────────
 
 /** What an entry is about. The wording belongs to the server: an unknown one is shown as it is. */
 const SUBJECTS = [
     /^Applied '\w+' to (\S+) \(ID: \d+\)$/, /^User (\S+) \(ID: \d+\) signed out\.$/,
     /^Operative (\S+) \(ID: \d+\) permanently removed\.$/, /^Admin (?:un)?(?:banned|kicked) operative: (\S+)$/,
-    /^Archived snapshot (\S+)$/, /^Announcement set: (.+)$/s,
+    /^(?:Archived|Downloaded|Deleted) snapshot (\S+)$/, /^Restored snapshot ([\w.]+);/, /^Announcement set: (.+)$/s,
+    /^(?:Message '.*' to|Mentor limit \w+ for) (\S+) \(ID: \d+\)$/s, /^(?:Message '.*' to|Mentor limit \w+ for) \d+ operatives: (.+)$/s,
 ];
 // The panel's own button only turns the block around; the shell says which way it went.
 const VARIANTS = {
@@ -166,7 +171,7 @@ function madeAt(name) {
     const [, year, month, date, hour, minute, second] = name.match(/(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)/) ?? [];
     return year ? moment(`${year}-${month}-${date} ${hour}:${minute}:${second}`) : null;
 }
-const SENSITIVE = /^(USER_|SESSION_KICK|MASS_SESSION_KICK|BULK_USER_ACTION|LOCKDOWN|EMERGENCY_RESET)/;
+const SENSITIVE = /^(USER_|SESSION_KICK|MASS_SESSION_KICK|BULK_USER_ACTION|LOCKDOWN|EMERGENCY_RESET|DB_RESTORE|DB_BACKUP_)/;
 
 /**
  * The newest 200 entries. That list has the time of day only; the shell gives the full date of the newest 50,

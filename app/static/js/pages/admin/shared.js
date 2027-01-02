@@ -24,13 +24,19 @@ export const html = (strings, ...values) =>
 
 const painted = new Map();
 
-/** Put markup into an element unless it is there already. A control in focus that has an id stays in focus. */
+/**
+ * Put markup into an element unless it is there already.
+ * A control in focus that has an id stays in focus, and a box marked with `data-keep` stays scrolled where it was.
+ */
 export function paint(id, markup) {
     const text = String(markup || '');
     if (painted.get(id) === text) return;
     painted.set(id, text);
     const focused = document.activeElement?.id;
-    document.getElementById(id).innerHTML = text;
+    const place = document.getElementById(id);
+    const scrolled = [...place.querySelectorAll('[data-keep]')].map(box => [box.id, box.scrollTop]).filter(([, top]) => top);
+    place.innerHTML = text;
+    for (const [box, top] of scrolled) if (document.getElementById(box)) document.getElementById(box).scrollTop = top;
     if (focused && document.activeElement.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
 }
 
@@ -47,7 +53,7 @@ export class Refusal extends Error {
 /** What a status alone says; 0 stands for no answer at all. */
 export const reason = status => t(status === 0 ? 'offline' : status === 401 ? 'session_over' : 'server_error', { status });
 
-export async function api(path, method = 'GET', body) {
+async function request(path, method, body) {
     let response;
     try {
         response = await fetch(`/api/v1${path}`, {
@@ -58,11 +64,16 @@ export async function api(path, method = 'GET', body) {
         throw new Refusal(reason(0));
     }
     const { ok, status } = response;
-    if (ok) return response.json();
+    if (ok) return response;
     const { detail } = await response.json().catch(() => ({}));
     const spoken = typeof detail === 'string' && status !== 401 && status < 500 ? detail : reason(status);
     throw new Refusal(ui.console.refusals?.[detail] ?? ui.errors?.[detail] ?? spoken, status);
 }
+
+export const api = async (path, method = 'GET', body) => (await request(path, method, body)).json();
+
+/** The file that the server answers with. */
+export const fetchFile = async (path, body) => (await request(path, 'POST', body)).blob();
 
 /** Read-only commands of the server's shell hold a few facts that no other address gives. */
 export const shell = async command => (await api('/system/shell', 'POST', { command })).output;
@@ -172,6 +183,14 @@ export async function attempt(name, step) {
     }
 }
 
+export function saveFile(name, blob) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 /** Hand rows over as a file: `csv` for a spreadsheet, `json` for a program. */
 export function saveTable(name, rows, format = 'csv') {
     if (!rows.length) return showToast(t('nothing_to_export'), 'error');
@@ -179,11 +198,8 @@ export function saveTable(name, rows, format = 'csv') {
     const cell = value => `"${String(value).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
     const text = format === 'json' ? JSON.stringify(rows, null, 2)
         : `\ufeff${[Object.keys(rows[0]), ...rows.map(Object.values)].map(row => row.map(cell).join(',')).join('\r\n')}`;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([text], { type: format === 'json' ? 'application/json' : 'text/csv' }));
-    link.download = `${name}-${new Date().toLocaleDateString('sv')}.${format}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    saveFile(`${name}-${new Date().toLocaleDateString('sv')}.${format}`,
+        new Blob([text], { type: format === 'json' ? 'application/json' : 'text/csv' }));
     showToast(t('exported', { n: rows.length }));
 }
 

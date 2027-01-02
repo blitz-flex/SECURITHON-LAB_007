@@ -1,10 +1,11 @@
 /* Admin: the first section, made to be read at a glance. */
 import {
-    fetchAudit, fetchOwnFactor, fetchResults, fetchRunningLabs, fetchSettings, fetchUsers, fetchWaiting, findCrowds, findTasks, known, person,
-} from './data.js?v=2';
-import { describe } from './journal.js?v=3';
-import { ago, figure, fill, html, jump, nothing, number, paint, roomFor, stamp, t } from './shared.js?v=5';
-import { challengeName, drawLoad } from './system.js?v=12';
+    fetchAudit, fetchCopies, fetchFailures, fetchOwnFactor, fetchResults, fetchRunningLabs, fetchSettings, fetchUsers, fetchWaiting, findCrowds,
+    findTasks, known, person,
+} from './data.js?v=3';
+import { describe } from './journal.js?v=4';
+import { ago, figure, fill, html, jump, nothing, number, paint, roomFor, stamp, t } from './shared.js?v=6';
+import { challengeName, drawLoad } from './system.js?v=13';
 
 export const every = 15;
 
@@ -13,13 +14,13 @@ export function load() {
     return Promise.all([
         fill(['figureUsers', 'figureSessions', 'overviewOnline'], () => users, drawUsers),
         fill(['figureLabs'], fetchRunningLabs, drawLabs),
-        fill(['figureEvents', 'overviewEvents'], () => Promise.all([users, entries]), drawEvents),
+        fill(['figureEvents', 'overviewEvents'], () => Promise.all([users, entries, fetchFailures()]), drawEvents),
         fill(['overviewTasks'], async () => {
             const settings = await fetchSettings();
-            const [waiting, factor, log, results] = await Promise.all([
+            const [waiting, factor, copies, results] = await Promise.all([
                 settings.maintenance_mode ? 0 : fetchWaiting(),  // the requests are closed too while the site is
-                known.factor ?? fetchOwnFactor(), entries, fetchResults()]);
-            return findTasks({ settings, waiting, factor, entries: log, results });
+                known.factor ?? fetchOwnFactor(), fetchCopies(), fetchResults()]);
+            return findTasks({ settings, waiting, factor, copies, results });
         }, drawTasks),
     ]);
 }
@@ -71,13 +72,15 @@ function drawLabs(labs) {
     paint('figureLabs', figure(labs.length, kinds.length ? kinds.slice(0, 3) : [['', t('no_running_labs')]]));
 }
 
-function drawEvents([users, entries]) {
+function drawEvents([users, entries, { guessing }]) {
     const crowds = findCrowds(users);
     const actions = entries.filter(({ sensitive, date }) => sensitive && date);
     const today = actions.filter(({ date }) => date.toDateString() === new Date().toDateString()).length;
-    document.getElementById('paneEvents').classList.toggle('is-warning', crowds.length + today > 0);
-    paint('figureEvents', figure(crowds.length + today, [[crowds.length, t('count_shared')], [today, t('count_today')]]));
-    paint('overviewEvents', crowds.length + actions.length ? html`<ul class="log">
+    const total = guessing.length + crowds.length + today;
+    document.getElementById('paneEvents').classList.toggle('is-warning', total > 0);
+    paint('figureEvents', figure(total, [[guessing.length, t('count_guessing')], [crowds.length, t('count_shared')], [today, t('count_today')]]));
+    paint('overviewEvents', guessing.length + crowds.length + actions.length ? html`<ul class="log">
+        ${guessing.map(({ address, user, count, last }) => html`<li class="is-warning"><time>${stamp(last)}</time><i>!</i><span>${t(address ? 'guessing_address' : 'guessing_account', { n: count })}</span><b>${jump('failures', address ?? user, address ?? user, `link ${address ? 'code' : ''}`, 'period=1')}</b></li>`)}
         ${crowds.map(crowd => html`<li class="is-warning"><time>${t('now')}</time><i>!</i><span>${t('shared_address', crowd)}</span><b>${jump('users', crowd.ip, crowd.ip, 'link code', 'seen=day')}</b></li>`)}
         ${actions.slice(0, 12).map(entry => html`<li title="${entry.by}: ${entry.detail}"><time>${stamp(entry.date)}</time><i></i><span>${describe(entry)}</span><b>${person(entry.subject)}</b></li>`)}
         </ul>` : nothing(t('no_events')));

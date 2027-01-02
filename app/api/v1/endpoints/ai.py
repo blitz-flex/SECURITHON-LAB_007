@@ -335,7 +335,7 @@ async def chat_with_mentor(
     quota = increment_quota_after_success(db, quota_id, questions, history_revision=privacy.revision if can_save else None)
     if quota is None:
         current = get_quota(db, user_id=user_id, challenge_id=request.challenge_id)
-        raise quota_exceeded(get_quota_info(current) if current else get_initial_quota_info())
+        raise quota_exceeded(get_quota_info(current) if current else get_initial_quota_info(current_user))
     return ChatResponse(reply=reply, points=points, quota=get_quota_info(quota),
                         history_saved=can_save, history_privacy=_history_privacy(current_user))
 
@@ -352,4 +352,4 @@ def get_mentor_quota(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Challenge '{challenge_id}' not found.")
 
     quota = get_quota(db, user_id=current_user.id, challenge_id=challenge_id)
-    return get_quota_info(quota) if quota else get_initial_quota_info()
+    return get_quota_info(quota) if quota else get_initial_quota_info(current_user)

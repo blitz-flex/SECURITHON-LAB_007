@@ -633,7 +633,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         function normalizeQuota(quota) {
-            const limit = Number(quota?.limit) || DEFAULT_QUOTA_LIMIT;
+            const limit = Number(quota?.limit ?? DEFAULT_QUOTA_LIMIT);  // 0 when it is switched off
             const used = Math.max(0, Number(quota?.used) || 0);
             return {
                 used,
@@ -725,7 +725,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const waiting = pending.has(activeKey);
             input.disabled = sendBtn.disabled = overQuota || waiting;
-            input.placeholder = overQuota ? ui.quota_exceeded_for_this_task : ui.ask_mentor;
+            input.placeholder = !effLimit ? ui.mentor_switched_off : overQuota ? ui.quota_exceeded_for_this_task : ui.ask_mentor;
             if (newChatBtn) newChatBtn.disabled = waiting || pending.has(historyPrefix + challengeId);
             typingIndicator.classList.toggle('hidden', !waiting);
             statusDot?.classList.toggle('active-typing', waiting);
@@ -733,7 +733,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // ── Quota Exceeded Banner ──
             const banner = document.getElementById('ai-quota-banner');
-            if (banner) banner.classList.toggle('hidden', !overQuota);
+            if (banner) {
+                const reason = banner.querySelector('span');
+                reason.dataset.reached ??= reason.textContent;
+                reason.textContent = effLimit ? reason.dataset.reached : ui.mentor_switched_off;
+                banner.classList.toggle('hidden', !overQuota);
+            }
         }
 
         if (statusDot) {

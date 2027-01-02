@@ -107,9 +107,9 @@ def test_db_check_endpoint(client, admin_user):
 
 def test_system_backup_endpoint(client, admin_user, tmp_path, monkeypatch):
     """Test Secure DB Snapshot (/api/v1/admin/system/backup) endpoint."""
-    from app.api.v1.endpoints.admin import system
+    from app.services import backups
 
-    monkeypatch.setattr(system, "BACKUPS_DIR", tmp_path)
+    monkeypatch.setattr(backups, "FOLDER", tmp_path)
     monkeypatch.delenv("S3_BACKUP_BUCKET", raising=False)
     response = client.post("/api/v1/admin/system/backup", headers=admin_user["headers"])
     assert response.status_code == status.HTTP_200_OK
