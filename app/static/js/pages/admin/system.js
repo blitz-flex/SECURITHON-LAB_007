@@ -10,7 +10,7 @@ export const challengeName = id => CHALLENGES[id] ?? id;
 
 export const runningLabs = labs => labs.length
     ? html`<ul class="lines">${labs.map(({ id, challenge, status }) =>
-        html`<li><span>${id}</span><b>${challengeName(challenge)}</b><i class="is-good">● ${status}</i></li>`)}</ul>`
+        html`<li><span class="code">${id}</span><b>${challengeName(challenge)}</b><i class="dot is-active">${status}</i></li>`)}</ul>`
     : nothing(t('no_running_labs'));
 
 // ── The load of the machine: base.html measures it every five seconds ───────
@@ -99,7 +99,7 @@ export function load() {
             const copies = entries.filter(({ action }) => action === 'DB_BACKUP').slice(0, 8);
             paint('systemCopies', copies.length ? html`<ul class="lines">${copies.map(copy => {
                 const made = copy.subject.match(/(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)/);  // the name carries the full date
-                return html`<li><span>${made ? stamp(moment(`${made[1]}-${made[2]}-${made[3]} ${made[4]}:${made[5]}:${made[6]}`)) : clock(copy.time)}</span><b>${copy.subject}</b><span>${copy.by}</span></li>`;
+                return html`<li><time>${made ? stamp(moment(`${made[1]}-${made[2]}-${made[3]} ${made[4]}:${made[5]}:${made[6]}`)) : clock(copy.time)}</time><b class="code">${copy.subject}</b><span>${copy.by}</span></li>`;
             })}</ul>` : nothing(t('no_copies'), t('no_copies_note')));
         }),
     ]);

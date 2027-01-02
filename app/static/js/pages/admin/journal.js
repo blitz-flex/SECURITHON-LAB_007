@@ -1,6 +1,6 @@
 /* Admin: what administrators have done, as the audit log has it. */
 import { fetchAudit } from './data.js?v=1';
-import { Listing } from './listing.js?v=1';
+import { Listing } from './listing.js?v=2';
 import { clock, facts, html, stamp, t } from './shared.js?v=4';
 
 export const every = 15;
@@ -14,10 +14,10 @@ export const list = new Listing('audit', {
     columns: [
         { label: 'time', value: entry => -entry.id, falling: true,
           cell: entry => entry.date ? stamp(entry.date) : html`<span title="${t('no_date')}">—, ${clock(entry.time).slice(0, 5)}</span>` },
-        { label: 'administrator', value: entry => entry.by, cell: entry => entry.by },
+        { label: 'administrator', value: entry => entry.by, cell: entry => entry.by, spare: true },
         { label: 'action', value: describe, cell: entry => html`<span class="${entry.sensitive && 'is-notable'}">${describe(entry)}</span>` },
         { label: 'subject', value: entry => entry.subject || null, cell: entry => entry.subject || '—', wide: true },
-        { label: 'code', value: entry => entry.action, cell: entry => html`<span class="is-quiet">${entry.action}</span>`, minor: true },
+        { label: 'code', value: entry => entry.action, cell: entry => html`<span class="is-quiet">${entry.action}</span>`, minor: true, code: true },
     ],
     words: entry => [entry.by, describe(entry), entry.action, entry.detail],
     filters: { kind: (entry, kind) => entry.kind === kind, by: (entry, name) => entry.by === name },

@@ -17,14 +17,14 @@ function pageLinks(page, pages) {
     return near.flatMap((n, i) => i && n - near[i - 1] > 1 ? [null, n] : [n]);
 }
 
-const look = ({ right, wide, minor }) => [right && 'right', wide && 'wide', minor && 'minor'].filter(Boolean).join(' ');
+const look = column => ['right', 'code', 'wide', 'minor', 'spare'].filter(kind => column[kind]).join(' ');
 
 export class Listing {
     /**
      * `name` starts the ids of the elements it fills: nameHead, nameRows, nameFound and nameFoot.
-     * A column has a `label`, a `cell` to show and a `value` to sort by. A `right` one holds numbers, a `wide` one takes
-     * the room that the others leave, a `minor` one is left out on small screens and a `falling` one starts from its
-     * highest value, as numbers do.
+     * A column has a `label`, a `cell` to show and a `value` to sort by. A `right` one holds numbers, a `code` one what
+     * a machine wrote, a `wide` one takes the room that the others leave and a `falling` one starts from its
+     * highest value, as numbers do. A `minor` one is left out on small screens and a `spare` one on the smallest.
      * `words` are searched, `filters` map the name of a select to a test, `detail` is shown under an opened row.
      */
     constructor(name, { columns, words, filters = {}, sort, down = true, detail, key = item => item.id, empty, ready }) {

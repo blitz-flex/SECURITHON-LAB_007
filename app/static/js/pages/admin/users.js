@@ -1,7 +1,7 @@
 /* Admin: accounts, their sessions and what can be done with them. */
 import { handleActions } from '../../utils/actions.js';
 import { fetchUsers, known } from './data.js?v=1';
-import { Listing } from './listing.js?v=1';
+import { Listing } from './listing.js?v=2';
 import { ask } from './prompt.js?v=1';
 import { ago, api, facts, html, number, showToast, stamp, t } from './shared.js?v=4';
 
@@ -19,7 +19,7 @@ export const list = new Listing('users', {
         { label: 'state', value: user => ['active', 'idle', 'away', 'blocked'].indexOf(user.state),
           cell: user => html`<span class="dot is-${user.state}">${t(`state_${user.state}`)}</span>` },
         { label: 'last_activity', value: user => user.seen, cell: user => user.seen ? ago(user.seen) : t('signed_out'), falling: true },
-        { label: 'ip', value: user => user.ip || null, cell: address },
+        { label: 'ip', value: user => user.ip || null, cell: address, code: true, spare: true },
         { label: 'xp', value: user => user.points, cell: user => number(user.points), right: true },
         { label: 'solved', value: user => user.solved, cell: user => user.solved, right: true, minor: true },
         { label: 'email_code', value: user => Number(user.emailCode), minor: true, falling: true,

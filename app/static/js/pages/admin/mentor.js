@@ -1,6 +1,6 @@
 /* Admin: what students ask the AI mentor. */
-import { labTitle } from './analytics.js?v=12';
-import { Listing } from './listing.js?v=1';
+import { labTitle } from './analytics.js?v=13';
+import { Listing } from './listing.js?v=2';
 import { api, facts, figure, fill, html, nothing, number, paint, t } from './shared.js?v=4';
 
 export const every = 60;
@@ -31,7 +31,7 @@ export const list = new Listing('chats', {
     sort: 'time',
     empty: () => t('no_chats'),
     detail: chat => html`
-        ${facts([[t('student'), chat.student], [t('lab'), chat.lab], [t('used'), chat.used_count], [t('time'), chat.age.text]])}
+        ${facts([[t('student'), chat.student], [t('lab'), chat.lab], [t('topic'), category(chat.category)], [t('used'), chat.used_count], [t('time'), chat.age.text]])}
         ${chat.saved.length ? html`<ol class="questions">${chat.saved.map(text => html`<li>${text}</li>`)}</ol>`
             : nothing(t('not_saved'), t('not_saved_note'))}`,
 });

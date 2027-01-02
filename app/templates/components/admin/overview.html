@@ -12,22 +12,22 @@
 
         <div class="pane events">
             <h2>{{ tr.console.latest_events }}</h2>
-            <a class="aside" href="/admin/logs" data-section="logs">[7] {{ tr.console.journal }}</a>
+            <a class="aside" href="/admin/logs" data-section="logs">{{ tr.console.journal }}<kbd>7</kbd></a>
             <div class="scroll" id="overviewEvents"></div>
         </div>
         <div class="pane load">
             <h2>{{ tr.console.resources }}</h2>
-            <a class="aside" href="/admin/infra" data-section="infra">[5] {{ tr.console.system }}</a>
+            <a class="aside" href="/admin/infra" data-section="infra">{{ tr.console.system }}<kbd>5</kbd></a>
             <div class="scroll" id="overviewLoad"></div>
         </div>
         <div class="pane running">
             <h2>{{ tr.console.running_labs }}</h2>
-            <a class="aside" href="/admin/infra" data-section="infra">[5] {{ tr.console.system }}</a>
+            <a class="aside" href="/admin/infra" data-section="infra">{{ tr.console.system }}<kbd>5</kbd></a>
             <div class="scroll" id="overviewLabs"></div>
         </div>
         <div class="pane online">
             <h2>{{ tr.console.active_sessions }}</h2>
-            <button type="button" class="aside" data-action="showOnline">[2] {{ tr.console.users }} <span id="overviewOnlineCount"></span></button>
+            <button type="button" class="aside" data-action="showOnline">{{ tr.console.users }} <span id="overviewOnlineCount"></span><kbd>2</kbd></button>
             <div class="scroll" id="overviewOnline"></div>
         </div>
     </div>

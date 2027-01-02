@@ -1,8 +1,8 @@
 /* Admin: the first section, made to be read at a glance. */
 import { fetchAudit, fetchRunningLabs, fetchSettings, fetchUsers, findSignals } from './data.js?v=1';
-import { describe } from './journal.js?v=1';
+import { describe } from './journal.js?v=2';
 import { ago, figure, fill, html, nothing, number, paint, roomFor, stamp, t } from './shared.js?v=4';
-import { challengeName, drawLoad, runningLabs } from './system.js?v=10';
+import { challengeName, drawLoad, runningLabs } from './system.js?v=11';
 
 export const every = 15;
 
@@ -30,11 +30,11 @@ function drawUsers(users) {
     paint('overviewOnlineCount', online.length ? `· 1–${shown.length} / ${online.length}` : '');
     paint('overviewOnline', shown.length ? html`<table><thead><tr>
         <th scope="col">${t('user')}</th><th scope="col">IP</th><th scope="col">${t('last_activity')}</th>
-        <th scope="col" class="minor">${t('browser')}</th><th scope="col" class="right">${t('solved')}</th><th scope="col" class="right">XP</th>
+        <th scope="col" class="minor">${t('browser')}</th><th scope="col" class="right spare">${t('solved')}</th><th scope="col" class="right">XP</th>
         </tr></thead><tbody>${shown.map(user => html`<tr>
             <td><button type="button" class="link" data-action="findUsers" data-text="${user.name}">${user.name}</button></td>
-            <td class="${user.sharing > 1 && 'is-warning'}">${user.ip || '—'}</td><td>${user.seen ? ago(user.seen) : '—'}</td>
-            <td class="minor">${user.device || '—'}</td><td class="right">${user.solved}</td><td class="right">${number(user.points)}</td></tr>`)}</tbody></table>`
+            <td class="code ${user.sharing > 1 && 'is-warning'}">${user.ip || '—'}</td><td>${user.seen ? ago(user.seen) : '—'}</td>
+            <td class="minor">${user.device || '—'}</td><td class="right spare">${user.solved}</td><td class="right">${number(user.points)}</td></tr>`)}</tbody></table>`
         : nothing(t('nobody_online')));
 }
 
@@ -55,11 +55,11 @@ function drawEvents([users, settings, entries]) {
 
     const where = {
         two_factor_optional: () => html`<a href="/admin/settings" data-section="settings">${t('settings')}</a>`,
-        shared_address: ({ ip }) => html`<button type="button" class="link" data-action="findUsers" data-text="${ip}">${ip}</button>`,
+        shared_address: ({ ip }) => html`<button type="button" class="link code" data-action="findUsers" data-text="${ip}">${ip}</button>`,
     };
     paint('overviewEvents', count + actions.length ? html`<ul class="log">
-        ${signals.map(signal => html`<li class="is-warning"><time>${t('now')}</time><i>[!]</i><span>${t(`signal_${signal.kind}`, signal)}</span><b>${where[signal.kind](signal)}</b></li>`)}
-        ${actions.slice(0, 12).map(entry => html`<li title="${entry.by}: ${entry.detail}"><time>${stamp(entry.date)}</time><i>[i]</i><span>${describe(entry)}</span><b>${entry.subject}</b></li>`)}
+        ${signals.map(signal => html`<li class="is-warning"><time>${t('now')}</time><i>!</i><span>${t(`signal_${signal.kind}`, signal)}</span><b>${where[signal.kind](signal)}</b></li>`)}
+        ${actions.slice(0, 12).map(entry => html`<li title="${entry.by}: ${entry.detail}"><time>${stamp(entry.date)}</time><i></i><span>${describe(entry)}</span><b>${entry.subject}</b></li>`)}
         </ul>` : nothing(t('no_events')));
 }
 

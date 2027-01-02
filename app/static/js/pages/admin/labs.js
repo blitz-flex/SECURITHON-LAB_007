@@ -1,7 +1,7 @@
 /* Admin: the labs of the catalog, and those that arrive from the public feed. */
 import { handleActions } from '../../utils/actions.js';
 import { localizeLab } from '../../utils/labLocale.js';
-import { Listing } from './listing.js?v=1';
+import { Listing } from './listing.js?v=2';
 import { ask } from './prompt.js?v=1';
 import { api, facts, html, showToast, t } from './shared.js?v=4';
 

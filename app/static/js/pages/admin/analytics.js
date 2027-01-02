@@ -1,5 +1,5 @@
 /* Admin: how the labs go, from the answers that students have sent in. */
-import { Listing } from './listing.js?v=1';
+import { Listing } from './listing.js?v=2';
 import { ago, api, figure, fill, html, moment, number, paint, stamp, t } from './shared.js?v=4';
 
 export const every = 60;
