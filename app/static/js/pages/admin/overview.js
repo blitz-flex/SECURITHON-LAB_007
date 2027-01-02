@@ -5,7 +5,7 @@ import {
 } from './data.js?v=3';
 import { describe } from './journal.js?v=4';
 import { ago, figure, fill, html, jump, nothing, number, paint, roomFor, stamp, t } from './shared.js?v=6';
-import { challengeName, drawLoad } from './system.js?v=13';
+import { challengeName, drawLoad } from './system.js?v=14';
 
 export const every = 15;
 

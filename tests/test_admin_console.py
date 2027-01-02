@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from test_frontend_escaping import EVE, JOURNAL, JS, PEOPLE, RESULTS, run, server
+from test_frontend_escaping import APP, EVE, JOURNAL, JS, PEOPLE, RESULTS, run, server
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 
@@ -181,20 +181,23 @@ def test_accounts_are_changed_together_after_a_confirmation():
     assert 'name="word"' in question
 
 
-@pytest.mark.parametrize("command, sent", [
-    ("ban eve", False), ("kick eve", False), ("lockdown on", False), ("ban nobody", False), ("lockdown", False), ("rm -rf", False),
-    ("unban eve", True), ("lockdown off", True), ("status", True)])
-def test_a_command_that_shuts_people_out_is_confirmed_first(command, sent):
-    asked, lines = run(server({**PEOPLE, command: {"output": "OCC_CORE: NOMINAL\nDB_CONNECTION: SECURE\nCPU: 5%"}}) + f"""
-        await import('{PAGE}/commands.js');
-        elements.commandLine.value = {json.dumps(command)};
-        elements.command.listeners.submit({{ preventDefault() {{}} }});
-        await new Promise(done => setTimeout(done, 20));
-        console.log(JSON.stringify([asked, elements.outputLines.children.map(line => line.textContent)]));
-    """)
-    assert (command in asked) is sent
-    if sent:
-        assert lines[-1] == "CPU: 5%"  # the server writes the other two without checking
+def test_the_sections_name_the_same_keys_in_both_languages():
+    """A hint holds "key meaning" three spaces apart: the page draws the key and its meaning from that."""
+    english, georgian = ({name: [part.split(" ", 1) for part in text.split("   ")]
+                          for name, text in json.loads((APP / "locales" / f"{language}.json").read_text(encoding="utf-8"))["console"].items()
+                          if name == "hint" or name.startswith("hint_")} for language in ("en", "ka"))
+    assert {name: [key for key, _ in parts] for name, parts in english.items()} == {name: [key for key, _ in parts] for name, parts in georgian.items()}
+    assert all(meaning.strip() == meaning != "" for hints in (english, georgian) for parts in hints.values() for _, meaning in parts)
+
+
+@pytest.mark.parametrize("language, heading", [("en", "Keys"), ("ka", "კლავიშები")])
+def test_the_console_lists_its_keys_and_has_no_command_line(client, admin_user, language, heading):
+    client.cookies.set("language", language)
+    page = client.get("/admin/overview", headers=admin_user["headers"]).text
+    listed = page[page.index('id="help"'):page.index('class="status"')]
+    assert f"<h2>{heading}</h2>" in listed
+    assert listed.count("<dt>") == 8 and "<dd></dd>" not in listed
+    assert "commandLine" not in page and "built-in method" not in page
 
 
 def test_an_exported_cell_cannot_start_a_formula():

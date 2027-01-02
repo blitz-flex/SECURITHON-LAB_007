@@ -1,7 +1,7 @@
 /* Admin: the facts that more than one section shows, brought into one shape. */
 import { Refusal, api, html, jump, moment, shell, t } from './shared.js?v=6';
 
-/** What was loaded last, for the menu, the names in other sections and the completion of commands. */
+/** What was loaded last, for the menu and the names in other sections. */
 export const known = { users: [], settings: null, results: null, factor: null };
 
 function remember(facts) {

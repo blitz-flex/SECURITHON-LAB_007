@@ -164,18 +164,6 @@ def test_labs_of_an_outside_feed_are_text_in_the_catalog():
         assert_inert(html)
 
 
-def test_a_command_and_its_answer_are_text():
-    typed, answer = run(server({f"users {PAYLOAD}": {"output": PAYLOAD}}) + f"""
-        await import('file://{JS}/pages/admin/commands.js');
-        elements.commandLine.value = {json.dumps(f"users {PAYLOAD}")};
-        elements.command.listeners.submit({{ preventDefault() {{}} }});
-        await new Promise(done => setTimeout(done));
-        console.log(JSON.stringify(elements.outputLines.children));
-    """)
-    assert_inert(typed["innerHTML"])
-    assert (answer["innerHTML"], answer["textContent"]) == ("", PAYLOAD)
-
-
 def test_a_question_before_a_change_is_text():
     [form] = run(f"""
         const {{ ask }} = await import('file://{JS}/pages/admin/prompt.js');

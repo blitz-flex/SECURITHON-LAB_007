@@ -17,7 +17,7 @@ const runningLabs = labs => labs.length
 
 // ── The load of the machine: base.html measures it every five seconds ───────
 
-const level = percent => percent >= 90 ? 'is-critical' : percent >= 80 ? 'is-warning' : '';
+export const level = percent => percent >= 90 ? 'is-critical' : percent >= 80 ? 'is-warning' : '';
 
 const meter = (label, percent) => html`
     <div class="meter ${level(percent)}"><span>${label}</span><u style="--value:${Math.round(percent)}%"></u><b>${Math.round(percent)}%</b></div>`;

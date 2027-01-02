@@ -68,27 +68,21 @@
         {% include "components/admin/settings.html" %}
     </div>
 
-    <section class="output pane" id="output" aria-label="{{ tr.console.output }}" hidden>
-        <h2>{{ tr.console.output }}</h2>
-        <div class="aside">
-            <button type="button" data-action="clearOutput">{{ tr.console.clear_output }}</button>
-            <button type="button" data-action="closeOutput"><kbd>Esc</kbd> {{ tr.console.close }}</button>
-        </div>
-        <div class="scroll" id="outputScroll" tabindex="0">
-            <div id="outputLines" role="log"></div>
-            <div id="outputAsk"></div>
-        </div>
+    <section class="help pane" id="help" aria-label="{{ tr.console.key_list }}" hidden>
+        <h2>{{ tr.console.key_list }}</h2>
+        <button type="button" class="aside" data-action="toggleHelp">{{ tr.console.close }}<kbd>Esc</kbd></button>
+        <dl>
+            {% for key in ['1–8', '/', 'r', '↑ ↓', 'Enter', 'PgUp PgDn', 'Esc', '?'] %}
+            <div><dt>{% for one in key.split(' ') %}<kbd>{{ one }}</kbd>{% endfor %}</dt><dd>{{ tr.console['key_%d' % loop.index] }}</dd></div>
+            {% endfor %}
+        </dl>
     </section>
 
-    <form class="command" id="command" autocomplete="off">
-        <label for="commandLine" aria-label="{{ tr.console.command }}">❯</label>
-        <input type="text" id="commandLine" placeholder="{{ tr.console.command_example }}" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="600">
-        <span aria-hidden="true">{{ tr.console.command_hint }}</span>
-    </form>
-
     <footer class="status">
-        <b>securithon</b>
-        <span id="statusHint">{{ tr.console.hint }}</span>
+        <div class="status-keys">
+            <p id="statusHint"></p>
+            <button type="button" id="statusHelp" data-action="toggleHelp" aria-controls="help" aria-expanded="false"><kbd>?</kbd>{{ tr.console.help }}</button>
+        </div>
         <span id="statusFresh" role="status"></span>
         <span id="statusLoad"></span>
         <time id="statusClock"></time>

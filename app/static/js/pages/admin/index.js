@@ -1,17 +1,16 @@
 /* Admin: the console itself: which section is open, what a key does and how fresh the data are. */
 import { handleActions } from '../../utils/actions.js';
 import * as analytics from './analytics.js?v=15';
-import { closeOutput, help } from './commands.js?v=3';
 import { fetchOwnFactor, fetchSettings, fetchUsers, forgetResults, known } from './data.js?v=3';
 import * as journal from './journal.js?v=4';
 import * as labs from './labs.js?v=13';
 import { listing, watchSizes } from './listing.js?v=4';
 import * as mentor from './mentor.js?v=4';
-import * as overview from './overview.js?v=5';
+import * as overview from './overview.js?v=6';
 import { asking, dismiss } from './prompt.js?v=3';
 import * as settings from './settings.js?v=3';
 import { clock, day, html, paint, t } from './shared.js?v=6';
-import * as system from './system.js?v=13';
+import * as system from './system.js?v=14';
 import * as users from './users.js?v=13';
 
 /** In the order of the menu and of the keys 1 to 8. */
@@ -37,6 +36,22 @@ function refreshAll() {
     refresh();
 }
 
+/** The keys of the open section. The text holds them as "key meaning", three spaces apart. */
+function drawHint(text) {
+    paint('statusHint', html`${text.split('   ').map(part => {
+        const [key, ...meaning] = part.split(' ');
+        return html`<span><kbd>${key}</kbd>${meaning.join(' ')}</span>`;
+    })}`);
+}
+
+function toggleHelp() {
+    const help = byId('help');
+    const inside = help.contains(document.activeElement);
+    help.hidden = !help.hidden;
+    byId('statusHelp').setAttribute('aria-expanded', String(!help.hidden));
+    if (inside) byId('statusHelp').focus();
+}
+
 function show(name) {
     dismiss();
     current = name;
@@ -48,7 +63,7 @@ function show(name) {
             document.title = `${link.querySelector('span').textContent} · ${pageTitle}`;
         }
     }
-    byId('statusHint').textContent = ui.console[`hint_${name}`] ?? t('hint');
+    drawHint(ui.console[`hint_${name}`] ?? t('hint'));
     refresh();
 }
 
@@ -80,6 +95,7 @@ window.addEventListener('popstate', () => show(fromAddress()));
 handleActions({
     refresh: refreshAll,
     jump,
+    toggleHelp,
 });
 
 // ── Keys ────────────────────────────────────────────────────────────────────
@@ -97,9 +113,12 @@ function handleKey(key) {
     const search = view.querySelector('.view-body:not([hidden]) input[type=search]');
     if (names[key - 1]) open(names[key - 1]);
     else if (key === '/' && search) search.select();
-    else if (key === ':') byId('commandLine').focus();
-    else if (key === '?') help();
-    else if (key === 'Escape') return asking() ? dismiss() || true : closeOutput();
+    else if (key === '?') toggleHelp();
+    else if (key === 'Escape') {
+        if (asking()) dismiss();
+        else if (!byId('help').hidden) toggleHelp();
+        else return false;
+    }
     else {
         if (/^[a-z]$/i.test(key)) list?.openFocused();
         const button = view.querySelector(`[data-press="${CSS.escape(key)}"]`);
@@ -134,8 +153,10 @@ document.addEventListener('adminKnown', () => {
 
 document.addEventListener('systemStats', ({ detail: { stats, status } }) => {
     paint('menu-infra', stats && system.isStrained(stats) && warning(t('menu_strained')));
-    byId('statusLoad').textContent = stats
-        ? `cpu ${Math.round(stats.cpu)}%  mem ${Math.round(stats.memory)}%  disk ${Math.round(stats.disk)}%` : status ? '' : t('offline_short');
+    paint('statusLoad', stats
+        ? html`${[['cpu', stats.cpu], ['mem', stats.memory], ['disk', stats.disk]].map(([name, percent]) =>
+            html`<span>${name} <b class="${system.level(percent)}">${Math.round(percent)}%</b></span>`)}`
+        : !status && html`${t('offline_short')}`);
 });
 
 let freshAt = null;
@@ -145,7 +166,6 @@ document.addEventListener('adminData', ({ detail: { fresh } }) => {
     status.classList.toggle('is-stale', !fresh);
     status.textContent = fresh ? '' : freshAt ? t('stale', { time: clock(freshAt) }) : t('load_failed');
 });
-document.addEventListener('adminChanged', refresh);
 
 function tick() {
     const now = new Date();
