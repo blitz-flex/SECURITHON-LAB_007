@@ -503,6 +503,12 @@
     background: var(--mentor-bg-alt);
 }
 
+#ai-assistant-window .code-block-container pre code {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
 #ai-assistant-window .code-block-header {
     background: rgba(255, 255, 255, 0.02);
     padding: 6px 12px;

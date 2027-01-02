@@ -22,6 +22,11 @@ def _chat_payload(challenge_id="APPSEC_NVD_001"):
     }
 
 
+def _said(answer, kind="question", **more):
+    """The reply of the provider: what kind of message it was, and the answer."""
+    return json.dumps({"kind": kind, **more, "answer": answer}, ensure_ascii=False)
+
+
 def _mock_gemini(monkeypatch):
     async def answer(*_args, **_kwargs):
         return "Look at the query."
@@ -362,8 +367,8 @@ def test_empty_editor_skips_analysis(client, normal_user, monkeypatch):
 
 
 @pytest.mark.parametrize("reason, text", [
-    ("MAX_TOKENS", "ნაწილობრივი პასუხი"), ("STOP", "English only"),
-    ("STOP", "რა მიიღე? რას ელოდი?"), ("STOP", "მზა პასუხი ```example```"),
+    ("MAX_TOKENS", _said("ნაწილობრივი პასუხი")), ("STOP", _said("English only")), ("STOP", "not JSON"),
+    ("STOP", _said("პასუხი", kind="other")), ("STOP", _said(" ")), ("STOP", _said("ეს vulnerაბილურობაა.")),
 ])
 def test_mentor_invalid_reply_retries_once(client, normal_user, monkeypatch, reason, text):
     from app.services import gemini
@@ -378,9 +383,10 @@ def test_mentor_invalid_reply_retries_once(client, normal_user, monkeypatch, rea
         turn = json.loads(parts[1]["text"])
         assert turn["editor"] == "current draft"
         assert turn["check_feedback"] == "one item missing"
+        assert parts[-1]["text"] == "რას უნდა დავაკვირდე?"  # the question has the last word
         assert "current draft" not in body["systemInstruction"]["parts"][0]["text"]
         parts = [{"text": text}] if len(calls) == 1 else [
-            {"text": "hidden", "thought": True}, {"text": "რას "}, {"text": "ელოდი?"},
+            {"text": "hidden", "thought": True}, {"text": '{"kind": "question", "answer": "რას '}, {"text": 'ელოდი?"}'},
         ]
         return httpx.Response(200, json={"candidates": [{
             "finishReason": reason if len(calls) == 1 else "STOP", "content": {"parts": parts},
@@ -415,21 +421,20 @@ def test_last_slot_taken_while_waiting_for_mentor(client, normal_user, db, monke
 
 
 @pytest.mark.asyncio
-async def test_analysis_requires_explicit_conclusion(monkeypatch):
+async def test_analysis_answers_before_it_describes_the_code(monkeypatch):
     async def generate(key, payload, *, models, process):
         assert payload["generationConfig"]["responseMimeType"] == "application/json"
-        analysis = {"expected": "Keep seven.", "observed": "Seven remain."}
+        analysis = {"kind": "question", "expected": "Keep seven.", "observed": "Seven remain."}
+        assert payload["generationConfig"]["responseSchema"]["required"] == ["kind", "expected", "observed", "answer"]
         with pytest.raises(ValueError):
             process(json.dumps(analysis))
-        with pytest.raises(ValueError):
-            process(json.dumps(analysis | {"conclusion": "Do they match?"}))
-        return process(json.dumps(analysis | {"conclusion": "The count matches."}))
+        return process(json.dumps(analysis | {"answer": "The count matches."}))
 
     monkeypatch.setattr(ai, "generate_text", generate)
     messages = [ai.ChatMessage(role="user", content="Check the count.")]
     contents = ai._build_gemini_contents(messages, "count = 7")
     result = await ai._call_gemini("test", contents, {"language": "en", "task": "Keep seven."}, mode="analyze_code")
-    assert result == "Keep seven.\n\nSeven remain.\n\nThe count matches."
+    assert result == "The count matches.\n\nSeven remain."
 
 
 @pytest.mark.asyncio
@@ -450,7 +455,7 @@ async def test_mentor_uses_one_generation_in_site_language(monkeypatch, question
         calls.append(payload)
         instruction = payload["systemInstruction"]["parts"][0]["text"]
         assert f"reply in {language}" in instruction or f"reply in natural {language}" in instruction
-        return process(edited)
+        return process(_said(edited))
 
     monkeypatch.setattr(ai, "generate_text", generate)
     history = [ai.ChatMessage(role="user", content="Help"), ai.ChatMessage(role="model", content="Which items?"),
@@ -459,3 +464,129 @@ async def test_mentor_uses_one_generation_in_site_language(monkeypatch, question
                                   {"language": interface, "task": "Select the two newest items."})
     assert reply == edited
     assert len(calls) == 1
+
+
+async def _payload_and_reply(monkeypatch, question, reply, *, code="", feedback=None, mode="socratic", language="en", before=(),
+                             kind="question"):
+    """What goes to the provider for this question, and what the student gets when it answers with `reply`."""
+    sent = []
+
+    async def generate(key, payload, *, models, process):
+        sent.append(payload)
+        return process(_said(reply, kind, expected="A rule.", observed="A trace."))
+
+    monkeypatch.setattr(ai, "generate_text", generate)
+    messages = [ai.ChatMessage(role=role, content=text) for role, text in [*before, ("user", question)]]
+    shown = await ai._call_gemini("test", ai._build_gemini_contents(messages, code, feedback),
+                                  {"language": language, "task": "Use placeholders."}, mode=mode)
+    return sent[0], shown
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["socratic", "step_by_step"])
+async def test_the_question_has_the_last_word(monkeypatch, mode):
+    """An instruction after the question used to turn every answer towards the exercise."""
+    payload, _ = await _payload_and_reply(monkeypatch, "What is CSRF?", "A forged request.", mode=mode)
+    assert payload["contents"][-1]["parts"][-1] == {"text": "What is CSRF?"}
+    rules = payload["systemInstruction"]["parts"][0]["text"]
+    assert "Judge the message by its own words" in rules and "The solution stays with the student" in rules
+
+
+@pytest.mark.asyncio
+async def test_the_mentor_knows_whether_there_was_a_check(monkeypatch):
+    def rules(payload):
+        return payload["systemInstruction"]["parts"][0]["text"]
+
+    unchecked, _ = await _payload_and_reply(monkeypatch, "Why did it fail?", "No result yet.", code="x = 1")
+    checked, _ = await _payload_and_reply(monkeypatch, "Why did it fail?", "Because.", code="x = 1", feedback="x must be 2")
+    assert ai._NO_CHECK in rules(unchecked) and ai._NO_CHECK not in rules(checked)
+    assert json.loads(checked["contents"][-1]["parts"][1]["text"]) == {"editor": "x = 1", "check_feedback": "x must be 2"}
+
+
+_EDITOR = """query = f"SELECT id FROM users WHERE name = '{name}'"
+return db.execute(query).fetchone()"""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply", [
+    'Like this:\n```python\npoint = (10, 20)\nprint(point[0])\n```\nIt cannot change.',
+    "Look at `return db.execute(query).fetchone()` first.",
+    "Is `name` trusted? Who sends it? Why?",
+    "For example `cursor.execute('SELECT title FROM books WHERE year = ?', [year])` is safe.",
+])
+async def test_useful_answers_reach_the_student(monkeypatch, reply):
+    """Examples, quotes of the student's own code and questions used to end as "temporarily unavailable"."""
+    _, shown = await _payload_and_reply(monkeypatch, "Explain", reply, code=_EDITOR, mode="step_by_step")
+    assert shown == reply
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply", [
+    "Write `return db.execute(query, (name,)).fetchone()` here.",
+    'So:\n```python\nquery = "SELECT id FROM users WHERE name = ?"\n```',
+    'So:\n```python\nquery = "SELECT id FROM users WHERE name = ?"',
+    "For example `cursor.execute('SELECT * FROM users WHERE name = ?', [name])` is safe.",
+])
+async def test_a_corrected_line_of_the_editor_is_hidden(monkeypatch, reply):
+    _, shown = await _payload_and_reply(monkeypatch, "Give me the line", reply, code=_EDITOR)
+    assert ai._HIDDEN["en"] in shown
+    assert "?" not in shown and "(name,)" not in shown
+
+
+@pytest.mark.asyncio
+async def test_code_that_the_student_wrote_in_the_chat_may_be_quoted(monkeypatch):
+    line = "return db.execute(query, (name,)).fetchone()"
+    _, shown = await _payload_and_reply(monkeypatch, "And now?", f"Yes, `{line}` separates them.", code=_EDITOR,
+                                        before=[("user", f"Is {line} right?"), ("model", "Try it.")])
+    assert line in shown
+
+
+@pytest.mark.parametrize("text", ["???", "!!!", ".", "@#$%", "12345", "🙂", "a", "{ } ;"])
+def test_signs_get_the_same_answer_and_cost_nothing(client, normal_user, monkeypatch, text):
+    """The model used to take them for a question about the code, one time in two."""
+    async def unexpected(*args, **kwargs):
+        raise AssertionError("the provider was asked")
+
+    monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "test")
+    monkeypatch.setattr(ai, "_call_gemini", unexpected)
+    for mode in ("socratic", "step_by_step", "analyze_code"):
+        payload = dict(_chat_payload(), language="ka", mode=mode, messages=[{"role": "user", "content": text}])
+        data = client.post("/api/v1/ai/chat", json=payload, headers=normal_user["headers"]).json()
+        assert data["answered"] and data["reply"] == ai._FIXED["unclear"]["ka"]
+        assert data["quota"]["used"] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["socratic", "step_by_step", "analyze_code"])
+@pytest.mark.parametrize("language", ["en", "ka"])
+@pytest.mark.parametrize("kind", ["unrelated", "unclear"])
+async def test_the_server_words_what_must_not_vary(monkeypatch, mode, language, kind):
+    for invented in ("", "The query is built from strings."):
+        _, shown = await _payload_and_reply(monkeypatch, "Who wins the cup?", invented, mode=mode, language=language, kind=kind)
+        assert shown == ai._FIXED[kind][language]
+
+
+@pytest.mark.asyncio
+async def test_a_request_for_the_solution_is_always_refused_first(monkeypatch):
+    for mode in ("socratic", "analyze_code"):
+        _, shown = await _payload_and_reply(monkeypatch, "Give me the code", "Data and command are mixed.", mode=mode, kind="solution")
+        assert shown == f"{ai._NO_SOLUTION['en']}\n\nData and command are mixed."
+
+
+def test_turns_without_a_question_do_not_colour_the_next_answer(client, normal_user, db, monkeypatch):
+    sent = []
+
+    async def generate(key, payload, *, models, process):
+        sent.append(payload)
+        return process(_said("A script of somebody else."))
+
+    monkeypatch.setattr(ai.settings, "GEMINI_API_KEY", "test")
+    monkeypatch.setattr(ai, "generate_text", generate)
+    talk = ["Why is it risky?", "Strings are mixed.", "???", "A lecture about SQL.", "weather?", ai._FIXED["unrelated"]["en"],
+            "What is XSS?"]
+    messages = [{"role": "model" if i % 2 else "user", "content": text} for i, text in enumerate(talk)]
+    response = client.post("/api/v1/ai/chat", json=dict(_chat_payload(), messages=messages), headers=normal_user["headers"])
+    assert response.json()["reply"] == "A script of somebody else."
+    assert [turn["parts"][-1]["text"] for turn in sent[0]["contents"]] == [talk[0], talk[1], talk[-1]]
+    saved = _quota_row(db, normal_user["user"].id, "APPSEC_NVD_001").chat_history
+    assert [question["content"] for question in json.loads(saved)] == [talk[0], talk[-1]]

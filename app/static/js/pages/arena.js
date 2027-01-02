@@ -8,7 +8,7 @@ import { localizeLab } from '../utils/labLocale.js';
 import { Arena } from '../modules/arena.js?v=49';
 import { Terminal } from '../modules/terminal.js?v=24';
 import { mentorHistoryPrefix, mentorPrivacyKey, readMentorPrivacy, rememberMentorPrivacy, requestMentorPrivacy } from '../utils/mentorPrivacy.js?v=2';
-import { formatMarkdown } from '../utils/markdown.js?v=1';
+import { formatMarkdown } from '../utils/markdown.js?v=2';
 import { intelCardMarkup } from '../utils/intelCard.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -594,7 +594,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const actionItems = document.querySelectorAll('.mentor-action-item');
         const modeBadge = document.getElementById('ai-mode-badge');
 
-        let currentMode = "step_by_step";
+        let currentMode = "socratic";  // plain conversation; the menu changes how the mentor explains
 
         const standbyMarkup = chatMessages.innerHTML;
         chatMessages.addEventListener('click', event => {
@@ -1101,7 +1101,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             msgEl.querySelector('.message-content').innerHTML = formatMarkdown(text);
             chatMessages.appendChild(msgEl);
             if (!reveal) {
-                scrollToBottom();
+                // At once: an answer may come before a smooth movement has arrived.
+                chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'instant' });
             } else if (wasNearBottom) {
                 chatMessages.scrollTo({
                     top: Math.min(msgEl.offsetTop - 16, chatMessages.scrollHeight - chatMessages.clientHeight),
